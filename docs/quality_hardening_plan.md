@@ -85,9 +85,9 @@ Living checklist for improving code quality, stability, RTL/GUI fidelity, and te
 ---
 
 ## Phase 6: Larger Architectural Refactors (Commit Working Tree First!)
-- [ ] Commit existing uncommitted work in logical groups before splitting large files.
-- [ ] Split `src/ui/BuildingModal.tsx` (1,643 lines) into router, chrome/header, park/arcade panels, and burglary details modal.
-- [ ] Split `src/ui/buildings/home/DurableCardModal.tsx` (1,524 lines) by card section/category.
-- [ ] Split `src/engine/actions/parkActions.ts` (1,438 lines) into arcade, park actions, and encounter resolution modules.
-- [ ] Encapsulate module-level mutable singletons in `src/graphics/mapRenderer.ts` into a renderer instance object.
-- [ ] Remove unused GOAP `cost`/`effect` scaffolding in `src/engine/aiEngine.ts`.
+- [x] Commit existing uncommitted work in logical groups before splitting large files.
+- [x] Split `src/ui/BuildingModal.tsx` (1,643 lines) into router, chrome/header, park/arcade panels, and burglary details modal.
+- [x] Split `src/ui/buildings/home/DurableCardModal.tsx` (1,524 lines) by card section/category.
+- [x] Split `src/engine/actions/parkActions.ts` (1,438 lines) into arcade, park actions, and encounter resolution modules.
+- [x] Encapsulate module-level mutable singletons in `src/graphics/mapRenderer.ts` into a renderer instance object.
+- [x] Remove unused GOAP `cost`/`effect` scaffolding in `src/engine/aiEngine.ts`.

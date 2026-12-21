@@ -1,0 +1,91 @@
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import type { GameRules, PlayerState } from '../../engine/gameState';
+import { getArcadeBaseline } from '../../engine/actions/parkActions';
+import { formatHours } from '../../engine/statMath';
+
+interface ArcadeCornerProps {
+  player: PlayerState;
+  rules: GameRules;
+  compact: boolean;
+  onAction: (payload: any) => Promise<any>;
+}
+
+export function ArcadeCorner({ player, rules, compact, onAction }: ArcadeCornerProps) {
+  const { t } = useTranslation();
+  const isPhysMental = Boolean(rules?.usePhysicalMentalConditions);
+  const allowPartial = Boolean(rules?.allowPartialHours || rules?.proportionalDivisibleActions);
+  const baseHours = 2;
+  const baseline = getArcadeBaseline(player, rules, baseHours);
+  const {
+    playsBefore: plays,
+    actualHours,
+    cashCost: costDisplay,
+    mentalDelta: mentalGain,
+    socialDelta: socialGain,
+    physDelta,
+    happyDelta: happyGain
+  } = baseline;
+  const physPenalty = Math.abs(physDelta);
+  const hoursLabel = `${formatHours(actualHours)}h`;
+
+  let benefitDisplay: React.ReactNode;
+  if (isPhysMental) {
+    if (plays === 0) {
+      benefitDisplay = (
+        <span>⏳ -{hoursLabel} • 💰 -${costDisplay} • +{mentalGain} 🧠 • +{socialGain} 👥 • 🕹️ Bonus Card</span>
+      );
+    } else if (plays === 1) {
+      benefitDisplay = (
+        <span style={{ color: '#f59e0b' }}>⏳ -{hoursLabel} • 💰 -${costDisplay} • +{mentalGain} 🧠 • -{physPenalty} 💪 • 🕹️ Bonus Card (Repeat fatigue)</span>
+      );
+    } else {
+      benefitDisplay = (
+        <span style={{ color: '#f59e0b' }}>⏳ -{hoursLabel} • 💰 -${costDisplay} • 0 🧠 • -{physPenalty} 💪 • 🕹️ Bonus Card (Fatigued)</span>
+      );
+    }
+  } else {
+    if (plays === 0) {
+      benefitDisplay = <span>⏳ -{hoursLabel} • 💰 -${costDisplay} • +{happyGain} 😊 • 🕹️ Bonus Card</span>;
+    } else {
+      benefitDisplay = <span style={{ color: '#f59e0b' }}>⏳ -{hoursLabel} • 💰 -${costDisplay} • 0 😊 • 🕹️ Bonus Card (Repeat)</span>;
+    }
+  }
+
+  const notEnoughHours = allowPartial ? player.hoursRemaining <= 0 : player.hoursRemaining < baseHours;
+  const notEnoughMoney = player.money < costDisplay;
+
+  return (
+    <div
+      className="arcade-corner"
+      style={{
+        marginBottom: compact ? '6px' : '10px',
+        padding: compact ? '6px 10px' : '10px 14px',
+        background: 'rgba(245, 158, 11, 0.12)',
+        border: '1px solid rgba(245, 158, 11, 0.4)',
+        borderRadius: '6px',
+        display: 'flex',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: '8px',
+        flexShrink: 0
+      }}
+    >
+      <div style={{ minWidth: 0, flex: '1 1 220px' }}>
+        <div style={{ fontWeight: 'bold', fontSize: '13px', color: 'var(--text-color, #e0e0ff)', lineHeight: 1.25 }}>🕹️ {t('arcade.title', { defaultValue: 'Pirate Arcade Corner' })}</div>
+        <div style={{ fontSize: '12px', opacity: 0.9, marginTop: '2px', lineHeight: 1.3 }}>{benefitDisplay}</div>
+      </div>
+      <button
+        type="button"
+        className="game-button btn-secondary"
+        disabled={notEnoughHours || notEnoughMoney}
+        title={notEnoughHours ? 'Not enough hours remaining' : notEnoughMoney ? `Needs $${costDisplay}` : '80% Pick 1 of 2 Arcade Cards • 20% Mild Glitch'}
+        onClick={() => onAction({ type: 'play_arcade' })}
+        style={{ whiteSpace: 'nowrap', padding: '6px 12px', flexShrink: 0 }}
+      >
+        Play Arcade (💰 ${costDisplay})
+      </button>
+    </div>
+  );
+}

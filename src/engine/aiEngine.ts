@@ -63,9 +63,7 @@ function extractState(player: PlayerState, turn: number): GoapState {
 
 interface GoapAction {
   name: string;
-  cost: number;
   precondition: (state: GoapState) => boolean;
-  effect: (state: GoapState) => GoapState;
   createGameAction: (state: GoapState, campaign: CampaignBundle) => GameAction | null;
 }
 
@@ -77,9 +75,7 @@ function buildActions(campaign: CampaignBundle, economicIndex: number): GoapActi
   campaign.map.nodes.forEach(node => {
     actions.push({
       name: `MoveTo_${node.id}`,
-      cost: 2,
       precondition: (s) => s.nodeId !== node.id && s.hours >= 2,
-      effect: (s) => ({ ...s, nodeId: node.id, hours: s.hours - 2 }),
       createGameAction: () => ({ type: 'move', nodeId: node.id })
     });
   });
@@ -91,14 +87,7 @@ function buildActions(campaign: CampaignBundle, economicIndex: number): GoapActi
     const adjustedPrice = calcItemPrice(item, economicIndex);
     actions.push({
       name: `BuyFood_${item.id}`,
-      cost: 0,
       precondition: (s) => s.nodeId === storeNode && s.money >= adjustedPrice,
-      effect: (s) => ({
-        ...s,
-        money: s.money - adjustedPrice,
-        food: item.subcategory === 'fast_food' ? s.food : s.food + (item.units || 1),
-        hasFastFood: item.subcategory === 'fast_food' ? true : s.hasFastFood
-      }),
       createGameAction: () => ({ type: 'buy', itemId: item.id })
     });
   });
@@ -110,9 +99,7 @@ function buildActions(campaign: CampaignBundle, economicIndex: number): GoapActi
     const adjustedPrice = calcItemPrice(fridgeItem, economicIndex);
     actions.push({
       name: 'BuyFridge',
-      cost: 0,
       precondition: (s) => s.nodeId === storeNode && s.money >= adjustedPrice && !s.hasFridge,
-      effect: (s) => ({ ...s, money: s.money - adjustedPrice, hasFridge: true }),
       createGameAction: () => ({ type: 'buy', itemId: fridgeItem.id })
     });
   }
@@ -121,9 +108,7 @@ function buildActions(campaign: CampaignBundle, economicIndex: number): GoapActi
   const rentNode = getBuildingNodeByArchetype(campaign, 'housing');
   actions.push({
     name: 'PayRent',
-    cost: 1,
     precondition: (s) => s.nodeId === rentNode && !s.rentPaid && s.money >= s.rentPrice,
-    effect: (s) => ({ ...s, rentPaid: true, money: s.money - s.rentPrice }),
     createGameAction: (s) => ({ type: 'rent_transaction', amount: s.rentPrice })
   });
 
@@ -134,9 +119,7 @@ function buildActions(campaign: CampaignBundle, economicIndex: number): GoapActi
     const cost = calcItemPrice(item, economicIndex);
     actions.push({
       name: `BuyClothes_${item.id}`,
-      cost: 0,
       precondition: (s) => s.nodeId === storeNode && s.money >= cost,
-      effect: (s) => ({ ...s, money: s.money - cost, clothes: Math.max(s.clothes, 0) + 11 }),
       createGameAction: () => ({ type: 'buy', itemId: item.id })
     });
   });
@@ -146,9 +129,7 @@ function buildActions(campaign: CampaignBundle, economicIndex: number): GoapActi
     const bId = getBuildingNodeById(campaign, job.locationId);
     actions.push({
       name: `Work_${job.id}`,
-      cost: 6,
       precondition: (s) => s.nodeId === bId && s.hours >= 6 && s.jobId === job.id && s.clothes > 0,
-      effect: (s) => ({ ...s, money: s.money + (job.baseWage * 6), hours: s.hours - 6, exp: s.exp + 1, dep: s.dep + 1, clothes: s.clothes - 1 }), // Approximate clothes wear
       createGameAction: () => ({ type: 'work', jobId: job.id })
     });
   });
@@ -156,40 +137,27 @@ function buildActions(campaign: CampaignBundle, economicIndex: number): GoapActi
   // Action: Apply Job
   const empNode = getBuildingNodeByArchetype(campaign, 'employment');
   campaign.jobs.forEach(job => {
-      actions.push({
-        name: `Apply_${job.id}`,
-        cost: 4,
-        precondition: (s) => {
-          const depMet = s.dep >= job.requirements.dependability;
-          return s.nodeId === empNode && s.hours >= 4 && s.exp >= job.requirements.experience && depMet && job.requirements.degrees.every(d => s.degrees.includes(d)) && s.jobId !== job.id && !s.rejectedJobs.includes(job.id);
-        },
-        effect: (s) => ({ ...s, hours: s.hours - 4, jobId: job.id, rejectedJobs: [...s.rejectedJobs, job.id] }), // Mark as rejected in state just in case it plans it again
-        createGameAction: (_s) => ({ type: 'apply', jobId: job.id })
-      });
+    actions.push({
+      name: `Apply_${job.id}`,
+      precondition: (s) => {
+        const depMet = s.dep >= job.requirements.dependability;
+        return s.nodeId === empNode && s.hours >= 4 && s.exp >= job.requirements.experience && depMet && job.requirements.degrees.every(d => s.degrees.includes(d)) && s.jobId !== job.id && !s.rejectedJobs.includes(job.id);
+      },
+      createGameAction: (_s) => ({ type: 'apply', jobId: job.id })
     });
+  });
+
   // Action: Enroll and Study
   const uniNode = getBuildingNodeByArchetype(campaign, 'education');
   campaign.education.forEach(deg => {
     actions.push({
       name: `Enroll_${deg.id}`,
-      cost: 0,
       precondition: (s) => s.nodeId === uniNode && s.money >= deg.baseTuitionFee && !s.degrees.includes(deg.id) && s.enrolledClasses[deg.id] === undefined && Object.keys(s.enrolledClasses).filter(k => !k.endsWith('_req')).length < (campaign.config.gameRules.maxEnrolledClasses ?? 4),
-      effect: (s) => ({ ...s, money: s.money - deg.baseTuitionFee, enrolledClasses: { ...s.enrolledClasses, [deg.id]: 0 } }),
       createGameAction: () => ({ type: 'enroll', degreeId: deg.id })
     });
     actions.push({
       name: `Study_${deg.id}`,
-      cost: 4,
       precondition: (s) => s.nodeId === uniNode && s.hours >= 4 && !s.degrees.includes(deg.id) && s.enrolledClasses[deg.id] !== undefined,
-      effect: (s) => {
-        const currentLessons = (s.enrolledClasses[deg.id] || 0) + 1;
-        if (currentLessons >= deg.lessonsRequired) {
-          const newEnrolled = { ...s.enrolledClasses };
-          delete newEnrolled[deg.id];
-          return { ...s, hours: s.hours - 4, degrees: [...s.degrees, deg.id], enrolledClasses: newEnrolled };
-        }
-        return { ...s, hours: s.hours - 4, enrolledClasses: { ...s.enrolledClasses, [deg.id]: currentLessons } };
-      },
       createGameAction: () => ({ type: 'study', degreeId: deg.id })
     });
   });
@@ -198,9 +166,7 @@ function buildActions(campaign: CampaignBundle, economicIndex: number): GoapActi
   const relaxCost = campaign.config.timeRules?.relaxCost || 6;
   actions.push({
     name: 'Relax',
-    cost: relaxCost,
     precondition: (s) => s.hours >= relaxCost,
-    effect: (s) => ({ ...s, hours: s.hours - relaxCost, happiness: Math.min(100, s.happiness + 2) }),
     createGameAction: () => ({ type: 'relax' })
   });
 
