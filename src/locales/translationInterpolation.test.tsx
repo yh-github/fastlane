@@ -266,7 +266,7 @@ describe('Translation Interpolation & Template Verification', () => {
         if (matches && matches.length > 0) {
           const params: Record<string, string | number> = {};
           matches.forEach((m) => {
-            const varName = m.replace(/[\{\}]/g, '').trim();
+            const varName = m.replace(/[{}]/g, '').trim();
             params[varName] = `[${varName.toUpperCase()}]`;
           });
 
@@ -287,7 +287,7 @@ describe('Translation Interpolation & Template Verification', () => {
         if (matches && matches.length > 0) {
           const params: Record<string, string | number> = {};
           matches.forEach((m) => {
-            const varName = m.replace(/[\{\}]/g, '').trim();
+            const varName = m.replace(/[{}]/g, '').trim();
             params[varName] = `[${varName.toUpperCase()}]`;
           });
 

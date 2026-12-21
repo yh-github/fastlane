@@ -342,7 +342,7 @@ export const CardView = React.forwardRef<HTMLDivElement, CardViewProps>(({
             boxShadow: '0 4px 20px rgba(0, 0, 0, 0.8)',
             animation: 'fadeIn 0.15s ease',
             boxSizing: 'border-box',
-            textAlign: 'left'
+            textAlign: 'start'
           }}
         >
           <div>

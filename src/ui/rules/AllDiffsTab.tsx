@@ -97,7 +97,7 @@ export const AllDiffsTab: React.FC<AllDiffsTabProps> = ({
             {searchQuery && (
               <button 
                 onClick={() => setSearchQuery('')}
-                style={{ marginLeft: '6px', padding: '0.5rem', background: '#374151', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+                style={{ marginInlineStart: '6px', padding: '0.5rem', background: '#374151', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
               >
                 ✕
               </button>
@@ -107,7 +107,7 @@ export const AllDiffsTab: React.FC<AllDiffsTabProps> = ({
 
         {/* Quick-Jump Section Anchors */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-          <span style={{ color: '#94a3b8', fontSize: '0.85rem', alignSelf: 'center', marginRight: '4px' }}>Jump to:</span>
+          <span style={{ color: '#94a3b8', fontSize: '0.85rem', alignSelf: 'center', marginInlineEnd: '4px' }}>Jump to:</span>
           {[
             { id: 'sec-rules', label: '⚙️ Rules', count: diffInfo.diffRulesCount },
             { id: 'sec-jobs', label: '💼 Jobs', count: diffInfo.diffJobIds.length },
@@ -214,7 +214,7 @@ export const AllDiffsTab: React.FC<AllDiffsTabProps> = ({
                 return (
                   <div key={bId} style={{ background: '#3f3f46', borderRadius: '6px', padding: '6px 12px', fontSize: '0.85rem' }}>
                     <span style={{ fontWeight: 'bold', color: '#f3f4f6' }}>{sample?.name || bId}</span>
-                    <span style={{ color: '#9ca3af', marginLeft: '6px', fontSize: '0.75rem' }}>({sample?.archetype})</span>
+                    <span style={{ color: '#9ca3af', marginInlineStart: '6px', fontSize: '0.75rem' }}>({sample?.archetype})</span>
                   </div>
                 );
               })}

@@ -1,4 +1,4 @@
-import type { BuildingDef, CampaignBundle, ItemDef } from '../../engine/dataLoader';
+import { type BuildingDef, type CampaignBundle, type ItemDef, getCampaignShopItemIds } from '../../engine/dataLoader';
 import { CURIO_CATALOG } from '../../engine/curioCatalog';
 import { formatDegreeName } from '../../engine/jobEngine';
 
@@ -108,8 +108,9 @@ export function getPawnShopWeeklyStock(
   };
 
   const EXCLUDED_BROKEN_APPLIANCES = new Set(['computer', 'hot_tub', 'refrigerator', 'freezer']);
+  const shopItemIds = getCampaignShopItemIds(campaign);
   const appliances = (campaign.items || []).filter(
-    i => i.category === 'appliance' && (i.basePrice || 0) <= 500 && !EXCLUDED_BROKEN_APPLIANCES.has(i.id)
+    i => i.category === 'appliance' && (i.basePrice || 0) <= 500 && !EXCLUDED_BROKEN_APPLIANCES.has(i.id) && (!shopItemIds || shopItemIds.has(i.id))
   );
   const stock: ItemDef[] = [];
   let hasBrokenAppliance = false;

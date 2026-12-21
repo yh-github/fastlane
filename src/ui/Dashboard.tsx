@@ -432,7 +432,7 @@ export function Dashboard({
                   onOpenInventory('clothes');
                 }
               }}
-              style={{ marginLeft: '8px' }}
+              style={{ marginInlineStart: '8px' }}
               title={t('dashboard.nakedWarningTooltip', { defaultValue: 'Click to view clothes in Status' })}
               data-testid="naked-warning-badge"
             >
@@ -470,7 +470,7 @@ export function Dashboard({
             background: `conic-gradient(#ff3333 0%, #ff3333 ${Math.max(0, (((hoursPerTurn - player.hoursRemaining) / hoursPerTurn) * 100) - 0.25)}%, white ${Math.min(100, (((hoursPerTurn - player.hoursRemaining) / hoursPerTurn) * 100) + 0.25)}% 100%)`,
             border: '2px solid #333',
             boxShadow: 'inset 0 0 4px rgba(0,0,0,0.4)',
-            marginRight: '10px'
+            marginInlineEnd: '10px'
           }} />
           <div style={{ fontSize: '1.5em', fontWeight: 'bold', color: '#00e5ff', textShadow: '0 0 5px #00e5ff', whiteSpace: 'nowrap' }}>
             ⏳ {formatHours(player.hoursRemaining)} / {hoursPerTurn}{t('dashboard.hrs', { defaultValue: ' hrs' })} {t('dashboard.left', { defaultValue: 'left' })}
@@ -480,7 +480,7 @@ export function Dashboard({
           id="btn-inventory"
           onClick={() => onOpenInventory()}
           style={{
-            padding: '8px 12px', marginRight: '10px',
+            padding: '8px 12px', marginInlineEnd: '10px',
             backgroundColor: '#f39c12', color: '#000', border: 'none', borderRadius: '4px',
             fontWeight: 'bold', cursor: 'pointer'
           }}
@@ -493,7 +493,7 @@ export function Dashboard({
             data-testid="btn-goals"
             onClick={onOpenGoals}
             style={{
-              padding: '8px 12px', marginRight: '10px',
+              padding: '8px 12px', marginInlineEnd: '10px',
               backgroundColor: '#27ae60', color: '#fff', border: 'none', borderRadius: '4px',
               fontWeight: 'bold', cursor: 'pointer'
             }}
@@ -505,7 +505,7 @@ export function Dashboard({
           id="btn-settings"
           onClick={onOpenSettings}
           style={{
-            padding: '8px 12px', marginRight: '10px',
+            padding: '8px 12px', marginInlineEnd: '10px',
             backgroundColor: '#444', color: '#fff', border: '1px solid var(--accent-cyan)', borderRadius: '4px',
             fontWeight: 'bold', cursor: 'pointer'
           }}

@@ -64,7 +64,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
     economicIndex = 0,
     economicReading,
     economicTrend,
-    hoursPerTurn = campaign?.config.timeRules.hoursPerTurn ?? 50,
+    hoursPerTurn = campaign?.config.timeRules.hoursPerTurn ?? 60,
     t = ((key: string, opt?: any) => opt?.defaultValue || key)
   } = params;
 

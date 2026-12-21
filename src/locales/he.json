@@ -292,6 +292,7 @@
       "notEnoughSpaceMove": "אין לך מספיק מקום ב{{targetName}} עבור כל החפצים שלך. ממשכן חלק מהחפצים תחילה.",
       "pawnShopFull": "חנות המשכונות מלאה (מקסימום 6 פריטים).",
       "pawnShopHasDuplicate": "בחנות המשכונות כבר קיים פריט מסוג זה.",
+      "itemSoldOut": "פריט זה כבר נמכר.",
       "notEnoughMoneyDeposit": "אין מספיק מזומן להפקיד.",
       "notEnoughMoneyMove": "אין מספיק כסף כדי לעבור ל{{name}}.",
       "notEnoughMoneyPayment": "אין מספיק כסף לתשלום.",
@@ -361,6 +362,7 @@
     "economicBoom": {
       "investorBonus": "שגשוג כלכלי! ההשקעות שלך במניות הניבו רווחים נאים."
     },
+    "cannedFoodConsumed": "חיית משימורים השבוע (‎-1 כושר גופני מרבי, ‎-1 מצב נפשי).",
     "foodSpoiled": {
       "noFridge": "אוכל התקלקל בגלל שאין לך מקרר. הפסדת {{amount}} יחידות.",
       "noFridge_qol": "כל האוכל שלך ({{amount}} יחידות) התקלקל כי אין לך מקרר! 🪰🪰🪰",
@@ -1483,7 +1485,13 @@
     "confirmQuit": "כן, צא",
     "cancel": "ביטול",
     "enterFullscreen": "מסך מלא",
-    "exitFullscreen": "צא ממסך מלא"
+    "exitFullscreen": "צא ממסך מלא",
+    "pwaUpdateAvailable": "🚀 עדכון זמין — לחץ לטעינה מחדש",
+    "pwaChecking": "🔄 בודק עדכונים...",
+    "pwaCheckForUpdate": "🔄 בדוק עדכון לאפליקציה",
+    "pwaUpdateReadyStatus": "עדכון מוכן — לחץ שוב לטעינה מחדש",
+    "pwaUpToDateStatus": "הגרסה מעודכנת",
+    "pwaBuildLabel": "גרסה: {{version}}"
   },
   "debug": {
     "modalTitle": "ניפוי אירועים וכלכלה (Debug)",
@@ -1544,5 +1552,29 @@
     "autoRotateTip": "אם המסך לא מסתובב, ודא שמצב סיבוב אוטומטי מופעל בהגדרות המכשיר.",
     "rotateBtn": "עבור לתצוגה לרוחב",
     "continueAnyway": "המשך במצב אנכי בכל זאת"
+  },
+  "app": {
+    "loadingCampaign": "טוען נתוני קמפיין…",
+    "errorPrefix": "שגיאה: {{message}}",
+    "failedToLoadCampaign": "טעינת הקמפיין נכשלה",
+    "failedToResumeGame": "שחזור המשחק נכשל",
+    "errorBoundaryTitle": "אירעה שגיאה במשחק The Fast Lane",
+    "reloadGame": "טען משחק מחדש",
+    "pwaUpdateBanner": "🚀 גרסה חדשה מוכנה — לחץ לעדכון",
+    "dismissUpdateNotice": "סגור הודעת עדכון"
+  },
+  "statDiff": {
+    "happiness": "אושר",
+    "physical": "גופני",
+    "maxPhysical": "מקסימום גופני",
+    "mental": "מנטלי",
+    "maxMental": "מקסימום מנטלי",
+    "lifestyle": "סגנון חיים",
+    "relaxation": "רוגע",
+    "dependability": "אמינות",
+    "experience": "ניסיון",
+    "social": "חברתי",
+    "mess": "בלגן",
+    "maxShort": "מקס׳"
   }
 }

@@ -292,6 +292,7 @@
       "notEnoughSpaceMove": "You don't have enough space in {{targetName}} for all your possessions. Pawn some items first.",
       "pawnShopFull": "The Pawn Shop is full (max 6 items).",
       "pawnShopHasDuplicate": "The Pawn Shop already has an item of this type.",
+      "itemSoldOut": "This item has already been sold.",
       "notEnoughMoneyDeposit": "Not enough cash to deposit.",
       "notEnoughMoneyMove": "Not enough money to move into {{name}}.",
       "notEnoughMoneyPayment": "Not enough money for payment.",
@@ -368,6 +369,7 @@
     "economicBoom": {
       "investorBonus": "Economic boom! Your stock investments paid off handsomely."
     },
+    "cannedFoodConsumed": "You lived off canned rations this week (-1 Max Physical, -1 Mental).",
     "foodSpoiled": {
       "noFridge": "All of your food has spoiled! 🪰🪰🪰",
       "noFridge_qol": "All of your food ({{amount}} units) has spoiled because you don't have a refrigerator! 🪰🪰🪰",
@@ -1430,7 +1432,13 @@
     "confirmQuit": "Yes, Quit",
     "cancel": "Cancel",
     "enterFullscreen": "Full Screen",
-    "exitFullscreen": "Exit Full Screen"
+    "exitFullscreen": "Exit Full Screen",
+    "pwaUpdateAvailable": "🚀 Update Available — Tap to Reload",
+    "pwaChecking": "🔄 Checking for Updates...",
+    "pwaCheckForUpdate": "🔄 Check for App Update",
+    "pwaUpdateReadyStatus": "Update ready — tap again to reload",
+    "pwaUpToDateStatus": "Up to date",
+    "pwaBuildLabel": "Build: {{version}}"
   },
   "debug": {
     "modalTitle": "Debug Events & Economy",
@@ -1730,5 +1738,29 @@
     "autoRotateTip": "If your screen doesn’t rotate, check that Auto-Rotate is enabled in your device settings.",
     "rotateBtn": "Switch to Landscape",
     "continueAnyway": "Continue in portrait anyway"
+  },
+  "app": {
+    "loadingCampaign": "Loading campaign data…",
+    "errorPrefix": "Error: {{message}}",
+    "failedToLoadCampaign": "Failed to load campaign",
+    "failedToResumeGame": "Failed to resume game",
+    "errorBoundaryTitle": "The Fast Lane encountered an error",
+    "reloadGame": "Reload Game",
+    "pwaUpdateBanner": "🚀 New version ready — Tap to update",
+    "dismissUpdateNotice": "Dismiss update notice"
+  },
+  "statDiff": {
+    "happiness": "Happiness",
+    "physical": "Physical",
+    "maxPhysical": "Max Physical",
+    "mental": "Mental",
+    "maxMental": "Max Mental",
+    "lifestyle": "Lifestyle",
+    "relaxation": "Relaxation",
+    "dependability": "Dependability",
+    "experience": "Experience",
+    "social": "Social",
+    "mess": "Mess",
+    "maxShort": "Max"
   }
 }

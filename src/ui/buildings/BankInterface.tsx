@@ -90,7 +90,7 @@ export function StockTradeDialog({
         Price: <strong>${price}</strong> / share | {isBuy ? `Available Cash: $${playerMoney}` : `Owned Shares: ${owned}`}
       </div>
 
-      <div style={{ background: 'rgba(0,0,0,0.4)', padding: '15px', borderRadius: '8px', marginBottom: '15px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <div style={{ background: 'rgba(0,0,0,0.4)', padding: '15px', borderRadius: '8px', marginBottom: '15px', textAlign: 'start', display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <div>
           <label htmlFor="stock-shares-input" style={{ display: 'block', fontSize: '12px', color: '#aaa', marginBottom: '4px' }}>
             Quantity of Shares:
@@ -143,7 +143,7 @@ export function StockTradeDialog({
         </div>
       </div>
 
-      <div style={{ textAlign: 'left', background: 'rgba(255,255,255,0.05)', padding: '12px', borderRadius: '6px', marginBottom: '15px', fontSize: '12px', lineHeight: '1.6' }}>
+      <div style={{ textAlign: 'start', background: 'rgba(255,255,255,0.05)', padding: '12px', borderRadius: '6px', marginBottom: '15px', fontSize: '12px', lineHeight: '1.6' }}>
         {isBuy ? (
           <>
             <div><strong>Total Cost:</strong> ${totalCost}</div>
@@ -231,7 +231,7 @@ export function BankTransactionDialog({
         Current Cash: <strong>${playerCash}</strong> | Savings: <strong>${playerSavings}</strong>
       </div>
 
-      <div style={{ background: 'rgba(0,0,0,0.4)', padding: '15px', borderRadius: '8px', marginBottom: '15px', textAlign: 'left' }}>
+      <div style={{ background: 'rgba(0,0,0,0.4)', padding: '15px', borderRadius: '8px', marginBottom: '15px', textAlign: 'start' }}>
         <label style={{ display: 'block', fontSize: '12px', color: '#aaa', marginBottom: '6px' }}>
           Exact Amount ($):
         </label>
@@ -270,7 +270,7 @@ export function BankTransactionDialog({
         </div>
       </div>
 
-      <div style={{ textAlign: 'left', background: 'rgba(255,255,255,0.05)', padding: '12px', borderRadius: '6px', marginBottom: '15px', fontSize: '12px', lineHeight: '1.6' }}>
+      <div style={{ textAlign: 'start', background: 'rgba(255,255,255,0.05)', padding: '12px', borderRadius: '6px', marginBottom: '15px', fontSize: '12px', lineHeight: '1.6' }}>
         <div><strong>Cash After Transaction:</strong> ${Math.max(0, updatedCash)}</div>
         <div>🏦 <strong>Savings After Transaction:</strong> ${Math.max(0, updatedSavings)}</div>
         {!isDeposit && (
@@ -377,10 +377,10 @@ export function LoanPaymentDialog({
 
       <div style={{ fontSize: '12px', color: '#bae6fd', background: 'rgba(56, 189, 248, 0.12)', border: '1px solid rgba(56, 189, 248, 0.3)', padding: '8px 10px', borderRadius: '6px', marginBottom: '14px' }}>
         Minimum Required to Satisfy Billing Cycle: <strong>${details.minRequiredPayment}</strong>
-        {alreadyPaidThisTurn && <span style={{ color: '#4ade80', marginLeft: '6px' }}>(✓ Already met)</span>}
+        {alreadyPaidThisTurn && <span style={{ color: '#4ade80', marginInlineStart: '6px' }}>(✓ Already met)</span>}
       </div>
 
-      <div style={{ background: 'rgba(0,0,0,0.4)', padding: '14px', borderRadius: '8px', marginBottom: '14px', textAlign: 'left' }}>
+      <div style={{ background: 'rgba(0,0,0,0.4)', padding: '14px', borderRadius: '8px', marginBottom: '14px', textAlign: 'start' }}>
         <label htmlFor="loan-payment-input" style={{ display: 'block', fontSize: '12px', color: '#aaa', marginBottom: '6px' }}>
           Payment Amount ($) [Min ${details.minRequiredPayment} – Full ${details.fullPayoffAmount}]:
         </label>
@@ -443,7 +443,7 @@ export function LoanPaymentDialog({
         </div>
       </div>
 
-      <div style={{ textAlign: 'left', background: 'rgba(255,255,255,0.05)', padding: '12px', borderRadius: '6px', marginBottom: '14px', fontSize: '12px', lineHeight: '1.6' }}>
+      <div style={{ textAlign: 'start', background: 'rgba(255,255,255,0.05)', padding: '12px', borderRadius: '6px', marginBottom: '14px', fontSize: '12px', lineHeight: '1.6' }}>
         <div><strong>Cash Paid:</strong> ${breakdown.payment}</div>
         <div><strong>Applied to Principal:</strong> -${breakdown.principalApplied}</div>
         <div><strong>Bank Fee ({Math.round(details.interestRate * 100)}%):</strong> ${breakdown.interestFee}</div>
@@ -690,7 +690,7 @@ export function BankInterface({
               <div>
                 <strong>Due:</strong> Week {player.loanPaymentDeadline}
                 {player.loanPaymentDeadline < turn && (
-                  <span style={{ color: '#ef4444', fontWeight: 'bold', marginLeft: '6px' }}>(OVERDUE)</span>
+                  <span style={{ color: '#ef4444', fontWeight: 'bold', marginInlineStart: '6px' }}>(OVERDUE)</span>
                 )}
               </div>
             )}

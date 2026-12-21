@@ -140,7 +140,7 @@ export const ResumePromptModal: React.FC<ResumePromptModalProps> = ({
             display: 'flex',
             flexDirection: 'column',
             gap: '8px',
-            textAlign: 'left',
+            textAlign: 'start',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

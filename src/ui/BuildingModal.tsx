@@ -52,6 +52,7 @@ interface BuildingModalProps {
   gameSeed?: number;
   busyLocations?: Record<string, boolean>;
   onAction: (actionPayload: any) => Promise<any>;
+  onOpenInventory?: (section?: string) => void;
   onClose: () => void;
   isReentry?: boolean;
 }
@@ -84,6 +85,7 @@ export function BuildingModal({
   gameSeed,
   busyLocations,
   onAction,
+  onOpenInventory,
   onClose,
   isReentry = false
 }: BuildingModalProps) {
@@ -592,6 +594,7 @@ export function BuildingModal({
                 rules={rules}
                 economicIndex={economicIndex}
                 onAction={handleActionIntercept}
+                onOpenInventory={onOpenInventory}
                 turn={turn}
               />
             ) : (
@@ -940,7 +943,7 @@ export function BuildingModal({
           >
             <span>📐</span>
             <span>{`W:${measuredRect.width}px H:${measuredRect.height}px | X:${measuredRect.left}px Y:${measuredRect.top}px`}</span>
-            {copiedNotification && <span style={{ color: '#34d399', marginLeft: '4px' }}>✓ Copied!</span>}
+            {copiedNotification && <span style={{ color: '#34d399', marginInlineStart: '4px' }}>✓ Copied!</span>}
           </button>
 
           {(position || customSize || modalMargin !== 3) && (

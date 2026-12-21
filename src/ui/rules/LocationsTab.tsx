@@ -88,7 +88,7 @@ export const LocationsTab: React.FC<LocationsTabProps> = ({
             return (
               <div key={bId} style={{ background: '#3f3f46', padding: '6px 12px', borderRadius: '6px', fontSize: '0.85rem' }}>
                 <span style={{ fontWeight: 'bold', color: '#f3f4f6' }}>{sample?.name || bId}</span>
-                <span style={{ color: '#9ca3af', marginLeft: '6px', fontSize: '0.75rem' }}>({sample?.archetype})</span>
+                <span style={{ color: '#9ca3af', marginInlineStart: '6px', fontSize: '0.75rem' }}>({sample?.archetype})</span>
               </div>
             );
           })}
@@ -112,7 +112,7 @@ export const LocationsTab: React.FC<LocationsTabProps> = ({
 
       <table style={{ width: '100%', borderCollapse: 'collapse', background: '#27272a', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.3)' }}>
         <thead>
-          <tr style={{ background: '#3f3f46', textAlign: 'left' }}>
+          <tr style={{ background: '#3f3f46', textAlign: 'start' }}>
             <th style={{ ...headerStyle, width: '220px' }} onClick={() => onSortClick('locations', 'name')}>
               Location Name {renderSortIndicator(currentSort, 'name')}
             </th>

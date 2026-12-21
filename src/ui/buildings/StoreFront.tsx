@@ -235,7 +235,7 @@ export function StoreFront({ player, onAction, availableItems, economicIndex = 0
                   </div>
                 </div>
               </div>
-              <span style={{ fontSize: '13px', fontWeight: 'bold', color: canAfford ? 'var(--accent-cyan)' : '#f87171', marginLeft: '6px', flexShrink: 0 }}>
+              <span style={{ fontSize: '13px', fontWeight: 'bold', color: canAfford ? 'var(--accent-cyan)' : '#f87171', marginInlineStart: '6px', flexShrink: 0 }}>
                 ${adjustedPrice}{isBulkGrocery ? '+' : ''}
               </span>
             </div>

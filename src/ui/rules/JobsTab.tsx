@@ -96,7 +96,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
       </h2>
       <table style={{ width: '100%', borderCollapse: 'collapse', background: '#27272a', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.3)' }}>
         <thead>
-          <tr style={{ background: '#3f3f46', textAlign: 'left' }}>
+          <tr style={{ background: '#3f3f46', textAlign: 'start' }}>
             <th style={{ ...headerStyle, width: '220px' }} onClick={() => onSortClick('jobs', 'title')}>
               Job Title {renderSortIndicator(currentSort, 'title')}
             </th>

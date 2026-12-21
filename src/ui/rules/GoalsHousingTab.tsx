@@ -58,7 +58,7 @@ export const GoalsHousingTab: React.FC<GoalsHousingTabProps> = ({
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse', background: '#27272a', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.3)' }}>
             <thead>
-              <tr style={{ background: '#3f3f46', textAlign: 'left' }}>
+              <tr style={{ background: '#3f3f46', textAlign: 'start' }}>
                 <th style={{ ...headerStyle, width: '220px' }}>Goal / Stat</th>
                 {selectedData.map(c => (
                   <th key={c.info.id} style={{ ...headerStyle, textAlign: 'center' }}>
@@ -107,7 +107,7 @@ export const GoalsHousingTab: React.FC<GoalsHousingTabProps> = ({
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse', background: '#27272a', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.3)' }}>
             <thead>
-              <tr style={{ background: '#3f3f46', textAlign: 'left' }}>
+              <tr style={{ background: '#3f3f46', textAlign: 'start' }}>
                 <th style={{ ...headerStyle, width: '220px' }}>Apartment Name</th>
                 {selectedData.map(c => (
                   <th key={c.info.id} style={{ ...headerStyle, textAlign: 'center' }}>

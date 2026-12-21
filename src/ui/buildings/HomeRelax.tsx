@@ -8,13 +8,14 @@ import { isAdvancedStatRules } from '../../engine/rules';
 import { calcEconomyPrice } from '../../engine/economyEngine';
 import { calcMaxMess, roundToResolution, calcUsedSpace, calcHousingSpaceCap, calcSocializeParameters, formatHours } from '../../engine/statMath';
 import { HomeApartmentView } from './home/HomeApartmentView';
+import { useHomeModalLayout } from './home/useHomeModalLayout';
 import { DurableCardModal } from './home/DurableCardModal';
 import { ApartmentFurnishings } from './home/ApartmentFurnishings';
 import { PantryDetailsModal } from './home/PantryDetailsModal';
 import { MessIcon } from '../icons/MessIcon';
 import type { InteractionProps } from './types';
 
-export function HomeRelax({ player, onAction, campaign, rules, economicIndex = 0, turn = 1 }: InteractionProps & { campaign?: CampaignBundle, rules?: GameRules, economicIndex?: number, turn?: number }) {
+export function HomeRelax({ player, onAction, onOpenInventory, campaign, rules, economicIndex = 0, turn = 1 }: InteractionProps & { campaign?: CampaignBundle, rules?: GameRules, economicIndex?: number, turn?: number, onOpenInventory?: (section?: string) => void }) {
   const { t } = useTranslation();
   const [showUnfedWarning, setShowUnfedWarning] = useState(false);
   const [warnedThisVisit, setWarnedThisVisit] = useState(false);
@@ -29,7 +30,6 @@ export function HomeRelax({ player, onAction, campaign, rules, economicIndex = 0
   } | null>(null);
 
   const panelRef = useRef<HTMLDivElement>(null);
-  const [modalParent, setModalParent] = useState<HTMLElement | null>(null);
 
   // Esc key closes internal sub-popups first
   useEffect(() => {
@@ -61,51 +61,7 @@ export function HomeRelax({ player, onAction, campaign, rules, economicIndex = 0
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [showUnfedWarning, showMessDetails, showPantryPopup, inspectedDurable]);
 
-  useEffect(() => {
-    if (panelRef.current) {
-      const modal = panelRef.current.closest<HTMLElement>('.building-modal');
-      if (modal) {
-        modal.style.overflow = 'visible';
-        setModalParent(modal);
-      }
-      const content = panelRef.current.closest<HTMLElement>('.building-modal__content');
-      const prevOverflow = content?.style.overflowY;
-      const prevDisplay = content?.style.display;
-      const prevDirection = content?.style.flexDirection;
-      if (content) {
-        content.style.overflowY = 'hidden';
-        content.style.display = 'flex';
-        content.style.flexDirection = 'column';
-      }
-      const parent = panelRef.current.parentElement;
-      const prevParentHeight = parent?.style.height;
-      const prevParentFlex = parent?.style.flex;
-      const prevParentMinHeight = parent?.style.minHeight;
-      const prevParentDisplay = parent?.style.display;
-      const prevParentDirection = parent?.style.flexDirection;
-      if (parent && parent !== content) {
-        parent.style.height = '100%';
-        parent.style.flex = '1';
-        parent.style.minHeight = '0';
-        parent.style.display = 'flex';
-        parent.style.flexDirection = 'column';
-      }
-      return () => {
-        if (content) {
-          content.style.overflowY = prevOverflow || '';
-          content.style.display = prevDisplay || '';
-          content.style.flexDirection = prevDirection || '';
-        }
-        if (parent && parent !== content) {
-          parent.style.height = prevParentHeight || '';
-          parent.style.flex = prevParentFlex || '';
-          parent.style.minHeight = prevParentMinHeight || '';
-          parent.style.display = prevParentDisplay || '';
-          parent.style.flexDirection = prevParentDirection || '';
-        }
-      };
-    }
-  }, []);
+  const modalParent = useHomeModalLayout(panelRef);
 
   const handleHomeAction = async (payload: any) => {
     setActionFeedback(null);
@@ -442,6 +398,7 @@ export function HomeRelax({ player, onAction, campaign, rules, economicIndex = 0
           economicIndex={economicIndex}
           turn={turn}
           onAction={handleHomeAction}
+          onOpenInventory={onOpenInventory}
         />
         {unfedWarningPortal}
         {showPantryPopup && (
@@ -609,7 +566,7 @@ export function HomeRelax({ player, onAction, campaign, rules, economicIndex = 0
                   borderRadius: '4px', 
                   cursor: isCleanDisabled ? 'not-allowed' : 'pointer', 
                   fontWeight: 'bold', 
-                  textAlign: 'left', 
+                  textAlign: 'start', 
                   opacity: isCleanDisabled ? 0.65 : 1,
                   fontSize: '0.85em'
                 }}
@@ -631,7 +588,7 @@ export function HomeRelax({ player, onAction, campaign, rules, economicIndex = 0
                   borderRadius: '4px', 
                   cursor: isServiceDisabled ? 'not-allowed' : 'pointer', 
                   fontWeight: 'bold', 
-                  textAlign: 'left', 
+                  textAlign: 'start', 
                   opacity: isServiceDisabled ? 0.65 : 1, 
                   fontSize: '0.85em'
                 }}
@@ -671,7 +628,7 @@ export function HomeRelax({ player, onAction, campaign, rules, economicIndex = 0
               <span>🥗</span>
               <span>{player.inventory?.freshFoodUnits || 0}</span>
               {(player.inventory?.fastFoodItems?.length || 0) > 0 && (
-                <span style={{ fontSize: '0.72rem', color: '#f1c40f', marginLeft: '2px' }}>
+                <span style={{ fontSize: '0.72rem', color: '#f1c40f', marginInlineStart: '2px' }}>
                   🍔 {player.inventory?.fastFoodItems?.length}
                 </span>
               )}
@@ -768,6 +725,7 @@ export function HomeRelax({ player, onAction, campaign, rules, economicIndex = 0
           campaign={campaign}
           rules={rules}
           onInspectDurable={setInspectedDurable}
+          onOpenInventory={onOpenInventory}
         />
       </div>
 

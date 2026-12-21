@@ -291,7 +291,7 @@ export const HudAttributeInfoModal: React.FC<HudAttributeInfoModalProps> = ({
                 <div style={{ color: '#4ade80', fontWeight: 600, fontSize: '0.82rem', marginBottom: '6px' }}>
                   ▲ {t('hudInfo.increasesHowToRaise', { defaultValue: 'Increases / How to Raise' })}
                 </div>
-                <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '0.84rem', color: '#e2e8f0', lineHeight: 1.45 }}>
+                <ul style={{ margin: 0, paddingInlineStart: '16px', fontSize: '0.84rem', color: '#e2e8f0', lineHeight: 1.45 }}>
                   {info.increases.map((item, idx) => (
                     <li key={idx} style={{ marginBottom: '4px' }}>
                       {item}
@@ -312,7 +312,7 @@ export const HudAttributeInfoModal: React.FC<HudAttributeInfoModalProps> = ({
                 <div style={{ color: '#f87171', fontWeight: 600, fontSize: '0.82rem', marginBottom: '6px' }}>
                   ▼ {t('hudInfo.decreasesRisksDecay', { defaultValue: 'Decreases / Risks & Decay' })}
                 </div>
-                <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '0.84rem', color: '#e2e8f0', lineHeight: 1.45 }}>
+                <ul style={{ margin: 0, paddingInlineStart: '16px', fontSize: '0.84rem', color: '#e2e8f0', lineHeight: 1.45 }}>
                   {info.decreases.map((item, idx) => (
                     <li key={idx} style={{ marginBottom: '4px' }}>
                       {item}

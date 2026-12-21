@@ -199,8 +199,8 @@ export function renderValueCell(value: any, isDiffering: boolean = false) {
 }
 
 export function renderSortIndicator(currentSort?: { col: string; dir: SortDirection }, col?: string) {
-  if (!currentSort || currentSort.col !== col) return <span style={{ opacity: 0.3, marginLeft: '4px' }}>↕</span>;
-  return <span style={{ color: '#60a5fa', marginLeft: '4px' }}>{currentSort.dir === 'asc' ? '▲' : '▼'}</span>;
+  if (!currentSort || currentSort.col !== col) return <span style={{ opacity: 0.3, marginInlineStart: '4px' }}>↕</span>;
+  return <span style={{ color: '#60a5fa', marginInlineStart: '4px' }}>{currentSort.dir === 'asc' ? '▲' : '▼'}</span>;
 }
 
 export const headerStyle: React.CSSProperties = {

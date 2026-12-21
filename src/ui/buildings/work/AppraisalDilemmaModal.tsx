@@ -793,7 +793,7 @@ export function AppraisalDilemmaModal({
 
           return (
             <div className="appraisal-confirm-bar" style={{ opacity: isArmed ? 1 : 0.8, transition: 'opacity 0.2s ease' }}>
-              <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
+              <div style={{ minWidth: 0, flex: 1, textAlign: 'start' }}>
                 <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
                   {t('appraisalDilemma.chosenOptionPrompt', { defaultValue: 'Selected Option:' })}
                 </div>

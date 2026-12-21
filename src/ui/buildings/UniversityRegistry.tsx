@@ -351,11 +351,11 @@ export function UniversityRegistry({
 
                                 return (
                                   <>
-                                    <span style={{ fontSize: '11px', marginLeft: '5px' }}>
+                                    <span style={{ fontSize: '11px', marginInlineStart: '5px' }}>
                                       (-{scaledMCost} 🧠{scaledPCost > 0 ? `, -${scaledPCost} 💪` : ''}{scaledDepBonus > 0 ? `, +${scaledDepBonus} 🤝` : ''}{studyTierLabel})
                                     </span>
                                     {totalMistakeChance > 0 && (
-                                      <span style={{ color: '#ffb300', fontSize: '11px', marginLeft: '6px', fontWeight: 'bold' }}>
+                                      <span style={{ color: '#ffb300', fontSize: '11px', marginInlineStart: '6px', fontWeight: 'bold' }}>
                                         ⚠️ {totalMistakeChance.toFixed(1)}%
                                       </span>
                                     )}
@@ -574,7 +574,7 @@ export function UniversityRegistry({
               padding: '24px',
               zIndex: 100,
               borderRadius: '12px',
-              textAlign: 'left',
+              textAlign: 'start',
               backdropFilter: 'blur(4px)'
             }}
           >
@@ -655,7 +655,7 @@ function ClassTreeNode({ degreeId, availableDegrees, player, depth = 0 }: { degr
   else if (canTake) { statusColor = '#3498db'; statusText = 'Available'; bgColor = 'rgba(52, 152, 219, 0.1)'; }
 
   return (
-    <div style={{ marginLeft: depth > 0 ? '20px' : '0', position: 'relative', marginTop: '10px' }}>
+    <div style={{ marginInlineStart: depth > 0 ? '20px' : '0', position: 'relative', marginTop: '10px' }}>
       <div style={{ 
         padding: '8px 12px', 
         border: `1px solid ${statusColor}`, 
@@ -665,13 +665,13 @@ function ClassTreeNode({ degreeId, availableDegrees, player, depth = 0 }: { degr
         boxShadow: `0 0 5px ${bgColor}`
       }}>
         <strong>{t(`education.${degree.id}`, { defaultValue: degree.name })}</strong>
-        <span style={{ fontSize: '11px', color: statusColor, marginLeft: '10px', fontWeight: 'bold' }}>{statusText}</span>
+        <span style={{ fontSize: '11px', color: statusColor, marginInlineStart: '10px', fontWeight: 'bold' }}>{statusText}</span>
       </div>
       
       {children.length > 0 && (
         <div style={{ 
-          borderLeft: `2px solid #555`, 
-          marginLeft: '20px', 
+          borderInlineStart: `2px solid #555`, 
+          marginInlineStart: '20px', 
           paddingTop: '5px',
           paddingBottom: '5px' 
         }}>
@@ -679,13 +679,13 @@ function ClassTreeNode({ degreeId, availableDegrees, player, depth = 0 }: { degr
             <div key={child.id} style={{ position: 'relative' }}>
               <div style={{
                 position: 'absolute',
-                left: '0',
+                insetInlineStart: '0',
                 top: '25px',
                 width: '15px',
                 height: '2px',
                 backgroundColor: '#555'
               }} />
-              <div style={{ marginLeft: '15px' }}>
+              <div style={{ marginInlineStart: '15px' }}>
                 <ClassTreeNode degreeId={child.id} availableDegrees={availableDegrees} player={player} depth={depth + 1} />
               </div>
             </div>

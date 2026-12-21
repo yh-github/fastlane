@@ -286,7 +286,7 @@ export const RulesScreen: React.FC<RulesScreenProps> = ({
                     type="checkbox" 
                     checked={selectedCampaignIds.has(c.info.id)} 
                     onChange={() => toggleCampaign(c.info.id)}
-                    style={{ marginRight: '0.5rem', cursor: 'pointer' }}
+                    style={{ marginInlineEnd: '0.5rem', cursor: 'pointer' }}
                   />
                   {c.info.name}
                 </label>
@@ -302,11 +302,11 @@ export const RulesScreen: React.FC<RulesScreenProps> = ({
                   type="checkbox" 
                   checked={diffMode} 
                   onChange={(e) => setDiffMode(e.target.checked)}
-                  style={{ marginRight: '0.5rem', transform: 'scale(1.2)', cursor: 'pointer' }}
+                  style={{ marginInlineEnd: '0.5rem', transform: 'scale(1.2)', cursor: 'pointer' }}
                 />
                 Show Differences Only (Diff Mode)
               </label>
-              <span style={{ color: '#9ca3af', marginLeft: '1rem', fontSize: '0.9rem' }}>
+              <span style={{ color: '#9ca3af', marginInlineStart: '1rem', fontSize: '0.9rem' }}>
                 Hides rows where all selected versions have the exact same configuration.
               </span>
             </div>
