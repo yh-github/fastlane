@@ -8,6 +8,7 @@ import {
   BANK_DIALOGUE,
   type BankMenuOption
 } from './bankData';
+import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticBankProps {
   player: PlayerState;
@@ -31,8 +32,6 @@ export const AuthenticBank: React.FC<AuthenticBankProps> = ({
   onSeeBroker
 }) => {
   const isCdrom = campaign.config.name === '1990_classic_cdrom';
-  const talkerCelCount = isCdrom ? 11 : 6;
-  const talkerFolder = isCdrom ? 'talker_cdrom' : 'talker_floppy';
   const basePath = '/assets/authentic/buildings/bank';
 
   // Check if player works as bank teller / employee here
@@ -40,56 +39,24 @@ export const AuthenticBank: React.FC<AuthenticBankProps> = ({
     ? campaign.jobs.find(j => j.id === player.currentJobId && j.locationId === 'bank')
     : null;
 
-  const [activeSpeech, setActiveSpeech] = useState<string>('');
-  const [talkerCel, setTalkerCel] = useState<number>(0);
+  const {
+    activeSpeech,
+    talkerCel,
+    talkerFolder,
+    triggerSpeech,
+    clearSpeech,
+    addAnimTimer,
+  } = useAuthenticBuilding({
+    isCdrom,
+    greetings: BANK_GREETINGS,
+    defaultDurationMs: 3200,
+    greetingDurationMs: 3500,
+  });
   const [piggyCel, setPiggyCel] = useState<number>(0);
   const [isPunchingCard, setIsPunchingCard] = useState<boolean>(false);
   const [punchCel, setPunchCel] = useState<number>(0);
   const [hoveredOptionId, setHoveredOptionId] = useState<string | null>(null);
   const [loanOffer, setLoanOffer] = useState<{ amount: number; isExtension: boolean } | null>(null);
-
-  const speechTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const talkerIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const animTimersRef = useRef<NodeJS.Timeout[]>([]);
-
-  const addAnimTimer = (fn: () => void, ms: number) => {
-    const t = setTimeout(fn, ms);
-    animTimersRef.current.push(t);
-    return t;
-  };
-
-  // Speak dialogue and animate mouth
-  const triggerSpeech = (text: string, durationMs: number = 3200) => {
-    if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-    if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-
-    setActiveSpeech(text);
-
-    // Mouth animation cycling
-    talkerIntervalRef.current = setInterval(() => {
-      const nextCel = Math.floor(Math.random() * (talkerCelCount - 1)) + 1;
-      setTalkerCel(nextCel);
-    }, 100);
-
-    speechTimerRef.current = setTimeout(() => {
-      setTalkerCel(0); // Mouth closed
-      setActiveSpeech('');
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-    }, durationMs);
-  };
-
-  // Initial random entrance greeting
-  useEffect(() => {
-    const greeting = BANK_GREETINGS[Math.floor(Math.random() * BANK_GREETINGS.length)];
-    triggerSpeech(greeting, 3500);
-
-    return () => {
-      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-      animTimersRef.current.forEach(clearTimeout);
-      animTimersRef.current = [];
-    };
-  }, []);
 
   // Piggy bank animation for deposit (cels 0 -> 1 -> 2 -> 3 -> 4 -> 0)
   const animateDeposit = () => {
@@ -261,19 +228,28 @@ export const AuthenticBank: React.FC<AuthenticBankProps> = ({
   };
 
   // Keyboard shortcut listener
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    keyHandlerRef.current = (e: KeyboardEvent) => {
       if (loanOffer) {
         if (e.key === 'y' || e.key === 'Y' || e.key === 'Enter') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
           handleAcceptLoan();
           return;
         } else if (e.key === 'n' || e.key === 'N' || e.key === 'Escape') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
           handleDeclineLoan();
           return;
         }
       }
 
       if (e.key === 'Escape' || e.key === 'x' || e.key === 'X') {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
         onClose();
       } else if (e.key === 'w' || e.key === 'W') {
         if (playerJobHere) handleWorkShift();
@@ -289,10 +265,13 @@ export const AuthenticBank: React.FC<AuthenticBankProps> = ({
         handleSeeBroker();
       }
     };
+  });
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [playerJobHere, player.money, player.bankSavings, player.loanDebt, player.hoursRemaining, loanOffer]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, []);
 
   // Dynamic label calculation matching Sierra SCI format
   const getOptionDisplay = (opt: BankMenuOption) => {
@@ -487,7 +466,7 @@ export const AuthenticBank: React.FC<AuthenticBankProps> = ({
         {(activeSpeech || loanOffer) && (
           <div
             data-testid="bank-speech-bubble"
-            onClick={loanOffer ? undefined : () => setActiveSpeech('')}
+            onClick={loanOffer ? undefined : clearSpeech}
             style={{
               position: 'absolute',
               left: '71px',

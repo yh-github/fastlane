@@ -93,4 +93,44 @@ describe('NewspaperModal', () => {
     expect(screen.getByText('newspaper.stockTips.blue_chip_hold_headline')).toBeInTheDocument();
     expect(screen.getByText('newspaper.stockTips.blue_chip_hold_detail')).toBeInTheDocument();
   });
+
+  it('switches cleanly between generated and authentic guiStyle while mounted without hook errors', () => {
+    const headline: GameEvent = {
+      key: 'newspaper.random.switch',
+    };
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <NewspaperModal
+        headline={headline}
+        onClose={onClose}
+        rules={{ guiStyle: 'generated' } as any}
+      />
+    );
+
+    expect(screen.getByText('THE DAILY NEWS')).toBeInTheDocument();
+    expect(screen.queryByTestId('authentic-newspaper-modal')).not.toBeInTheDocument();
+
+    rerender(
+      <NewspaperModal
+        headline={headline}
+        onClose={onClose}
+        rules={{ guiStyle: 'authentic' } as any}
+      />
+    );
+
+    expect(screen.queryByText('THE DAILY NEWS')).not.toBeInTheDocument();
+    expect(screen.getByTestId('authentic-newspaper-modal')).toBeInTheDocument();
+
+    rerender(
+      <NewspaperModal
+        headline={headline}
+        onClose={onClose}
+        rules={{ guiStyle: 'generated' } as any}
+      />
+    );
+
+    expect(screen.getByText('THE DAILY NEWS')).toBeInTheDocument();
+    expect(screen.queryByTestId('authentic-newspaper-modal')).not.toBeInTheDocument();
+  });
 });

@@ -8,6 +8,7 @@ import {
   checkEventPreconditions,
   DEBUG_EVENT_METAS,
 } from '../engine/debugEvents';
+import { type DebugAction, applyDebugAction } from '../engine/debugActions';
 import { ApartmentMockupSandbox } from './buildings/home/ApartmentMockupSandbox';
 import { MessIcon } from './icons/MessIcon';
 
@@ -15,10 +16,11 @@ interface DebugEventsModalProps {
   gameState: GameState;
   setGameState: (updater: GameState | ((prev: GameState | null) => GameState | null)) => void;
   campaign: CampaignBundle;
+  onRecordDebugAction?: (action: DebugAction) => void;
   onClose: () => void;
 }
 
-export function DebugEventsModal({ gameState, setGameState, campaign, onClose }: DebugEventsModalProps) {
+export function DebugEventsModal({ gameState, setGameState, campaign, onRecordDebugAction, onClose }: DebugEventsModalProps) {
   const { t } = useTranslation();
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | 'global'>('global');
   const [expandedEvent, setExpandedEvent] = useState<DebugEventType | null>(null);
@@ -34,113 +36,55 @@ export function DebugEventsModal({ gameState, setGameState, campaign, onClose }:
 
   const selectedPlayer = gameState.players.find(p => p.id === selectedPlayerId);
 
+  const dispatchDebugAction = (action: DebugAction) => {
+    setGameState(prev => (prev ? applyDebugAction(prev, action, campaign) : prev));
+    onRecordDebugAction?.(action);
+  };
+
   const handleUpdatePlayerCash = (delta: number) => {
     if (!selectedPlayer) return;
-    setGameState(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        players: prev.players.map(p => p.id === selectedPlayer.id ? { ...p, money: Math.max(0, p.money + delta) } : p)
-      };
-    });
+    dispatchDebugAction({ type: 'debug_update_cash', playerId: selectedPlayer.id, delta });
   };
 
   const handleSetPlayerCash = (val: number) => {
     if (!selectedPlayer) return;
-    setGameState(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        players: prev.players.map(p => p.id === selectedPlayer.id ? { ...p, money: Math.max(0, val) } : p)
-      };
-    });
+    dispatchDebugAction({ type: 'debug_set_cash', playerId: selectedPlayer.id, value: val });
   };
 
   const handleSetPlayerMess = (val: number) => {
     if (!selectedPlayer) return;
-    setGameState(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        players: prev.players.map(p => p.id === selectedPlayer.id ? { ...p, mess: Math.max(0, val) } : p)
-      };
-    });
+    dispatchDebugAction({ type: 'debug_set_mess', playerId: selectedPlayer.id, value: val });
   };
 
   const handleSetPlayerHousing = (housingId: string) => {
     if (!selectedPlayer) return;
-    setGameState(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        players: prev.players.map(p => p.id === selectedPlayer.id ? { ...p, currentHousingId: housingId } : p)
-      };
-    });
+    dispatchDebugAction({ type: 'debug_set_housing', playerId: selectedPlayer.id, housingId });
   };
 
   const handleToggleAppliance = (itemId: string) => {
     if (!selectedPlayer) return;
-    setGameState(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        players: prev.players.map(p => {
-          if (p.id !== selectedPlayer.id) return p;
-          const exists = p.inventory.appliances.some(a => a.id === itemId);
-          const updated = exists
-            ? p.inventory.appliances.filter(a => a.id !== itemId)
-            : [...p.inventory.appliances, {
-                id: itemId,
-                purchasePrice: 200,
-                purchaseSource: applianceConditionToAdd === 'new' ? ('socket_city' as const) : ('z_mart' as const),
-                condition: applianceConditionToAdd
-              }];
-          return {
-            ...p,
-            inventory: {
-              ...p.inventory,
-              appliances: updated
-            }
-          };
-        })
-      };
+    dispatchDebugAction({
+      type: 'debug_toggle_appliance',
+      playerId: selectedPlayer.id,
+      itemId,
+      condition: applianceConditionToAdd,
     });
   };
 
   const handleToggleBook = (bookId: string) => {
     if (!selectedPlayer) return;
-    setGameState(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        players: prev.players.map(p => {
-          if (p.id !== selectedPlayer.id) return p;
-          const currentBooks = p.inventory.books || [];
-          const exists = currentBooks.includes(bookId);
-          const updated = exists ? currentBooks.filter(b => b !== bookId) : [...currentBooks, bookId];
-          return {
-            ...p,
-            inventory: {
-              ...p.inventory,
-              books: updated
-            }
-          };
-        })
-      };
-    });
+    dispatchDebugAction({ type: 'debug_toggle_book', playerId: selectedPlayer.id, bookId });
   };
 
-  const minEconReading = gameState.rules.minEconomicReading ?? -30;
+  const minEconReading = gameState.rules.minEconomicReading;
   const maxEconReading = 90;
 
   const handleUpdateEconomyIndex = (val: number) => {
-    const clamped = Math.max(minEconReading, Math.min(maxEconReading, val));
-    setGameState(prev => (prev ? { ...prev, economicIndex: clamped } : prev));
+    dispatchDebugAction({ type: 'debug_set_economy_index', value: val });
   };
 
   const handleUpdateEconomyTrend = (val: number) => {
-    const clamped = Math.max(-3, Math.min(3, val));
-    setGameState(prev => (prev ? { ...prev, economicTrend: clamped } : prev));
+    dispatchDebugAction({ type: 'debug_set_economy_trend', value: val });
   };
 
   const isQueued = (type: DebugEventType, playerId?: string): DebugQueuedEvent | undefined => {
@@ -166,32 +110,15 @@ export function DebugEventsModal({ gameState, setGameState, campaign, onClose }:
       newEvent.stolenItemIds = stolenApplianceIds;
     }
 
-    setGameState(prev => {
-      if (!prev) return prev;
-      const filtered = (prev.debugQueue || []).filter(
-        e => !(e.type === type && (player ? e.playerId === player.id : !e.playerId))
-      );
-      return {
-        ...prev,
-        debugQueue: [...filtered, newEvent],
-      };
-    });
+    dispatchDebugAction({ type: 'debug_queue_event', event: newEvent });
   };
 
   const handleDequeueEvent = (type: DebugEventType, playerId?: string) => {
-    setGameState(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        debugQueue: (prev.debugQueue || []).filter(
-          e => !(e.type === type && (playerId ? e.playerId === playerId : !e.playerId))
-        ),
-      };
-    });
+    dispatchDebugAction({ type: 'debug_dequeue_event', eventType: type, playerId });
   };
 
   const handleClearAllQueue = () => {
-    setGameState(prev => (prev ? { ...prev, debugQueue: [] } : prev));
+    dispatchDebugAction({ type: 'debug_clear_queue' });
   };
 
   const relevantMetas = DEBUG_EVENT_METAS.filter(m => (selectedPlayerId === 'global' ? m.isGlobal : !m.isGlobal));
@@ -918,22 +845,14 @@ export function DebugEventsModal({ gameState, setGameState, campaign, onClose }:
           campaign={campaign}
           onClose={() => setIsMockupSandboxOpen(false)}
           onApplyToPlayer={selectedPlayer ? (state) => {
-            setGameState(prev => {
-              if (!prev) return prev;
-              return {
-                ...prev,
-                players: prev.players.map(p => p.id === selectedPlayer.id ? {
-                  ...p,
-                  currentHousingId: state.housingId,
-                  mess: state.mess,
-                  money: state.money,
-                  inventory: {
-                    ...p.inventory,
-                    appliances: state.appliances,
-                    books: state.books
-                  }
-                } : p)
-              };
+            dispatchDebugAction({
+              type: 'debug_apply_sandbox',
+              playerId: selectedPlayer.id,
+              housingId: state.housingId,
+              mess: state.mess,
+              money: state.money,
+              appliances: state.appliances,
+              books: state.books,
             });
           } : undefined}
         />

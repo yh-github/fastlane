@@ -4,6 +4,7 @@ import type { CampaignBundle } from '../../../engine/dataLoader';
 import { calcItemPrice } from '../../../engine/economyEngine';
 import { getAvailableItemsForBuilding } from '../../buildingModal/clerkDialogue';
 import { Z_MART_DIALOGUE } from './zMartData';
+import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticZMartProps {
   player: PlayerState;
@@ -27,56 +28,23 @@ export const AuthenticZMart: React.FC<AuthenticZMartProps> = ({
   gameSeed,
 }) => {
   const isCdrom = campaign.config.name === '1990_classic_cdrom';
-  const talkerFolder = isCdrom ? 'talker_cdrom' : 'talker_floppy';
-  const talkerCelCount = isCdrom ? 11 : 6;
   const basePath = '/assets/authentic/buildings/z_mart';
 
-  const [activeSpeech, setActiveSpeech] = useState<string>('');
-  const [talkerCel, setTalkerCel] = useState<number>(0);
+  const {
+    activeSpeech,
+    talkerCel,
+    talkerFolder,
+    triggerSpeech,
+    addAnimTimer,
+  } = useAuthenticBuilding({
+    isCdrom,
+    greetings: Z_MART_DIALOGUE.welcomeGreetings,
+    defaultDurationMs: 3200,
+    greetingDurationMs: 3500,
+  });
   const [isPunchingCard, setIsPunchingCard] = useState<boolean>(false);
   const [punchCel, setPunchCel] = useState<number>(0);
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
-
-  const speechTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const talkerIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const animTimersRef = useRef<NodeJS.Timeout[]>([]);
-
-  const addAnimTimer = (fn: () => void, ms: number) => {
-    const t = setTimeout(fn, ms);
-    animTimersRef.current.push(t);
-    return t;
-  };
-
-  const triggerSpeech = (text: string, durationMs: number = 3200) => {
-    if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-    if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-
-    setActiveSpeech(text);
-
-    talkerIntervalRef.current = setInterval(() => {
-      const nextCel = Math.floor(Math.random() * (talkerCelCount - 1)) + 1;
-      setTalkerCel(nextCel);
-    }, 100);
-
-    speechTimerRef.current = setTimeout(() => {
-      setTalkerCel(0);
-      setActiveSpeech('');
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-    }, durationMs);
-  };
-
-  useEffect(() => {
-    const greetings = Z_MART_DIALOGUE.welcomeGreetings;
-    const greeting = greetings[Math.floor(Math.random() * greetings.length)];
-    triggerSpeech(greeting, 3500);
-
-    return () => {
-      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-      animTimersRef.current.forEach(clearTimeout);
-      animTimersRef.current = [];
-    };
-  }, []);
 
   // Retrieve canonical weekly stock (6 items) from campaign building inventory
   const currentItems = useMemo(() => {
@@ -130,11 +98,15 @@ export const AuthenticZMart: React.FC<AuthenticZMartProps> = ({
     }, 550);
   };
 
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    keyHandlerRef.current = (e: KeyboardEvent) => {
       const key = e.key.toUpperCase();
       if (key === 'ESCAPE' || key === 'D') {
         e.preventDefault();
+        if (key === 'ESCAPE') {
+          e.stopImmediatePropagation();
+        }
         onClose();
       } else if (key === 'W' && playerJobHere) {
         e.preventDefault();
@@ -147,10 +119,13 @@ export const AuthenticZMart: React.FC<AuthenticZMartProps> = ({
         }
       }
     };
+  });
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [playerJobHere, player.hoursRemaining, player.money, currentItems]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, []);
 
   return (
     <div

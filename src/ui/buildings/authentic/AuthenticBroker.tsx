@@ -3,6 +3,7 @@ import type { PlayerState, GameRules, EconomySimulationState } from '../../../en
 import type { CampaignBundle } from '../../../engine/dataLoader';
 import { calcStockPrice } from '../../../engine/economyEngine';
 import { BROKER_STOCK_ITEMS, BROKER_DIALOGUE, type BrokerStockItem } from './brokerData';
+import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticBrokerProps {
   player: PlayerState;
@@ -30,22 +31,10 @@ export const AuthenticBroker: React.FC<AuthenticBrokerProps> = ({
   const basePath = '/assets/authentic/buildings/broker';
 
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
-  const [activeSpeech, setActiveSpeech] = useState<string>('');
-  const speechTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  const triggerSpeech = (text: string, durationMs: number = 3200) => {
-    if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-    setActiveSpeech(text);
-    speechTimerRef.current = setTimeout(() => {
-      setActiveSpeech('');
-    }, durationMs);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-    };
-  }, []);
+  const { activeSpeech, triggerSpeech, clearSpeech } = useAuthenticBuilding({
+    defaultDurationMs: 3200,
+    enableTalker: false,
+  });
 
   const getStockPrice = (item: BrokerStockItem): { buyPrice: number; netSellPrice: number } => {
     const stockDef = campaign.stocks?.find(s => s.id === item.id) ?? {
@@ -111,11 +100,15 @@ export const AuthenticBroker: React.FC<AuthenticBrokerProps> = ({
   };
 
   // Keyboard navigation & shortcuts
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    keyHandlerRef.current = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
       if (key === 'escape' || key === 'x') {
         e.preventDefault();
+        if (key === 'escape') {
+          e.stopImmediatePropagation();
+        }
         handleDone();
       } else if (key === 'b') {
         e.preventDefault();
@@ -137,10 +130,13 @@ export const AuthenticBroker: React.FC<AuthenticBrokerProps> = ({
         }
       }
     };
+  });
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedIndex, player.money, player.inventory]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, []);
 
   return (
     <div
@@ -359,7 +355,7 @@ export const AuthenticBroker: React.FC<AuthenticBrokerProps> = ({
         {activeSpeech && (
           <div
             data-testid="broker-speech-bubble"
-            onClick={() => setActiveSpeech('')}
+            onClick={() => clearSpeech()}
             style={{
               position: 'absolute',
               left: '25px',

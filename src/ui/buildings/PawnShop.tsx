@@ -29,8 +29,8 @@ export function PawnShop({
 }) {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'buy' | 'pawn'>(initialTab ?? 'buy');
-  const [purchasedItemKeys, setPurchasedItemKeys] = useState<Record<string, boolean>>({});
   const [showCuriosPicker, setShowCuriosPicker] = useState(false);
+  const purchasedItemKeys = player.turnFlags?.purchasedPawnStockKeys || [];
 
   const panelRef = useRef<HTMLDivElement>(null);
   const [isCompactRummage, setIsCompactRummage] = useState<boolean>(compact);
@@ -94,7 +94,8 @@ export function PawnShop({
     return {
       id: bId,
       purchasePrice: bookDef?.basePrice || 100,
-      purchaseSource: 'z_mart' as const
+      purchaseSource: 'z_mart' as const,
+      isBook: true,
     };
   });
   const pawnableItems = [...pawnableAppliances, ...pawnableBooks];
@@ -466,7 +467,7 @@ export function PawnShop({
                   const isBroken = item.tags?.includes('broken') || (item as any).isBroken;
                   const isSpareParts = item.id === 'spare_parts';
                   const price = calcEconomyPrice(item.basePrice || 0, economicIndex);
-                  const isSoldOut = isBroken && !!purchasedItemKeys[slotKey];
+                  const isSoldOut = isBroken && purchasedItemKeys.includes(slotKey);
                   const canAfford = player.money >= price;
                   const itemSpace = item.space ?? (isSpareParts ? 2 : item.category === 'junk' ? 2 : 3);
                   const hasSpace = !rules?.spaceCapping || itemSpace === 0 || (currentSpace + itemSpace <= maxSpace);
@@ -488,9 +489,9 @@ export function PawnShop({
                   const handleBuy = async () => {
                     if (!canBuy) return;
                     if (isBroken) {
-                      setPurchasedItemKeys(prev => ({ ...prev, [slotKey]: true }));
                       await onAction({
                         type: 'buy_pawn_item',
+                        slotKey,
                         item: {
                           itemId: item.id,
                           originalPrice: item.basePrice || 100,
@@ -643,7 +644,10 @@ export function PawnShop({
             const knickKnacksCount = knickKnacksOnDisplay + uninspectedCount;
             const payoutRate = campaign?.config?.economyRules?.pawnPayoutRate ?? 0.4;
             const knickKnackVal = Math.max(1, Math.floor(calcEconomyPrice(10, economicIndex) * payoutRate));
-            const curios = ensurePlayerCurios(player, 1);
+            const curios = ensurePlayerCurios(
+              { ...player, inventory: { ...player.inventory, curios: [...(player.inventory.curios || [])] } },
+              1
+            );
             
             // Calculate lifestyle impacts
             const curLifestyle = calcCurioScaledLifestyle(knickKnacksOnDisplay, campaign);

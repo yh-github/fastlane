@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getAvailableCampaigns, loadAvailableCampaigns, type CampaignInfo } from '../engine/dataLoader';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { APP_VERSION_STAMP } from '../pwa/buildInfo';
 import { RulesScreen, type TabType } from './RulesScreen';
 
 interface TitleScreenProps {
@@ -91,6 +92,20 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartGame }) => {
             {t('titleScreen.installApp', 'Install App')}
           </button>
         )}
+      </div>
+      <div
+        data-testid="app-build-stamp"
+        style={{
+          position: 'absolute',
+          bottom: '10px',
+          right: '14px',
+          fontSize: '0.72rem',
+          color: 'rgba(255, 255, 255, 0.45)',
+          fontFamily: 'monospace',
+          pointerEvents: 'none',
+        }}
+      >
+        Build: {APP_VERSION_STAMP}
       </div>
     </div>
   );

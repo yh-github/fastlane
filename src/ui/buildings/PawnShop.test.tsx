@@ -201,4 +201,62 @@ describe("PawnShop", () => {
     fireEvent.click(swapBtn);
     expect(mockOnAction).toHaveBeenCalledWith({ type: 'rummage_pawn_shop' });
   });
+
+  it('persists sold-out broken display items via player.turnFlags.purchasedPawnStockKeys across remounts', () => {
+    const brokenItem = {
+      id: 'microwave',
+      name: 'Broken Microwave',
+      category: 'appliance' as const,
+      basePrice: 50,
+      space: 3,
+      happinessBonus: 0,
+      tags: ['broken']
+    };
+    const slotKey = 'microwave_Broken Microwave_0';
+    const mockOnAction = vi.fn();
+
+    const basePlayer = {
+      id: 'p1',
+      money: 200,
+      hoursRemaining: 10,
+      inventory: { appliances: [], pawnedItems: [] },
+      turnFlags: {}
+    } as any;
+
+    const { unmount } = render(
+      <PawnShop
+        player={basePlayer}
+        onAction={mockOnAction}
+        economicIndex={0}
+        availableItems={[brokenItem]}
+      />
+    );
+
+    fireEvent.click(screen.getByText(/Broken Microwave/i));
+    expect(mockOnAction).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'buy_pawn_item',
+      slotKey,
+      cost: 50
+    }));
+
+    unmount();
+
+    const updatedPlayer = {
+      ...basePlayer,
+      turnFlags: { purchasedPawnStockKeys: [slotKey] }
+    };
+
+    render(
+      <PawnShop
+        player={updatedPlayer}
+        onAction={mockOnAction}
+        economicIndex={0}
+        availableItems={[brokenItem]}
+      />
+    );
+
+    expect(screen.getByText(/Sold Out/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByText(/Broken Microwave/i));
+    expect(mockOnAction).toHaveBeenCalledTimes(1);
+  });
 });

@@ -391,8 +391,9 @@ describe('HomeApartmentView & Mockup Sandbox', () => {
     });
   });
 
-  it('opens CuriosFlankingWings on clicking curios shelf item and allows discarding', () => {
+  it('opens Status modal to curios section on clicking curios shelf item', () => {
     const onAction = vi.fn();
+    const onOpenInventory = vi.fn();
     const curioPlayer: any = {
       ...basePlayer,
       inventory: {
@@ -450,6 +451,7 @@ describe('HomeApartmentView & Mockup Sandbox', () => {
         hasFridge={true}
         hasFreezer={false}
         onAction={onAction}
+        onOpenInventory={onOpenInventory}
       />
     );
 
@@ -457,35 +459,16 @@ describe('HomeApartmentView & Mockup Sandbox', () => {
     const curioShelfItem = screen.getByTestId('durable-card-knick_knack');
     expect(curioShelfItem).toBeInTheDocument();
 
-    // Click to toggle wings
+    // Clicking shelf opens Status window to curios subsection instead of flanking wings
     fireEvent.click(curioShelfItem);
-
-    // Wings should be visible
-    expect(screen.getByTestId('curios-wing-left')).toBeInTheDocument();
-    expect(screen.getByTestId('curios-wing-right')).toBeInTheDocument();
-
-    // Check curio names and flavor
-    expect(screen.getByText('Vintage Tin Robot')).toBeInTheDocument();
-    expect(screen.getByText('Brass Carriage Clock')).toBeInTheDocument();
-    expect(screen.getByText(/"A cute tin robot\."/i)).toBeInTheDocument();
-
-    // Discard button
-    const discardBtn = screen.getByTestId('btn-discard-curio-curio_1');
-    fireEvent.click(discardBtn);
-    expect(onAction).toHaveBeenCalledWith({
-      type: 'discard_inventory_item',
-      itemType: 'knick_knacks',
-      curioId: 'curio_1'
-    });
-
-    // Close button
-    const closeBtn = screen.getByTestId('btn-close-curios-wings');
-    fireEvent.click(closeBtn);
+    expect(onOpenInventory).toHaveBeenCalledWith('curios');
     expect(screen.queryByTestId('curios-wing-left')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('curios-wing-right')).not.toBeInTheDocument();
   });
 
-  it('renders uninspected curios properly on shelf and opens CuriosFlankingWings', () => {
+  it('renders uninspected curios properly on shelf and opens Status modal on click', () => {
     const onAction = vi.fn();
+    const onOpenInventory = vi.fn();
     const playerWithUninspected: any = {
       ...basePlayer,
       inventory: {
@@ -541,6 +524,7 @@ describe('HomeApartmentView & Mockup Sandbox', () => {
         hasFridge={true}
         hasFreezer={false}
         onAction={onAction}
+        onOpenInventory={onOpenInventory}
       />
     );
 
@@ -549,23 +533,10 @@ describe('HomeApartmentView & Mockup Sandbox', () => {
     expect(curioShelfItem).toBeInTheDocument();
     expect(screen.getByText('x2 📦')).toBeInTheDocument();
 
-    // Clicking shelf toggles wings
+    // Clicking shelf opens Status window to curios subsection
     fireEvent.click(curioShelfItem);
-    expect(screen.getByTestId('curios-wing-left')).toBeInTheDocument();
-    expect(screen.getByTestId('curios-wing-right')).toBeInTheDocument();
-
-    // Check uninspected curio cards
-    expect(screen.getByTestId('curio-card-uninspected_0')).toBeInTheDocument();
-    expect(screen.getByTestId('curio-card-uninspected_1')).toBeInTheDocument();
-
-    // Discard button for uninspected curio
-    const discardBtn = screen.getByTestId('btn-discard-curio-uninspected_0');
-    fireEvent.click(discardBtn);
-    expect(onAction).toHaveBeenCalledWith({
-      type: 'discard_inventory_item',
-      itemType: 'knick_knacks',
-      count: 1
-    });
+    expect(onOpenInventory).toHaveBeenCalledWith('curios');
+    expect(screen.queryByTestId('curios-wing-left')).not.toBeInTheDocument();
   });
 
   it('renders DurableCardModal for curios accurately in Advanced and Classic modes', () => {

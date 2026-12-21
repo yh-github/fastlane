@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
 import { calcEconomyPrice } from '../../../engine/economyEngine';
 import { isRentOfficeOpen } from '../../../engine/buildingRules';
 import { RENT_OFFICE_DIALOGUE } from './rentOfficeData';
+import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticRentOfficeProps {
   player: PlayerState;
@@ -25,59 +26,35 @@ export const AuthenticRentOffice: React.FC<AuthenticRentOfficeProps> = ({
   economicIndex = 0,
 }) => {
   const isCdrom = campaign.config.name === '1990_classic_cdrom';
-  const talkerFolder = isCdrom ? 'talker_cdrom' : 'talker_floppy';
-  const talkerCelCount = isCdrom ? 11 : 6;
   const basePath = '/assets/authentic/buildings/rent_office';
 
   const isOpen = isRentOfficeOpen(player, turn, campaign, rules);
 
-  const [activeSpeech, setActiveSpeech] = useState<string>('');
-  const [talkerCel, setTalkerCel] = useState<number>(0);
+  const {
+    activeSpeech,
+    talkerCel,
+    talkerFolder,
+    triggerSpeech: rawTriggerSpeech,
+    addAnimTimer,
+  } = useAuthenticBuilding({
+    isCdrom,
+    defaultDurationMs: 3200,
+    greetingDurationMs: 3500,
+  });
   const [isPunchingCard, setIsPunchingCard] = useState<boolean>(false);
   const [punchCel, setPunchCel] = useState<number>(0);
 
-  const speechTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const talkerIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const animTimersRef = useRef<NodeJS.Timeout[]>([]);
-
-  const addAnimTimer = (fn: () => void, ms: number) => {
-    const t = setTimeout(fn, ms);
-    animTimersRef.current.push(t);
-    return t;
-  };
-
-  const triggerSpeech = (text: string, durationMs: number = 3200) => {
+  const triggerSpeech = useCallback((text: string, durationMs: number = 3200) => {
     if (!isOpen) return;
-    if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-    if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-
-    setActiveSpeech(text);
-
-    talkerIntervalRef.current = setInterval(() => {
-      const nextCel = Math.floor(Math.random() * (talkerCelCount - 1)) + 1;
-      setTalkerCel(nextCel);
-    }, 100);
-
-    speechTimerRef.current = setTimeout(() => {
-      setTalkerCel(0);
-      setActiveSpeech('');
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-    }, durationMs);
-  };
+    rawTriggerSpeech(text, durationMs);
+  }, [isOpen, rawTriggerSpeech]);
 
   useEffect(() => {
     if (!isOpen) return;
     const greetings = RENT_OFFICE_DIALOGUE.welcomeGreetings;
     const greeting = greetings[Math.floor(Math.random() * greetings.length)];
-    triggerSpeech(greeting, 3500);
-
-    return () => {
-      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-      animTimersRef.current.forEach(clearTimeout);
-      animTimersRef.current = [];
-    };
-  }, [isOpen]);
+    rawTriggerSpeech(greeting, 3500);
+  }, [isOpen, rawTriggerSpeech]);
 
   const rentCost = player.rentDebt > 0 ? player.rentDebt : player.currentRentPrice;
   const isDebt = player.rentDebt > 0;
@@ -155,11 +132,15 @@ export const AuthenticRentOffice: React.FC<AuthenticRentOfficeProps> = ({
     }, 550);
   };
 
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    keyHandlerRef.current = (e: KeyboardEvent) => {
       const key = e.key.toUpperCase();
       if (key === 'ESCAPE' || key === 'D') {
         e.preventDefault();
+        if (key === 'ESCAPE') {
+          e.stopImmediatePropagation();
+        }
         onClose();
       } else if (key === 'W' && playerJobHere) {
         e.preventDefault();
@@ -180,10 +161,13 @@ export const AuthenticRentOffice: React.FC<AuthenticRentOfficeProps> = ({
         }
       }
     };
+  });
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, playerJobHere, player.hoursRemaining, player.money, rentCost]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, []);
 
   return (
     <div

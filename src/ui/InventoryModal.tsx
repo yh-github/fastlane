@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PlayerState } from '../engine/gameState';
+import { type PlayerState, calcCurioScaledLifestyle, LIFESTYLE_CURIO_MAX_COUNT } from '../engine/gameState';
 import type { CampaignBundle } from '../engine/dataLoader';
+import { ensurePlayerCurios, getCurioDef } from '../engine/curioCatalog';
 import { useTranslation } from 'react-i18next';
 import {
   calcEmployabilityScore,
@@ -45,18 +46,44 @@ export function InventoryModal({ player, campaign, turn, onAction, onClose, rule
     );
   }
 
+  return (
+    <ModernInventoryModal
+      player={player}
+      campaign={campaign}
+      turn={turn}
+      onAction={onAction}
+      onClose={onClose}
+      rules={rules}
+      onOpenGoals={onOpenGoals}
+      onOpenDiploma={onOpenDiploma}
+      onOpenLottery={onOpenLottery}
+      onOpenLog={onOpenLog}
+      scrollToSection={scrollToSection}
+    />
+  );
+}
+
+function ModernInventoryModal({ player, campaign, turn, onAction, onClose, rules, onOpenLog, scrollToSection }: InventoryModalProps) {
   const { t } = useTranslation();
   const { inventory } = player;
 
   const clothesRef = useRef<HTMLDivElement>(null);
+  const curiosRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [highlightClothes, setHighlightClothes] = useState(false);
+  const [highlightCurios, setHighlightCurios] = useState(false);
 
   useEffect(() => {
     if (scrollToSection === 'clothes' && clothesRef.current) {
-      clothesRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      clothesRef.current.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
       setHighlightClothes(true);
       const timer = setTimeout(() => setHighlightClothes(false), 2200);
+      return () => clearTimeout(timer);
+    }
+    if (scrollToSection === 'curios' && curiosRef.current) {
+      curiosRef.current.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      setHighlightCurios(true);
+      const timer = setTimeout(() => setHighlightCurios(false), 2200);
       return () => clearTimeout(timer);
     }
   }, [scrollToSection]);
@@ -307,7 +334,7 @@ export function InventoryModal({ player, campaign, turn, onAction, onClose, rule
                           fontWeight: 'bold',
                           padding: '2px 6px',
                           borderRadius: '4px',
-                          marginLeft: '6px'
+                          marginInlineStart: '6px'
                         }}
                       >
                         ⚠️ {t('inventoryModal.broken', 'BROKEN')}
@@ -317,7 +344,7 @@ export function InventoryModal({ player, campaign, turn, onAction, onClose, rule
                         <span style={{
                           fontSize: '11px',
                           color: a.condition === 'new' ? '#86efac' : '#94a3b8',
-                          marginLeft: '6px'
+                          marginInlineStart: '6px'
                         }}>
                           ({a.condition === 'new' ? t('inventoryModal.new', 'Brand New') : t('inventoryModal.used', 'Used')})
                         </span>
@@ -353,22 +380,142 @@ export function InventoryModal({ player, campaign, turn, onAction, onClose, rule
           ) : <p style={{ margin: 0, fontStyle: 'italic', color: '#888' }}>{t('inventoryModal.none')}</p>}
         </div>
 
-        {((inventory.knickKnacks || 0) > 0 || (inventory.uninspectedKnickKnacks || 0) > 0 || (inventory.spareParts || 0) > 0) && (
-          <div style={{ marginBottom: '20px' }}>
-            <h3 style={{ color: '#f39c12', marginBottom: '5px' }}>{t('inventoryModal.curiosAndParts', 'Curios & Spare Parts')}</h3>
-            <ul style={{ margin: 0, paddingInlineStart: '20px' }}>
-              {(inventory.knickKnacks || 0) > 0 && (
-                <li>🏺 {t('inventoryModal.curios', 'Curios on Display')}: {inventory.knickKnacks} ({(inventory.knickKnacks || 0) * 2} space)</li>
+        {((inventory.knickKnacks || 0) > 0 || (inventory.uninspectedKnickKnacks || 0) > 0 || (inventory.spareParts || 0) > 0 || scrollToSection === 'curios') && (() => {
+          const curiosOnDisplay = inventory.knickKnacks || 0;
+          const uninspectedCount = inventory.uninspectedKnickKnacks || 0;
+          const sparePartsCount = inventory.spareParts || 0;
+          const curioDisplayList = curiosOnDisplay > 0
+            ? ensurePlayerCurios(
+                { inventory: { curios: [...(inventory.curios || [])], knickKnacks: curiosOnDisplay } },
+                turn ?? 1
+              )
+            : [];
+          const curioLifestyle = calcCurioScaledLifestyle(curiosOnDisplay, campaign);
+          const showCurioLifestyle = Boolean(rules?.usePhysicalMentalConditions && curiosOnDisplay > 0);
+
+          return (
+            <div
+              ref={curiosRef}
+              id="status-section-curios"
+              data-testid="status-section-curios"
+              className={highlightCurios ? 'status-section--highlighted' : ''}
+              style={{ marginBottom: '20px', borderRadius: '8px', padding: highlightCurios ? '8px' : '0', transition: 'all 0.3s ease' }}
+            >
+              <h3 style={{ color: '#f39c12', marginBottom: '5px' }}>
+                {t('inventoryModal.curiosAndParts', 'Curios & Spare Parts')}
+                {showCurioLifestyle && (
+                  <span style={{ fontSize: '0.78rem', color: '#fef08a', fontWeight: 'normal', marginInlineStart: '8px' }}>
+                    (+{curioLifestyle} Lifestyle, up to {LIFESTYLE_CURIO_MAX_COUNT})
+                  </span>
+                )}
+              </h3>
+
+              {curioDisplayList.length === 0 && uninspectedCount === 0 && sparePartsCount === 0 ? (
+                <p style={{ margin: 0, fontStyle: 'italic', color: '#888' }}>
+                  {t('inventoryModal.noCurios', 'None — find curios by rummaging at the Pawn Shop.')}
+                </p>
+              ) : (
+                <ul style={{ margin: 0, paddingInlineStart: '20px' }}>
+                  {curioDisplayList.length > 0 && (
+                    <li style={{ marginBottom: '6px' }}>
+                      🏺 {t('inventoryModal.curios', 'Curios on Display')}: {curiosOnDisplay} ({curiosOnDisplay * 2} space)
+                      <ul style={{ marginTop: '4px', paddingInlineStart: '16px', listStyle: 'none' }}>
+                        {curioDisplayList.map((c: any) => {
+                          const def = getCurioDef(c.catalogId);
+                          const icon = c.icon || def.icon || '🏺';
+                          const flavor = c.flavorText || def.description;
+                          return (
+                            <li
+                              key={c.id}
+                              data-testid={`status-curio-item-${c.id}`}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'flex-start',
+                                justifyContent: 'space-between',
+                                gap: '8px',
+                                padding: '4px 0',
+                                borderBottom: '1px solid rgba(255,255,255,0.06)'
+                              }}
+                            >
+                              <div style={{ minWidth: 0 }}>
+                                <div>
+                                  <span style={{ marginInlineEnd: '6px' }}>{icon}</span>
+                                  <strong>{c.name}</strong>
+                                  {c.acquiredWeek && (
+                                    <span style={{ fontSize: '11px', color: '#94a3b8', marginInlineStart: '6px' }}>
+                                      (Wk {c.acquiredWeek})
+                                    </span>
+                                  )}
+                                </div>
+                                {flavor && (
+                                  <div style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>
+                                    {flavor}
+                                  </div>
+                                )}
+                              </div>
+                              {onAction && (
+                                <button
+                                  type="button"
+                                  data-testid={`btn-status-discard-curio-${c.id}`}
+                                  onClick={() => onAction({ type: 'discard_inventory_item', itemType: 'knick_knacks', curioId: c.id })}
+                                  title={t('homeRelax.discardCurioTitle', { defaultValue: 'Discard this curio (frees 2 space)' })}
+                                  style={{
+                                    flexShrink: 0,
+                                    background: 'rgba(239, 68, 68, 0.15)',
+                                    border: '1px solid rgba(239, 68, 68, 0.4)',
+                                    borderRadius: '4px',
+                                    color: '#fca5a5',
+                                    fontSize: '11px',
+                                    padding: '2px 6px',
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  🗑️ {t('homeRelax.discard', { defaultValue: 'Discard' })}
+                                </button>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </li>
+                  )}
+                  {uninspectedCount > 0 && (
+                    <li data-testid="status-curio-uninspected" style={{ marginBottom: '6px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                        <span>
+                          📦 {t('inventoryModal.uninspectedCurios', 'Uninspected Curios (Pending Weekend Appraisal)')}: {uninspectedCount} ({uninspectedCount * 2} space)
+                        </span>
+                        {onAction && (
+                          <button
+                            type="button"
+                            data-testid="btn-status-discard-uninspected-curio"
+                            onClick={() => onAction({ type: 'discard_inventory_item', itemType: 'knick_knacks', count: 1 })}
+                            title={t('homeRelax.discardCurioTitle', { defaultValue: 'Discard 1 uninspected curio (frees 2 space)' })}
+                            style={{
+                              flexShrink: 0,
+                              background: 'rgba(239, 68, 68, 0.15)',
+                              border: '1px solid rgba(239, 68, 68, 0.4)',
+                              borderRadius: '4px',
+                              color: '#fca5a5',
+                              fontSize: '11px',
+                              padding: '2px 6px',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            🗑️ {t('homeRelax.discard', { defaultValue: 'Discard' })}
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  )}
+                  {sparePartsCount > 0 && (
+                    <li>⚙️ {t('inventoryModal.spareParts', 'Spare Parts (+30% DIY Repair)')}: {sparePartsCount} ({sparePartsCount * 2} space)</li>
+                  )}
+                </ul>
               )}
-              {(inventory.uninspectedKnickKnacks || 0) > 0 && (
-                <li>📦 {t('inventoryModal.uninspectedCurios', 'Uninspected Curios (Pending Weekend Appraisal)')}: {inventory.uninspectedKnickKnacks} ({(inventory.uninspectedKnickKnacks || 0) * 2} space)</li>
-              )}
-              {(inventory.spareParts || 0) > 0 && (
-                <li>⚙️ {t('inventoryModal.spareParts', 'Spare Parts (+30% DIY Repair)')}: {inventory.spareParts} ({(inventory.spareParts || 0) * 2} space)</li>
-              )}
-            </ul>
-          </div>
-        )}
+            </div>
+          );
+        })()}
 
         <div>
           <h3 style={{ color: '#f39c12', marginBottom: '5px' }}>{t('inventoryModal.entertainment', 'Entertainment')}</h3>

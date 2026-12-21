@@ -3,6 +3,7 @@ import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
 import { calcEconomyPrice } from '../../../engine/economyEngine';
 import { EMPLOYMENT_OFFICE_DIALOGUE } from './employmentOfficeData';
+import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticEmploymentOfficeProps {
   player: PlayerState;
@@ -22,47 +23,22 @@ export const AuthenticEmploymentOffice: React.FC<AuthenticEmploymentOfficeProps>
   rules: _rules,
 }) => {
   const isCdrom = campaign.config.name === '1990_classic_cdrom';
-  const talkerFolder = isCdrom ? 'talker_cdrom' : 'talker_floppy';
-  const talkerCelCount = isCdrom ? 11 : 6;
   const basePath = '/assets/authentic/buildings/employment_office';
 
-  const [activeSpeech, setActiveSpeech] = useState<string>('');
-  const [talkerCel, setTalkerCel] = useState<number>(0);
+  const {
+    activeSpeech,
+    talkerCel,
+    talkerFolder,
+    triggerSpeech,
+  } = useAuthenticBuilding({
+    isCdrom,
+    greetings: EMPLOYMENT_OFFICE_DIALOGUE.welcomeGreetings,
+    defaultDurationMs: 3200,
+    greetingDurationMs: 3500,
+  });
   const [selectedBldId, setSelectedBldId] = useState<string | null>(null);
   const [hoveredEmployerId, setHoveredEmployerId] = useState<string | null>(null);
   const [hoveredJobId, setHoveredJobId] = useState<string | null>(null);
-
-  const speechTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const talkerIntervalRef = useRef<NodeJS.Timeout | null>(null);
-
-  const triggerSpeech = (text: string, durationMs: number = 3200) => {
-    if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-    if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-
-    setActiveSpeech(text);
-
-    talkerIntervalRef.current = setInterval(() => {
-      const nextCel = Math.floor(Math.random() * (talkerCelCount - 1)) + 1;
-      setTalkerCel(nextCel);
-    }, 100);
-
-    speechTimerRef.current = setTimeout(() => {
-      setTalkerCel(0);
-      setActiveSpeech('');
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-    }, durationMs);
-  };
-
-  useEffect(() => {
-    const greetings = EMPLOYMENT_OFFICE_DIALOGUE.welcomeGreetings;
-    const greeting = greetings[Math.floor(Math.random() * greetings.length)];
-    triggerSpeech(greeting, 3500);
-
-    return () => {
-      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-    };
-  }, []);
 
   const employers = campaign.buildings.filter(b => campaign.jobs.some(j => j.locationId === b.id));
   const selectedBuilding = employers.find(b => b.id === selectedBldId);
@@ -130,18 +106,25 @@ export const AuthenticEmploymentOffice: React.FC<AuthenticEmploymentOfficeProps>
     }
   };
 
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    keyHandlerRef.current = (e: KeyboardEvent) => {
       const key = e.key.toUpperCase();
       if (key === 'ESCAPE' || key === 'D') {
         e.preventDefault();
+        if (key === 'ESCAPE') {
+          e.stopImmediatePropagation();
+        }
         handleDone();
       }
     };
+  });
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedBldId, onClose]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, []);
 
   return (
     <div

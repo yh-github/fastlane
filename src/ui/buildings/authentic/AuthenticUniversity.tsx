@@ -4,6 +4,7 @@ import type { CampaignBundle } from '../../../engine/dataLoader';
 import { calcEconomyPrice } from '../../../engine/economyEngine';
 import { calcRequiredLessons } from '../../../engine/educationEngine';
 import { UNIVERSITY_DIALOGUE, UNIVERSITY_COURSE_BOOKS } from './universityData';
+import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticUniversityProps {
   player: PlayerState;
@@ -23,55 +24,22 @@ export const AuthenticUniversity: React.FC<AuthenticUniversityProps> = ({
   rules: _rules,
 }) => {
   const isCdrom = campaign.config.name === '1990_classic_cdrom';
-  const talkerFolder = isCdrom ? 'talker_cdrom' : 'talker_floppy';
-  const talkerCelCount = isCdrom ? 11 : 6;
   const basePath = '/assets/authentic/buildings/university';
 
-  const [activeSpeech, setActiveSpeech] = useState<string>('');
-  const [talkerCel, setTalkerCel] = useState<number>(0);
+  const {
+    activeSpeech,
+    talkerCel,
+    talkerFolder,
+    triggerSpeech,
+    addAnimTimer,
+  } = useAuthenticBuilding({
+    isCdrom,
+    greetings: UNIVERSITY_DIALOGUE.welcomeGreetings,
+    defaultDurationMs: 3200,
+    greetingDurationMs: 3500,
+  });
   const [isPunchingCard, setIsPunchingCard] = useState<boolean>(false);
   const [punchCel, setPunchCel] = useState<number>(0);
-
-  const speechTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const talkerIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const animTimersRef = useRef<NodeJS.Timeout[]>([]);
-
-  const addAnimTimer = (fn: () => void, ms: number) => {
-    const t = setTimeout(fn, ms);
-    animTimersRef.current.push(t);
-    return t;
-  };
-
-  const triggerSpeech = (text: string, durationMs: number = 3200) => {
-    if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-    if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-
-    setActiveSpeech(text);
-
-    talkerIntervalRef.current = setInterval(() => {
-      const nextCel = Math.floor(Math.random() * (talkerCelCount - 1)) + 1;
-      setTalkerCel(nextCel);
-    }, 100);
-
-    speechTimerRef.current = setTimeout(() => {
-      setTalkerCel(0);
-      setActiveSpeech('');
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-    }, durationMs);
-  };
-
-  useEffect(() => {
-    const greetings = UNIVERSITY_DIALOGUE.welcomeGreetings;
-    const greeting = greetings[Math.floor(Math.random() * greetings.length)];
-    triggerSpeech(greeting, 3500);
-
-    return () => {
-      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-      animTimersRef.current.forEach(clearTimeout);
-      animTimersRef.current = [];
-    };
-  }, []);
 
   // Filter available courses: must not be already completed, and all prerequisites satisfied (script.207 addCourse)
   const availableCourses = useMemo(() => {
@@ -214,11 +182,15 @@ export const AuthenticUniversity: React.FC<AuthenticUniversityProps> = ({
     }, 550);
   };
 
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    keyHandlerRef.current = (e: KeyboardEvent) => {
       const key = e.key.toUpperCase();
       if (key === 'ESCAPE' || key === 'D') {
         e.preventDefault();
+        if (key === 'ESCAPE') {
+          e.stopImmediatePropagation();
+        }
         onClose();
       } else if (key === 'E') {
         e.preventDefault();
@@ -231,10 +203,13 @@ export const AuthenticUniversity: React.FC<AuthenticUniversityProps> = ({
         handleWorkShift();
       }
     };
+  });
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [playerJobHere, player.hoursRemaining, player.money, selectedDegree, player.enrolledClasses, player.enrolledCredits]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, []);
 
   const numCourses = visibleCourses.length;
   // Choose authentic shelf sprite from 0 to 3 (view.707 Loop 0)

@@ -3,6 +3,7 @@ import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
 import { calcItemPrice } from '../../../engine/economyEngine';
 import { SOCKET_CITY_ITEMS, SOCKET_CITY_DIALOGUE, type ApplianceItemEntry } from './socketCityData';
+import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticSocketCityProps {
   player: PlayerState;
@@ -22,56 +23,23 @@ export const AuthenticSocketCity: React.FC<AuthenticSocketCityProps> = ({
   rules: _rules,
 }) => {
   const isCdrom = campaign.config.name === '1990_classic_cdrom';
-  const talkerFolder = isCdrom ? 'talker_cdrom' : 'talker_floppy';
-  const talkerCelCount = isCdrom ? 11 : 6;
   const basePath = '/assets/authentic/buildings/socket_city';
 
-  const [activeSpeech, setActiveSpeech] = useState<string>('');
-  const [talkerCel, setTalkerCel] = useState<number>(0);
+  const {
+    activeSpeech,
+    talkerCel,
+    talkerFolder,
+    triggerSpeech,
+    addAnimTimer,
+  } = useAuthenticBuilding({
+    isCdrom,
+    greetings: SOCKET_CITY_DIALOGUE.welcomeGreetings,
+    defaultDurationMs: 3200,
+    greetingDurationMs: 3500,
+  });
   const [isPunchingCard, setIsPunchingCard] = useState<boolean>(false);
   const [punchCel, setPunchCel] = useState<number>(0);
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
-
-  const speechTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const talkerIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const animTimersRef = useRef<NodeJS.Timeout[]>([]);
-
-  const addAnimTimer = (fn: () => void, ms: number) => {
-    const t = setTimeout(fn, ms);
-    animTimersRef.current.push(t);
-    return t;
-  };
-
-  const triggerSpeech = (text: string, durationMs: number = 3200) => {
-    if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-    if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-
-    setActiveSpeech(text);
-
-    talkerIntervalRef.current = setInterval(() => {
-      const nextCel = Math.floor(Math.random() * (talkerCelCount - 1)) + 1;
-      setTalkerCel(nextCel);
-    }, 100);
-
-    speechTimerRef.current = setTimeout(() => {
-      setTalkerCel(0);
-      setActiveSpeech('');
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-    }, durationMs);
-  };
-
-  useEffect(() => {
-    const greetings = SOCKET_CITY_DIALOGUE.welcomeGreetings;
-    const greeting = greetings[Math.floor(Math.random() * greetings.length)];
-    triggerSpeech(greeting, 3500);
-
-    return () => {
-      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-      animTimersRef.current.forEach(clearTimeout);
-      animTimersRef.current = [];
-    };
-  }, []);
 
   const itemsMap = useMemo(() => {
     const map = new Map<string, { itemDef: any; price: number }>();
@@ -130,11 +98,15 @@ export const AuthenticSocketCity: React.FC<AuthenticSocketCityProps> = ({
     }, 550);
   };
 
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    keyHandlerRef.current = (e: KeyboardEvent) => {
       const key = e.key.toUpperCase();
       if (key === 'ESCAPE' || key === 'D') {
         e.preventDefault();
+        if (key === 'ESCAPE') {
+          e.stopImmediatePropagation();
+        }
         onClose();
       } else if (key === 'W' && playerJobHere) {
         e.preventDefault();
@@ -147,10 +119,13 @@ export const AuthenticSocketCity: React.FC<AuthenticSocketCityProps> = ({
         }
       }
     };
+  });
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [playerJobHere, player.hoursRemaining, player.money, itemsMap]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, []);
 
   return (
     <div

@@ -491,4 +491,137 @@ describe('InventoryModal', () => {
     expect(screen.getByText(/Canned Food/i)).toBeInTheDocument();
     expect(screen.getByText(/3 units/i)).toBeInTheDocument();
   });
+
+  it('scrolls to curios section, highlights it, lists curios, and supports discarding', () => {
+    const campaign = createMockCampaign();
+    const player = createTestPlayer(
+      {
+        inventory: {
+          freshFoodUnits: 0,
+          fastFoodItems: [],
+          casualClothesWeeks: 4,
+          dressClothesWeeks: 0,
+          businessClothesWeeks: 0,
+          selectedClothes: 'casual',
+          appliances: [],
+          books: [],
+          tickets: { baseball: 0, theatre: 0, concert: 0 },
+          lotteryTickets: 0,
+          stocks: { tBills: 0, holdings: {} },
+          pawnedItems: [],
+          knickKnacks: 2,
+          uninspectedKnickKnacks: 1,
+          curios: [
+            { id: 'curio_1', catalogId: 'curio_vintage_tin_robot', name: 'Vintage Tin Robot', acquiredWeek: 2, flavorText: 'A cute tin robot.' },
+            { id: 'curio_2', catalogId: 'curio_brass_carriage_clock', name: 'Brass Carriage Clock', acquiredWeek: 3, flavorText: 'Ticks with steady precision.' }
+          ],
+        },
+      },
+      campaign
+    );
+    const scrollIntoViewMock = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+    const onAction = vi.fn();
+
+    render(
+      <InventoryModal
+        player={player}
+        campaign={campaign}
+        turn={4}
+        onClose={vi.fn()}
+        onAction={onAction}
+        rules={{ helpfulUI: true, usePhysicalMentalConditions: true } as any}
+        scrollToSection="curios"
+      />
+    );
+
+    const curiosSection = screen.getByTestId('status-section-curios');
+    expect(curiosSection).toBeInTheDocument();
+    expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    expect(curiosSection).toHaveClass('status-section--highlighted');
+
+    expect(screen.getByText('Vintage Tin Robot')).toBeInTheDocument();
+    expect(screen.getByText('Brass Carriage Clock')).toBeInTheDocument();
+    expect(screen.getByText('A cute tin robot.')).toBeInTheDocument();
+    expect(screen.getByTestId('status-curio-uninspected')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('btn-status-discard-curio-curio_1'));
+    expect(onAction).toHaveBeenCalledWith({
+      type: 'discard_inventory_item',
+      itemType: 'knick_knacks',
+      curioId: 'curio_1'
+    });
+
+    fireEvent.click(screen.getByTestId('btn-status-discard-uninspected-curio'));
+    expect(onAction).toHaveBeenCalledWith({
+      type: 'discard_inventory_item',
+      itemType: 'knick_knacks',
+      count: 1
+    });
+  });
+
+  it('renders empty curios message when opened to curios section with 0 curios', () => {
+    const campaign = createMockCampaign();
+    const player = createTestPlayer({}, campaign);
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+
+    render(
+      <InventoryModal
+        player={player}
+        campaign={campaign}
+        turn={1}
+        onClose={vi.fn()}
+        scrollToSection="curios"
+      />
+    );
+
+    const curiosSection = screen.getByTestId('status-section-curios');
+    expect(curiosSection).toBeInTheDocument();
+    expect(screen.getByText(/None — find curios by rummaging at the Pawn Shop/i)).toBeInTheDocument();
+  });
+
+  it('switches cleanly between generated and authentic guiStyle while mounted without hook errors', () => {
+    const campaign = createMockCampaign();
+    const player = createTestPlayer({ name: 'Alice', money: 250 }, campaign);
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <InventoryModal
+        player={player}
+        campaign={campaign}
+        turn={2}
+        onClose={onClose}
+        rules={{ ...campaign.config.gameRules, guiStyle: 'generated' } as any}
+      />
+    );
+
+    expect(screen.getByTestId('inventory-modal')).not.toHaveClass('building-modal--authentic');
+    expect(screen.queryByTestId('inventory-selector')).not.toBeInTheDocument();
+
+    rerender(
+      <InventoryModal
+        player={player}
+        campaign={campaign}
+        turn={2}
+        onClose={onClose}
+        rules={{ ...campaign.config.gameRules, guiStyle: 'authentic' } as any}
+      />
+    );
+
+    expect(screen.getByTestId('inventory-modal')).toHaveClass('building-modal--authentic');
+    expect(screen.getByTestId('inventory-selector')).toBeInTheDocument();
+
+    rerender(
+      <InventoryModal
+        player={player}
+        campaign={campaign}
+        turn={2}
+        onClose={onClose}
+        rules={{ ...campaign.config.gameRules, guiStyle: 'generated' } as any}
+      />
+    );
+
+    expect(screen.getByTestId('inventory-modal')).not.toHaveClass('building-modal--authentic');
+    expect(screen.queryByTestId('inventory-selector')).not.toBeInTheDocument();
+  });
 });

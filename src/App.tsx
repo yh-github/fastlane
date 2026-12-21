@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import { TitleScreen } from './ui/TitleScreen';
 import { SetupScreen } from './ui/SetupScreen';
 import { GameOverScreen } from './ui/GameOverScreen';
@@ -6,6 +8,7 @@ import { GameSession } from './ui/GameSession';
 import { OrientationPrompt } from './ui/OrientationPrompt';
 import { ResumePromptModal } from './ui/ResumePromptModal';
 import { attemptLockLandscape } from './hooks/useScreenOrientation';
+import { usePwaUpdate } from './hooks/usePwaUpdate';
 import { loadCampaign, type CampaignBundle } from './engine/dataLoader';
 import { createInitialGameState, type GameState, type PlayerConfig } from './engine/gameState';
 import { processTurnStart } from './engine/turnProcessor';
@@ -16,6 +19,7 @@ import type { ActiveModal } from './types/modal';
 import { loadAutoSave, clearAutoSave, type AutoSaveData } from './utils/saveManager';
 
 export default function App() {
+  const { t } = useTranslation();
   const [screen, setScreen] = useState<'title' | 'setup' | 'playing' | 'game-over'>('title');
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
   const [campaign, setCampaign] = useState<CampaignBundle | null>(null);
@@ -35,6 +39,24 @@ export default function App() {
     turn: number;
     replayData: ReplayData | null;
   } | null>(null);
+  const { updateAvailable, applyUpdate } = usePwaUpdate();
+  const [dismissedUpdateBanner, setDismissedUpdateBanner] = useState(false);
+  const autoAppliedTitleUpdateRef = useRef(false);
+
+  // Automatically apply waiting PWA updates while on the Title Screen so fresh sessions run latest code
+  useEffect(() => {
+    if (screen === 'title' && updateAvailable && !autoAppliedTitleUpdateRef.current) {
+      autoAppliedTitleUpdateRef.current = true;
+      applyUpdate();
+    }
+  }, [screen, updateAvailable, applyUpdate]);
+
+  // Re-surface update banner if a new update arrives
+  useEffect(() => {
+    if (updateAvailable) {
+      setDismissedUpdateBanner(false);
+    }
+  }, [updateAvailable]);
 
   // Check for auto-saved game on initial load
   useEffect(() => {
@@ -57,7 +79,7 @@ export default function App() {
       setScreen('setup');
     } catch (err: any) {
       console.error('[App] Campaign load failed:', err);
-      setLoadingError(err.message || 'Failed to load campaign');
+      setLoadingError(err.message || t('app.failedToLoadCampaign', { defaultValue: 'Failed to load campaign' }));
       setIsLoadingCampaign(false);
     }
   };
@@ -90,7 +112,7 @@ export default function App() {
       setIsLoadingCampaign(false);
     } catch (err: any) {
       console.error('[App] Failed to resume game:', err);
-      setLoadingError(err.message || 'Failed to resume game');
+      setLoadingError(err.message || t('app.failedToResumeGame', { defaultValue: 'Failed to resume game' }));
       setIsLoadingCampaign(false);
     }
   };
@@ -181,9 +203,9 @@ export default function App() {
   let screenContent = null;
 
   if (isLoadingCampaign) {
-    screenContent = <div className="loading-screen">Loading campaign data…</div>;
+    screenContent = <div className="loading-screen">{t('app.loadingCampaign', { defaultValue: 'Loading campaign data…' })}</div>;
   } else if (loadingError) {
-    screenContent = <div className="error-screen">Error: {loadingError}</div>;
+    screenContent = <div className="error-screen">{t('app.errorPrefix', { message: loadingError, defaultValue: `Error: ${loadingError}` })}</div>;
   } else if (screen === 'title') {
     screenContent = (
       <TitleScreen
@@ -245,8 +267,70 @@ export default function App() {
   }
 
   return (
-    <>
+    <ErrorBoundary
+      fallbackTitle={t('app.errorBoundaryTitle', { defaultValue: 'The Fast Lane encountered an error' })}
+      onReset={() => window.location.reload()}
+      resetLabel={t('app.reloadGame', { defaultValue: 'Reload Game' })}
+    >
       <OrientationPrompt />
+      {screen !== 'title' && updateAvailable && !dismissedUpdateBanner && (
+        <div
+          data-testid="pwa-update-banner"
+          style={{
+            position: 'fixed',
+            top: '10px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            background: 'linear-gradient(135deg, #065f46 0%, #047857 100%)',
+            color: '#ecfdf5',
+            border: '1px solid #34d399',
+            borderRadius: '999px',
+            padding: '6px 12px',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.45)',
+            fontSize: '0.82rem',
+            fontWeight: 700,
+          }}
+        >
+          <button
+            type="button"
+            data-testid="btn-apply-pwa-update"
+            onClick={() => applyUpdate()}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'inherit',
+              font: 'inherit',
+              cursor: 'pointer',
+              padding: 0,
+            }}
+          >
+            {t('app.pwaUpdateBanner', { defaultValue: '🚀 New version ready — Tap to update' })}
+          </button>
+          <button
+            type="button"
+            data-testid="btn-dismiss-pwa-update"
+            aria-label={t('app.dismissUpdateNotice', { defaultValue: 'Dismiss update notice' })}
+            onClick={() => setDismissedUpdateBanner(true)}
+            style={{
+              background: 'rgba(0,0,0,0.25)',
+              border: 'none',
+              color: '#d1fae5',
+              borderRadius: '999px',
+              width: '20px',
+              height: '20px',
+              cursor: 'pointer',
+              lineHeight: 1,
+              fontSize: '0.75rem',
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {screenContent}
       {showResumeModal && savedGame && (
         <ResumePromptModal
@@ -257,6 +341,6 @@ export default function App() {
           onClose={() => setShowResumeModal(false)}
         />
       )}
-    </>
+    </ErrorBoundary>
   );
 }

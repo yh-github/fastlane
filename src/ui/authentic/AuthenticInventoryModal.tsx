@@ -243,7 +243,9 @@ export const AuthenticInventoryModal: React.FC<AuthenticInventoryModalProps> = (
     totalFoodUnits,
     canSwitchClothes,
     campaign,
-    onAction
+    onAction,
+    onOpenLottery,
+    onOpenDiploma
   ]);
 
   // Jump to clothes section if requested

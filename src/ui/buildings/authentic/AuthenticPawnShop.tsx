@@ -4,6 +4,7 @@ import type { CampaignBundle } from '../../../engine/dataLoader';
 import type { PawnableItem } from '../../../engine/actions/types';
 import { calcEconomyPrice, calcItemPrice } from '../../../engine/economyEngine';
 import { PAWN_SHOP_DIALOGUE } from './pawnShopData';
+import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticPawnShopProps {
   player: PlayerState;
@@ -27,66 +28,33 @@ export const AuthenticPawnShop: React.FC<AuthenticPawnShopProps> = ({
   pawnShopItemsForSale = [],
 }) => {
   const isCdrom = campaign.config.name === '1990_classic_cdrom';
-  const talkerFolder = isCdrom ? 'talker_cdrom' : 'talker_floppy';
-  const talkerCelCount = isCdrom ? 11 : 6;
   const basePath = '/assets/authentic/buildings/pawn_shop';
 
   const [mode, setMode] = useState<PawnShopMode>('menu');
-  const [activeSpeech, setActiveSpeech] = useState<string>('');
-  const [talkerCel, setTalkerCel] = useState<number>(0);
+  const {
+    activeSpeech,
+    talkerCel,
+    talkerFolder,
+    triggerSpeech,
+    addAnimTimer,
+  } = useAuthenticBuilding({
+    isCdrom,
+    greetings: PAWN_SHOP_DIALOGUE.welcomeGreetings,
+    defaultDurationMs: 3200,
+    greetingDurationMs: 3500,
+  });
   const [isPunchingCard, setIsPunchingCard] = useState<boolean>(false);
   const [punchCel, setPunchCel] = useState<number>(0);
 
-  const speechTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const talkerIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const animTimersRef = useRef<NodeJS.Timeout[]>([]);
-
-  const addAnimTimer = (fn: () => void, ms: number) => {
-    const t = setTimeout(fn, ms);
-    animTimersRef.current.push(t);
-    return t;
-  };
-
-  const triggerSpeech = (text: string, durationMs: number = 3200) => {
-    if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-    if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-
-    setActiveSpeech(text);
-
-    talkerIntervalRef.current = setInterval(() => {
-      const nextCel = Math.floor(Math.random() * (talkerCelCount - 1)) + 1;
-      setTalkerCel(nextCel);
-    }, 100);
-
-    speechTimerRef.current = setTimeout(() => {
-      setTalkerCel(0);
-      setActiveSpeech('');
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-    }, durationMs);
-  };
-
-  useEffect(() => {
-    const greetings = PAWN_SHOP_DIALOGUE.welcomeGreetings;
-    const greeting = greetings[Math.floor(Math.random() * greetings.length)];
-    triggerSpeech(greeting, 3500);
-
-    return () => {
-      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-      animTimersRef.current.forEach(clearTimeout);
-      animTimersRef.current = [];
-    };
-  }, []);
-
-  const pawnableAppliances = player.inventory?.appliances || [];
-  const pawnableBooks = (player.inventory?.books || []).map(bId => {
+  const pawnableAppliances = useMemo(() => player.inventory?.appliances || [], [player.inventory?.appliances]);
+  const pawnableBooks = useMemo(() => (player.inventory?.books || []).map(bId => {
     const bookDef = campaign?.items?.find(i => i.id === bId);
     return {
       id: bId,
       purchasePrice: bookDef?.basePrice || 100,
       purchaseSource: 'z_mart' as const
     };
-  });
+  }), [player.inventory?.books, campaign?.items]);
   const pawnableItems: PawnableItem[] = useMemo(() => {
     return [...pawnableAppliances, ...pawnableBooks];
   }, [pawnableAppliances, pawnableBooks]);
@@ -116,7 +84,7 @@ export const AuthenticPawnShop: React.FC<AuthenticPawnShopProps> = ({
     });
 
     return [...storeItems, ...forfeited];
-  }, [campaign.buildings, campaign.items, economicIndex, pawnShopItemsForSale, rules]);
+  }, [campaign.buildings, campaign.items, campaign.config?.economyRules?.pawnRedeemRate, economicIndex, pawnShopItemsForSale, rules]);
 
   const handlePawnItem = async (item: PawnableItem) => {
     const itemDef = campaign?.items?.find(i => i.id === item.id);
@@ -202,11 +170,13 @@ export const AuthenticPawnShop: React.FC<AuthenticPawnShopProps> = ({
     }, 550);
   };
 
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    keyHandlerRef.current = (e: KeyboardEvent) => {
       const key = e.key.toUpperCase();
       if (key === 'ESCAPE') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         if (mode !== 'menu') {
           setMode('menu');
         } else {
@@ -234,10 +204,13 @@ export const AuthenticPawnShop: React.FC<AuthenticPawnShopProps> = ({
         }
       }
     };
+  });
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [mode, playerJobHere, pawnableItems, pawnedItems, buyableItems]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, []);
 
   return (
     <div

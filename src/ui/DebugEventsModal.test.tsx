@@ -170,4 +170,63 @@ describe('DebugEventsModal UI', () => {
     fireEvent.click(footerCloseBtn);
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it('emits replayable DebugAction records via onRecordDebugAction for all debug interventions', () => {
+    const state = createTestGameState(mockCampaign, [{ name: 'Player 1', isAi: false, goals: {} }], 'node_low_cost');
+    let currentState = state;
+    const setGameState = vi.fn((updater) => {
+      currentState = typeof updater === 'function' ? updater(currentState) : updater;
+    });
+    const onRecordDebugAction = vi.fn();
+
+    render(
+      <DebugEventsModal
+        gameState={currentState}
+        setGameState={setGameState}
+        campaign={mockCampaign}
+        onRecordDebugAction={onRecordDebugAction}
+        onClose={vi.fn()}
+      />
+    );
+
+    // Update economy index
+    const inputs = screen.getAllByRole('spinbutton');
+    fireEvent.change(inputs[0], { target: { value: '25' } });
+    expect(onRecordDebugAction).toHaveBeenCalledWith({
+      type: 'debug_set_economy_index',
+      value: 25,
+    });
+
+    // Switch to Player 1 tab and apply cash / mess / housing / appliance interventions
+    fireEvent.click(screen.getByText(/Player 1/i));
+    fireEvent.click(screen.getByRole('button', { name: /\+\$2,000/i }));
+    expect(onRecordDebugAction).toHaveBeenCalledWith({
+      type: 'debug_update_cash',
+      playerId: state.players[0].id,
+      delta: 2000,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /\+\$500/i }));
+    expect(onRecordDebugAction).toHaveBeenCalledWith({
+      type: 'debug_update_cash',
+      playerId: state.players[0].id,
+      delta: 500,
+    });
+    expect(currentState.players[0].money).toBe(state.players[0].money + 2500);
+
+    fireEvent.click(screen.getByRole('button', { name: /Penthouse/i }));
+    expect(onRecordDebugAction).toHaveBeenCalledWith({
+      type: 'debug_set_housing',
+      playerId: state.players[0].id,
+      housingId: 'penthouse',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /\+ Refrigerator/i }));
+    expect(onRecordDebugAction).toHaveBeenCalledWith({
+      type: 'debug_toggle_appliance',
+      playerId: state.players[0].id,
+      itemId: 'refrigerator',
+      condition: 'new',
+    });
+  });
 });

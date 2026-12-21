@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CampaignBundle } from '../../../engine/dataLoader';
+import { type CampaignBundle, getCampaignShopItemIds } from '../../../engine/dataLoader';
 import type { PlayerState, GameRules, OwnedAppliance } from '../../../engine/gameState';
 import { getClothesSwitchingRule } from '../../../engine/rules';
 import { getRobotVacuumStatus } from '../../../engine/statMath';
@@ -37,8 +37,7 @@ export interface ApartmentFurnishingsProps {
     applianceData?: OwnedAppliance;
     isOwned?: boolean;
   }) => void;
-  onToggleCuriosWings?: () => void;
-  isCuriosWingsOpen?: boolean;
+  onOpenInventory?: (section?: string) => void;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -48,8 +47,7 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
   campaign,
   rules,
   onInspectDurable,
-  onToggleCuriosWings,
-  isCuriosWingsOpen,
+  onOpenInventory,
   className,
   style
 }) => {
@@ -69,14 +67,21 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
     };
   }), [uniqueApplianceIds, player.inventory?.appliances]);
 
-  const ownedBooks = player.inventory?.books || [];
+  const ownedBooks = useMemo(() => player.inventory?.books || [], [player.inventory?.books]);
+  const shopItemIds = useMemo(() => getCampaignShopItemIds(campaign), [campaign]);
 
   const applianceSlots = useMemo(() => {
     const standardCandidateIds = new Set<string>();
-    BASE_APPLIANCE_SLOTS.forEach(s => s.candidateIds.forEach(id => standardCandidateIds.add(id)));
+    const scopedBaseSlots = BASE_APPLIANCE_SLOTS.map(slot => {
+      slot.candidateIds.forEach(id => standardCandidateIds.add(id));
+      if (!shopItemIds) return slot;
+      const stockedCandidate = slot.candidateIds.find(id => shopItemIds.has(id));
+      return stockedCandidate ? { ...slot, fallbackId: stockedCandidate } : slot;
+    });
 
+    const ownedSet = new Set(uniqueApplianceIds);
     const customSlots: ApplianceSlotDef[] = (campaign?.items || [])
-      .filter(i => i.category === 'appliance' && !standardCandidateIds.has(i.id))
+      .filter(i => i.category === 'appliance' && !standardCandidateIds.has(i.id) && (!shopItemIds || shopItemIds.has(i.id) || ownedSet.has(i.id)))
       .map(i => ({
         slotId: i.id,
         candidateIds: [i.id],
@@ -84,13 +89,13 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
         defaultName: i.name
       }));
 
-    return [...BASE_APPLIANCE_SLOTS, ...customSlots];
-  }, [campaign?.items]);
+    return [...scopedBaseSlots, ...customSlots];
+  }, [campaign?.items, shopItemIds, uniqueApplianceIds]);
 
   const allBookIds = useMemo(() => Array.from(new Set([
     ...DEFAULT_BOOKS,
-    ...(campaign?.items?.filter(i => i.category === 'book').map(i => i.id) || [])
-  ])), [campaign?.items]);
+    ...(campaign?.items?.filter(i => i.category === 'book' && (!shopItemIds || shopItemIds.has(i.id) || ownedBooks.includes(i.id))).map(i => i.id) || [])
+  ])), [campaign?.items, shopItemIds, ownedBooks]);
 
   return (
     <div 
@@ -526,18 +531,18 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
                     knickKnacks,
                     uninspected,
                     space: totalCurios * 2,
-                    defaultValue: `Curios & Knick-Knacks\nYou have ${totalCurios} curios (${knickKnacks} on display, ${uninspected} pending weekend appraisal) · ${totalCurios * 2} space.\nClick to open Curios Console.`
+                    defaultValue: `Curios & Knick-Knacks\nYou have ${totalCurios} curios (${knickKnacks} on display, ${uninspected} pending weekend appraisal) · ${totalCurios * 2} space.\nClick to view Curios in Status.`
                   })
                 : (uninspected > 0
                     ? t('homeRelax.curiosShelfPendingTitle', {
                         count: uninspected,
                         space: uninspected * 2,
-                        defaultValue: `Curios & Knick-Knacks\nYou have ${uninspected} curio(s) pending weekend appraisal (${uninspected * 2} space).\nClick to open Curios Console.`
+                        defaultValue: `Curios & Knick-Knacks\nYou have ${uninspected} curio(s) pending weekend appraisal (${uninspected * 2} space).\nClick to view Curios in Status.`
                       })
                     : t('homeRelax.curiosShelfTitle', {
                         count: knickKnacks,
                         space: knickKnacks * 2,
-                        defaultValue: `Curios & Knick-Knacks\nYou have ${knickKnacks} on display (${knickKnacks * 2} space).\nClick to open Curios Console.`
+                        defaultValue: `Curios & Knick-Knacks\nYou have ${knickKnacks} on display (${knickKnacks * 2} space).\nClick to view Curios in Status.`
                       })))
             : t('homeRelax.curiosShelfEmptyTitle', {
                 defaultValue: 'Curios Shelf\nFind curios rummaging at the Pawn Shop to build lifestyle synergy.'
@@ -549,8 +554,8 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
               data-testid="durable-card-knick_knack"
               className="durable-card-item"
               onClick={() => {
-                if (onToggleCuriosWings && isOwned) {
-                  onToggleCuriosWings();
+                if (onOpenInventory) {
+                  onOpenInventory('curios');
                 } else {
                   onInspectDurable({
                     id: 'knick_knack',
@@ -567,17 +572,11 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
                 justifyContent: 'center',
                 width: '58px',
                 height: '62px',
-                background: isOwned
-                  ? (isCuriosWingsOpen ? 'rgba(234, 179, 8, 0.25)' : 'rgba(0, 0, 0, 0.45)')
-                  : 'rgba(0, 0, 0, 0.25)',
-                border: isOwned
-                  ? (isCuriosWingsOpen ? '2px solid #facc15' : '1.5px solid #f1c40f')
-                  : '1.5px dashed rgba(255, 255, 255, 0.2)',
+                background: isOwned ? 'rgba(0, 0, 0, 0.45)' : 'rgba(0, 0, 0, 0.25)',
+                border: isOwned ? '1.5px solid #f1c40f' : '1.5px dashed rgba(255, 255, 255, 0.2)',
                 borderRadius: '8px',
-                cursor: isOwned ? 'pointer' : 'default',
-                boxShadow: isOwned
-                  ? (isCuriosWingsOpen ? '0 0 16px rgba(250, 204, 21, 0.6)' : '0 0 8px rgba(241, 196, 15, 0.25)')
-                  : 'none',
+                cursor: (isOwned || onOpenInventory) ? 'pointer' : 'default',
+                boxShadow: isOwned ? '0 0 8px rgba(241, 196, 15, 0.25)' : 'none',
                 opacity: isOwned ? 1 : 0.45,
                 transition: 'all 0.15s ease',
                 position: 'relative',

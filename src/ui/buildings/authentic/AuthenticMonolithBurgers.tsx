@@ -9,6 +9,7 @@ import {
   MONOLITH_NOT_ENOUGH_CASH,
   type MonolithMenuItem
 } from './monolithBurgersData';
+import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticMonolithBurgersProps {
   player: PlayerState;
@@ -28,8 +29,6 @@ export const AuthenticMonolithBurgers: React.FC<AuthenticMonolithBurgersProps> =
   rules: _rules
 }) => {
   const isCdrom = campaign.config.name === '1990_classic_cdrom';
-  const talkerCelCount = isCdrom ? 11 : 6;
-  const talkerFolder = isCdrom ? 'talker_cdrom' : 'talker_floppy';
   const basePath = '/assets/authentic/buildings/monolith_burgers';
 
   // Check if player works here
@@ -37,24 +36,24 @@ export const AuthenticMonolithBurgers: React.FC<AuthenticMonolithBurgersProps> =
     ? campaign.jobs.find(j => j.id === player.currentJobId && j.locationId === 'burger_palace')
     : null;
 
-  const [activeSpeech, setActiveSpeech] = useState<string>('');
-  const [talkerCel, setTalkerCel] = useState<number>(0);
+  const {
+    activeSpeech,
+    talkerCel,
+    talkerFolder,
+    triggerSpeech,
+    clearSpeech,
+    addAnimTimer,
+  } = useAuthenticBuilding({
+    isCdrom,
+    greetings: MONOLITH_GREETINGS,
+    defaultDurationMs: 3200,
+    greetingDurationMs: 3500,
+  });
   const [cyclingCel, setCyclingCel] = useState<number>(0);
   const [lockedCel, setLockedCel] = useState<number | null>(null);
   const [isPunchingCard, setIsPunchingCard] = useState<boolean>(false);
   const [punchCel, setPunchCel] = useState<number>(0);
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
-
-  const speechTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const talkerIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const lockTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const animTimersRef = useRef<NodeJS.Timeout[]>([]);
-
-  const addAnimTimer = (fn: () => void, ms: number) => {
-    const t = setTimeout(fn, ms);
-    animTimersRef.current.push(t);
-    return t;
-  };
 
   // Food item display cycling (view.710 loop 1, cels 0..5): cycles authentic 60 cycles (~3.2s) when not locked
   useEffect(() => {
@@ -67,40 +66,6 @@ export const AuthenticMonolithBurgers: React.FC<AuthenticMonolithBurgersProps> =
 
   const activeCel = lockedCel !== null ? lockedCel : cyclingCel;
   const activeFoodFile = MONOLITH_MENU_ITEMS[activeCel]?.foodFile ?? 'food_hamburger.png';
-
-  // Speak dialogue and animate mouth
-  const triggerSpeech = (text: string, durationMs: number = 3200) => {
-    if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-    if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-
-    setActiveSpeech(text);
-
-    // Mouth animation cycling
-    talkerIntervalRef.current = setInterval(() => {
-      // Pick random speaking mouth cel (cels 1 to talkerCelCount-1)
-      const nextCel = Math.floor(Math.random() * (talkerCelCount - 1)) + 1;
-      setTalkerCel(nextCel);
-    }, 100);
-
-    speechTimerRef.current = setTimeout(() => {
-      setTalkerCel(0); // Mouth closed
-      setActiveSpeech('');
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-    }, durationMs);
-  };
-
-  // Initial random entrance greeting
-  useEffect(() => {
-    const greeting = MONOLITH_GREETINGS[Math.floor(Math.random() * MONOLITH_GREETINGS.length)];
-    triggerSpeech(greeting, 3500);
-
-    return () => {
-      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-      if (talkerIntervalRef.current) clearInterval(talkerIntervalRef.current);
-      animTimersRef.current.forEach(clearTimeout);
-      animTimersRef.current = [];
-    };
-  }, []);
 
   // Compute item map and current prices (taking building.inventory overrides into account)
   const itemsMap = useMemo(() => {
@@ -135,10 +100,6 @@ export const AuthenticMonolithBurgers: React.FC<AuthenticMonolithBurgersProps> =
     // without returning to cycling. Also clears punch card display if it was showing.
     setIsPunchingCard(false);
     setLockedCel(mItem.celNum);
-    if (lockTimerRef.current) {
-      clearTimeout(lockTimerRef.current);
-      lockTimerRef.current = null;
-    }
 
     // Pick random banter
     const banter = MONOLITH_BANTER[Math.floor(Math.random() * MONOLITH_BANTER.length)];
@@ -169,9 +130,14 @@ export const AuthenticMonolithBurgers: React.FC<AuthenticMonolithBurgersProps> =
   };
 
   // Keyboard shortcut listener
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    keyHandlerRef.current = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'x' || e.key === 'X') {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
         onClose();
       } else if (e.key === 'w' || e.key === 'W') {
         if (playerJobHere) handleWorkShift();
@@ -182,9 +148,13 @@ export const AuthenticMonolithBurgers: React.FC<AuthenticMonolithBurgersProps> =
         }
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [playerJobHere, itemsMap, player.money, player.hoursRemaining]);
+  });
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, []);
 
   return (
     <div
@@ -373,7 +343,7 @@ export const AuthenticMonolithBurgers: React.FC<AuthenticMonolithBurgersProps> =
         {activeSpeech && (
           <div
             data-testid="monolith-speech-bubble"
-            onClick={() => setActiveSpeech('')}
+            onClick={clearSpeech}
             style={{
               position: 'absolute',
               left: '6px',

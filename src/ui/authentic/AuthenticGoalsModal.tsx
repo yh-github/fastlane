@@ -96,7 +96,7 @@ export const AuthenticGoalsModal: React.FC<AuthenticGoalsModalProps> = ({
         fineCel,
       };
     });
-  }, [players]);
+  }, [players, campaign?.jobs, campaign?.config?.statRules, rules]);
 
   // Dynamic Horizontal Offsets from Sierra script.238 lines 337-467
   // Base 4-player badge positions: 18, 62, 106, 150

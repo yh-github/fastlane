@@ -64,6 +64,11 @@ export const GameMap: React.FC<GameMapProps> = ({
         cleanupRef.current = cleanup;
         setIsMapReady(true);
       }
+    }).catch((err) => {
+      if (isMounted) {
+        console.error('Failed to initialize map renderer:', err);
+        setIsMapReady(false);
+      }
     });
 
     return () => {

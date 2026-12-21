@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { ErrorBoundary } from './ErrorBoundary';
 import type { GoalFilter } from '../utils/logCategorizer';
 import { Dashboard, type HudFoldState } from './Dashboard';
 import { useNavigationGuard } from '../hooks/useNavigationGuard';
@@ -124,6 +125,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
     activePlayerIndex,
     handleAction,
     handleNodeClick,
+    recordReplayAction,
     replayData,
     streetRobberyNotice,
     setStreetRobberyNotice,
@@ -145,6 +147,10 @@ export const GameSession: React.FC<GameSessionProps> = ({
   );
 
   useNavigationGuard({ enabled: gameState?.phase === 'playing' });
+
+  // Keep latest snapshot in a ref so visibilitychange/pagehide listeners never churn
+  const autoSaveSnapshotRef = useRef({ gameState, logs, replayData, activePlayerIndex, activeModal, campaignId, campaign });
+  autoSaveSnapshotRef.current = { gameState, logs, replayData, activePlayerIndex, activeModal, campaignId, campaign };
 
   // Auto-save game state changes
   useEffect(() => {
@@ -172,17 +178,18 @@ export const GameSession: React.FC<GameSessionProps> = ({
   useEffect(() => {
     const handleVisibilityOrUnload = () => {
       if (document.visibilityState === 'hidden') {
-        if (!gameState || gameState.phase === 'game-over' || gameState.winnerId) return;
-        if (gameState.phase === 'playing' || gameState.phase === 'weekend') {
-          const resolvedId = resolveCampaignId(campaignId || gameState.campaignId || campaign.config.name);
+        const snap = autoSaveSnapshotRef.current;
+        if (!snap.gameState || snap.gameState.phase === 'game-over' || snap.gameState.winnerId) return;
+        if (snap.gameState.phase === 'playing' || snap.gameState.phase === 'weekend') {
+          const resolvedId = resolveCampaignId(snap.campaignId || snap.gameState.campaignId || snap.campaign.config.name);
           saveAutoSave({
             version: 1,
             campaignId: resolvedId,
-            gameState,
-            logs,
-            replayData,
-            activePlayerIndex,
-            activeModal: activeModal?.type === 'settings' ? null : activeModal,
+            gameState: snap.gameState,
+            logs: snap.logs,
+            replayData: snap.replayData,
+            activePlayerIndex: snap.activePlayerIndex,
+            activeModal: snap.activeModal?.type === 'settings' ? null : snap.activeModal,
             timestamp: Date.now(),
           });
         }
@@ -195,7 +202,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
       document.removeEventListener('visibilitychange', handleVisibilityOrUnload);
       window.removeEventListener('pagehide', handleVisibilityOrUnload);
     };
-  }, [gameState, logs, replayData, activePlayerIndex, activeModal, campaignId, campaign]);
+  }, []);
 
   // Handle Game Over transition
   useEffect(() => {
@@ -277,6 +284,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    selectedHudAttribute,
     streetRobberyNotice,
     setStreetRobberyNotice,
     activeModal,
@@ -285,6 +293,8 @@ export const GameSession: React.FC<GameSessionProps> = ({
     gameState,
     activePlayerIndex,
     handleAction,
+    handleOpenInventory,
+    handleOpenGoals,
   ]);
 
   const activePlayer = gameState?.players?.[activePlayerIndex] || null;
@@ -338,6 +348,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
   }, [activeModal?.type, activePlayer?.position, activePlayerIndex, gameState?.turn]);
 
   useEffect(() => {
+    if (!import.meta.env.DEV) return;
     if (!gameState || !activePlayer) return;
     if (typeof window !== 'undefined') {
       (window as any).__openBuilding = (buildingId: string, playerOverrides?: any) => {
@@ -479,23 +490,29 @@ export const GameSession: React.FC<GameSessionProps> = ({
           onAnimationComplete={removeAnim} 
         />
         <div className={`map-container flex-grow relative overflow-hidden bg-black ${isAiTurn ? 'pointer-events-none' : ''}`}>
-          <GameMap 
-            campaign={campaign} 
-            players={gameState.players} 
-            activePlayerIndex={activePlayerIndex}
-            onNodeClick={isAiTurn ? () => {} : (nodeId) => {
-              const activeP = gameState?.players?.[activePlayerIndex];
-              if (activeP && (activeP.pendingMiniGame || activeP.pendingAppraisalDilemma)) {
-                return;
-              }
-              closeModal();
-              handleNodeClick(nodeId);
-            }}
-            authenticCurvedPaths={gameState.rules.authenticCurvedPaths}
-            guiStyle={gameState.rules.guiStyle}
-            enteredBuildingId={(!isTravelling && activeModal?.type === 'building') ? currentBuildingId : null}
-            busyLocations={gameState.busyLocations}
-          />
+          <ErrorBoundary fallbackTitle="Map renderer error">
+            <GameMap 
+              campaign={campaign} 
+              players={gameState.players} 
+              activePlayerIndex={activePlayerIndex}
+              onNodeClick={isAiTurn ? () => {} : (nodeId) => {
+                const activeP = gameState?.players?.[activePlayerIndex];
+                if (activeP && (activeP.pendingMiniGame || activeP.pendingAppraisalDilemma)) {
+                  return;
+                }
+                if (isAnimating) {
+                  handleNodeClick(nodeId);
+                  return;
+                }
+                closeModal();
+                handleNodeClick(nodeId);
+              }}
+              authenticCurvedPaths={gameState.rules.authenticCurvedPaths}
+              guiStyle={gameState.rules.guiStyle}
+              enteredBuildingId={(!isTravelling && activeModal?.type === 'building') ? currentBuildingId : null}
+              busyLocations={gameState.busyLocations}
+            />
+          </ErrorBoundary>
         </div>
 
         {/* Dynamic Money Badge in Side HUD mode (suppressed in authentic GUI mode) */}
@@ -586,7 +603,8 @@ export const GameSession: React.FC<GameSessionProps> = ({
         )}
 
         {activeModal?.type === 'building' && currentBuildingId && !isWeekend && (
-          <BuildingModal
+          <ErrorBoundary fallbackTitle="Building view error" onReset={closeModal} resetLabel="Close">
+            <BuildingModal
             player={gameState.players[activePlayerIndex]}
             campaign={campaign}
             currentBuildingId={currentBuildingId}
@@ -598,6 +616,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
             gameSeed={gameState.gameSeed ?? gameState.rngState}
             busyLocations={gameState.busyLocations}
             onAction={handleAction}
+            onOpenInventory={handleOpenInventory}
             isReentry={isReentry}
             onClose={() => {
               closeModal();
@@ -609,6 +628,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
               }
             }}
           />
+          </ErrorBoundary>
         )}
 
         {/* Fallback for appraisal dilemma / workplace initiative / park encounter mini-games */}
@@ -705,6 +725,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
             setGameState={setGameState} 
             campaign={campaign}
             replayData={replayData}
+            onRecordDebugAction={recordReplayAction}
             onClose={closeModal} 
             onOpenLog={handleOpenLog}
             logCount={logs.length}

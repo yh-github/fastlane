@@ -3,14 +3,18 @@ import { useTranslation } from 'react-i18next';
 import { type GameState } from '../engine/gameState';
 import { type CampaignBundle } from '../engine/dataLoader';
 import type { ReplayData } from '../engine/replayTypes';
+import type { DebugAction } from '../engine/debugActions';
 import { DebugEventsModal } from './DebugEventsModal';
 import { exportReplayToFile, exportSaveToFile } from '../utils/saveManager';
+import { usePwaUpdate } from '../hooks/usePwaUpdate';
+import { APP_VERSION_STAMP } from '../pwa/buildInfo';
 
 interface SettingsModalProps {
   gameState: GameState;
   setGameState: (updater: GameState | ((prev: GameState | null) => GameState | null)) => void;
   campaign?: CampaignBundle;
   replayData?: ReplayData | null;
+  onRecordDebugAction?: (action: DebugAction) => void;
   onClose: () => void;
   onOpenLog?: () => void;
   logCount?: number;
@@ -40,12 +44,14 @@ function SettingSwitch({ checked, ariaLabel }: { checked: boolean; ariaLabel?: s
   );
 }
 
-export function SettingsModal({ gameState, setGameState, campaign, replayData, onClose, onOpenLog, logCount, onQuitGame }: SettingsModalProps) {
+export function SettingsModal({ gameState, setGameState, campaign, replayData, onRecordDebugAction, onClose, onOpenLog, logCount, onQuitGame }: SettingsModalProps) {
   const { t, i18n } = useTranslation();
   const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
   const [isDebugModalOpen, setIsDebugModalOpen] = useState(false);
   const [showQuitConfirm, setShowQuitConfirm] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const { updateAvailable, isChecking, checkForUpdates, applyUpdate } = usePwaUpdate();
+  const [updateCheckStatus, setUpdateCheckStatus] = useState<'ready' | 'upToDate' | null>(null);
 
   const toggleCategory = (catId: string) => {
     setCollapsedCategories(prev => ({
@@ -828,6 +834,40 @@ export function SettingsModal({ gameState, setGameState, campaign, replayData, o
                         </div>
                       </div>
                     )}
+
+                    <div
+                      className="interaction-item interaction-item--clickable settings-item"
+                      onClick={async () => {
+                        if (updateAvailable) {
+                          applyUpdate();
+                          return;
+                        }
+                        const found = await checkForUpdates();
+                        setUpdateCheckStatus(found ? 'ready' : 'upToDate');
+                      }}
+                      style={{ border: updateAvailable ? '1px solid #34d399' : '1px solid rgba(255, 255, 255, 0.15)' }}
+                      data-testid="btn-check-pwa-update"
+                    >
+                      <div className="settings-item-row">
+                        <div className="settings-item-info">
+                          <span style={{ fontWeight: 600, color: updateAvailable ? '#34d399' : '#e2e8f0' }}>
+                            {updateAvailable
+                              ? t('settings.pwaUpdateAvailable', { defaultValue: '🚀 Update Available — Tap to Reload' })
+                              : isChecking
+                                ? t('settings.pwaChecking', { defaultValue: '🔄 Checking for Updates...' })
+                                : t('settings.pwaCheckForUpdate', { defaultValue: '🔄 Check for App Update' })}
+                          </span>
+                          <span style={{ fontSize: '0.72rem', color: '#94a3b8', fontFamily: 'monospace' }}>
+                            {t('settings.pwaBuildLabel', { version: APP_VERSION_STAMP, defaultValue: `Build: ${APP_VERSION_STAMP}` })}
+                            {updateCheckStatus && !updateAvailable
+                              ? ` · ${updateCheckStatus === 'ready'
+                                ? t('settings.pwaUpdateReadyStatus', { defaultValue: 'Update ready — tap again to reload' })
+                                : t('settings.pwaUpToDateStatus', { defaultValue: 'Up to date' })}`
+                              : ''}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 )}
               </>
@@ -912,6 +952,7 @@ export function SettingsModal({ gameState, setGameState, campaign, replayData, o
           gameState={gameState}
           setGameState={setGameState}
           campaign={campaign}
+          onRecordDebugAction={onRecordDebugAction}
           onClose={() => setIsDebugModalOpen(false)}
         />
       )}

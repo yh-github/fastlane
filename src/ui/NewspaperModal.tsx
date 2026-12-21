@@ -12,7 +12,10 @@ export function NewspaperModal({ headline, onClose, rules }: NewspaperModalProps
   if (rules?.guiStyle === 'authentic') {
     return <AuthenticNewspaperModal headline={headline} onClose={onClose} rules={rules} />;
   }
+  return <ModernNewspaperModal headline={headline} onClose={onClose} />;
+}
 
+function ModernNewspaperModal({ headline, onClose }: Omit<NewspaperModalProps, 'rules'>) {
   const { t } = useTranslation();
   if (!headline) return null;
 

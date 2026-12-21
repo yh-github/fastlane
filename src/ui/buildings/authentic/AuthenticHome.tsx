@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { PlayerState } from '../../../engine/gameState';
 import type { CampaignBundle, BuildingDef } from '../../../engine/dataLoader';
 import { HOME_DIALOGUE } from './homeData';
+import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticHomeProps {
   player: PlayerState;
@@ -24,22 +25,10 @@ export const AuthenticHome: React.FC<AuthenticHomeProps> = ({
   const basePath = '/assets/authentic/buildings/home';
   const bgPath = isSecurity ? `${basePath}/bg_security.png` : `${basePath}/bg_low_cost.png`;
 
-  const [activeSpeech, setActiveSpeech] = useState<string>('');
-  const speechTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  const triggerSpeech = (text: string, durationMs: number = 3000) => {
-    if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-    setActiveSpeech(text);
-    speechTimerRef.current = setTimeout(() => {
-      setActiveSpeech('');
-    }, durationMs);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
-    };
-  }, []);
+  const { activeSpeech, triggerSpeech } = useAuthenticBuilding({
+    defaultDurationMs: 3000,
+    enableTalker: false,
+  });
 
   const hasAppliance = (id: string) => player.inventory?.appliances?.some(a => a.id === id);
   const hasTv = hasAppliance('color_tv') || hasAppliance('bw_tv') || hasAppliance('crt_tv') || hasAppliance('plasma_tv');
@@ -48,7 +37,7 @@ export const AuthenticHome: React.FC<AuthenticHomeProps> = ({
   const hasBooks = (player.inventory?.books?.length ?? 0) > 0;
 
   const handleRelax = () => {
-    const relaxCost = (campaign.config.timeRules as any).relaxSessionCost ?? 2;
+    const relaxCost = campaign.config.timeRules.relaxCost ?? 6;
     if ((player.hoursRemaining ?? 0) < relaxCost) {
       triggerSpeech(HOME_DIALOGUE.noTime, 2800);
       return;
@@ -61,21 +50,28 @@ export const AuthenticHome: React.FC<AuthenticHomeProps> = ({
     triggerSpeech(quote, 3000);
   };
 
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    keyHandlerRef.current = (e: KeyboardEvent) => {
       const key = e.key.toUpperCase();
       if (key === 'ESCAPE' || key === 'D') {
         e.preventDefault();
+        if (key === 'ESCAPE') {
+          e.stopImmediatePropagation();
+        }
         onClose();
       } else if (key === 'R') {
         e.preventDefault();
         handleRelax();
       }
     };
+  });
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [player.hoursRemaining]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, []);
 
   return (
     <div

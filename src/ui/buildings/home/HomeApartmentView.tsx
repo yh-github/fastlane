@@ -5,8 +5,8 @@ import type { CampaignBundle } from '../../../engine/dataLoader';
 import { type PlayerState, type GameRules, type OwnedAppliance, isPlayerFed } from '../../../engine/gameState';
 import { DurableCardModal } from './DurableCardModal';
 import { ApartmentFurnishings } from './ApartmentFurnishings';
-import { CuriosFlankingWings } from './CuriosFlankingWings';
 import { HomeFlankingWings } from './HomeFlankingWings';
+import { useHomeModalLayout } from './useHomeModalLayout';
 import { MessIcon } from '../../icons/MessIcon';
 
 interface HomeApartmentViewProps {
@@ -72,6 +72,7 @@ interface HomeApartmentViewProps {
   economicIndex?: number;
   turn?: number;
   onAction?: (action: any) => void;
+  onOpenInventory?: (section?: string) => void;
 }
 
 export const HomeApartmentView: React.FC<HomeApartmentViewProps> = ({
@@ -79,8 +80,9 @@ export const HomeApartmentView: React.FC<HomeApartmentViewProps> = ({
   campaign,
   rules,
   economicIndex = 0,
-  turn = 1,
+  turn: _turn = 1,
   onAction,
+  onOpenInventory,
   housingName,
   actionFeedback,
   durablesSpace,
@@ -128,7 +130,6 @@ export const HomeApartmentView: React.FC<HomeApartmentViewProps> = ({
   const { t } = useTranslation();
   const isFed = isPlayerFed(player, rules);
   const [activeWing, setActiveWing] = useState<'leisure' | 'chores' | null>(null);
-  const [isCuriosWingsOpen, setIsCuriosWingsOpen] = useState(false);
   const [inspectedDurable, setInspectedDurable] = useState<{
     id: string;
     isBook?: boolean;
@@ -158,53 +159,7 @@ export const HomeApartmentView: React.FC<HomeApartmentViewProps> = ({
   }, [showMessDetails, inspectedDurable]);
 
   const panelRef = useRef<HTMLDivElement>(null);
-  const [modalParent, setModalParent] = useState<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (panelRef.current) {
-      const modal = panelRef.current.closest<HTMLElement>('.building-modal');
-      if (modal) {
-        modal.style.overflow = 'visible';
-        setModalParent(modal);
-      }
-      const content = panelRef.current.closest<HTMLElement>('.building-modal__content');
-      const prevOverflow = content?.style.overflowY;
-      const prevDisplay = content?.style.display;
-      const prevDirection = content?.style.flexDirection;
-      if (content) {
-        content.style.overflowY = 'hidden';
-        content.style.display = 'flex';
-        content.style.flexDirection = 'column';
-      }
-      const parent = panelRef.current.parentElement;
-      const prevParentHeight = parent?.style.height;
-      const prevParentFlex = parent?.style.flex;
-      const prevParentMinHeight = parent?.style.minHeight;
-      const prevParentDisplay = parent?.style.display;
-      const prevParentDirection = parent?.style.flexDirection;
-      if (parent && parent !== content) {
-        parent.style.height = '100%';
-        parent.style.flex = '1';
-        parent.style.minHeight = '0';
-        parent.style.display = 'flex';
-        parent.style.flexDirection = 'column';
-      }
-      return () => {
-        if (content) {
-          content.style.overflowY = prevOverflow || '';
-          content.style.display = prevDisplay || '';
-          content.style.flexDirection = prevDirection || '';
-        }
-        if (parent && parent !== content) {
-          parent.style.height = prevParentHeight || '';
-          parent.style.flex = prevParentFlex || '';
-          parent.style.minHeight = prevParentMinHeight || '';
-          parent.style.display = prevParentDisplay || '';
-          parent.style.flexDirection = prevParentDirection || '';
-        }
-      };
-    }
-  }, []);
+  const modalParent = useHomeModalLayout(panelRef);
 
   return (
     <div 
@@ -506,39 +461,11 @@ export const HomeApartmentView: React.FC<HomeApartmentViewProps> = ({
         campaign={campaign}
         rules={rules}
         onInspectDurable={setInspectedDurable}
-        onToggleCuriosWings={() => {
-          setIsCuriosWingsOpen(!isCuriosWingsOpen);
-          if (!isCuriosWingsOpen) setActiveWing(null);
-        }}
-        isCuriosWingsOpen={isCuriosWingsOpen}
+        onOpenInventory={onOpenInventory}
       />
 
-      {/* Flanking Curios Wings (when Curios shelf toggled) */}
-      {isCuriosWingsOpen && ((player.inventory?.knickKnacks || 0) + (player.inventory?.uninspectedKnickKnacks || 0)) > 0 && (
-        modalParent ? createPortal(
-          <CuriosFlankingWings
-            player={player}
-            campaign={campaign}
-            onAction={onAction}
-            onClose={() => setIsCuriosWingsOpen(false)}
-            turn={turn}
-            rules={rules}
-          />,
-          modalParent
-        ) : (
-          <CuriosFlankingWings
-            player={player}
-            campaign={campaign}
-            onAction={onAction}
-            onClose={() => setIsCuriosWingsOpen(false)}
-            turn={turn}
-            rules={rules}
-          />
-        )
-      )}
-
       {/* Flanking Home Action Wings: Leisure on Left, Chores & Pantry on Right */}
-      {!isCuriosWingsOpen && activeWing && (
+      {activeWing && (
         modalParent ? createPortal(
           <HomeFlankingWings
             activeWing={activeWing}
