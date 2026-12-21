@@ -725,7 +725,7 @@ export function processRentDebt(
     updated.rentDebt -= debtDeducted;
     const interestFee = 2;
     const netWage = Math.max(0, wageEarned - debtDeducted - interestFee);
-    const totalGarnished = debtDeducted + interestFee;
+    const totalGarnished = Math.min(wageEarned, debtDeducted + interestFee);
     return [updated, netWage, totalGarnished];
   }
 }

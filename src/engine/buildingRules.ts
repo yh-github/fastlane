@@ -32,7 +32,7 @@ export function isRentOfficeOpen(
     campaign?.jobs?.some(j => j.id === player.currentJobId && j.locationId === 'apartment_complex')
   );
 
-  return isWeek4 || rentDue || hasRentDebt || rentPaidThisTurn || (isJobHere && (rules?.allowEmployedRentPayment ?? true));
+  return isWeek4 || rentDue || hasRentDebt || rentPaidThisTurn || (isJobHere && Boolean(rules?.allowEmployedRentPayment));
 }
 
 /**

@@ -397,25 +397,27 @@ export function generateWeekendChoices(
       }
 
       if (!candidateCard) {
-        const fallbackDeck = decks.cheap.drawPile.length > 0 ? decks.cheap : (decks.free || decks.cheap);
+        const fallbackTier: 'cheap' | 'free' = decks.cheap.drawPile.length > 0 ? 'cheap' : 'free';
+        const fallbackDeck = decks[fallbackTier] || decks.cheap;
         if (fallbackDeck.drawPile.length === 0 && fallbackDeck.discardPile.length > 0) {
           fallbackDeck.drawPile = rng.shuffle([...fallbackDeck.discardPile]);
           fallbackDeck.discardPile = [];
         }
         let fallbackId = fallbackDeck.drawPile.find(id => {
           if (drawnCards.some(c => c.id === id)) return false;
-          const testCard = buildCardFromId(id, 'cheap', weekendData, workingPlayer, rng);
+          const testCard = buildCardFromId(id, fallbackTier, weekendData, workingPlayer, rng);
           if (drawnCards.length >= 2 && drawnCards.every(c => c.type === drawnCards[0].type) && testCard.type === drawnCards[0].type) {
             return false;
           }
           return true;
         });
         if (!fallbackId) {
-          fallbackId = fallbackDeck.drawPile.pop() || 'random_0';
+          fallbackId = fallbackDeck.drawPile.find(id => !drawnCards.some(c => c.id === id)) || fallbackDeck.drawPile.pop() || 'random_0';
+          fallbackDeck.drawPile = fallbackDeck.drawPile.filter(id => id !== fallbackId);
         } else {
           fallbackDeck.drawPile = fallbackDeck.drawPile.filter(id => id !== fallbackId);
         }
-        candidateCard = buildCardFromId(fallbackId, 'cheap', weekendData, workingPlayer, rng);
+        candidateCard = buildCardFromId(fallbackId, fallbackTier, weekendData, workingPlayer, rng);
       }
 
       drawnCards.push(candidateCard);
@@ -542,7 +544,9 @@ export function resolveWeekendChoice(
     inventory: {
       ...player.inventory,
       tickets: { ...player.inventory.tickets }
-    }
+    },
+    ...(player.enrolledClasses ? { enrolledClasses: { ...player.enrolledClasses } } : {}),
+    ...(player.weekendDecks ? { weekendDecks: structuredClone(player.weekendDecks) } : {})
   };
 
   const cards = updatedPlayer.offeredWeekendCards || [];
@@ -673,7 +677,8 @@ export function resolveWeekendChoice(
     const messIncrease = 2;
 
     if (rules?.trackSocial) {
-      updatedPlayer.social = Math.min(100, (updatedPlayer.social || 10) + socialGain);
+      const maxSoc = advStatRules?.maxSocial ?? 99;
+      updatedPlayer.social = Math.min(maxSoc, (updatedPlayer.social || 10) + socialGain);
       modifications.push({ stat: 'social', diff: socialGain });
     }
 
@@ -742,7 +747,8 @@ export function resolveWeekendChoice(
     }
 
     if (rules?.trackSocial && socialBonus > 0) {
-      updatedPlayer.social = Math.min(100, (updatedPlayer.social || 10) + socialBonus);
+      const maxSoc = advStatRules?.maxSocial ?? 99;
+      updatedPlayer.social = Math.min(maxSoc, (updatedPlayer.social || 10) + socialBonus);
       modifications.push({ stat: 'social', diff: socialBonus });
     }
 
@@ -798,7 +804,7 @@ export function resolveWeekendChoice(
     const mentalCost = 2;
 
     if (rules?.usePhysicalMentalConditions) {
-      const minPhys = advStatRules?.minPhysicalCondition ?? 1;
+      const minPhys = updatedPlayer.minPhysicalCondition ?? advStatRules?.minPhysicalCondition ?? 1;
       updatedPlayer.physicalCondition = Math.max(minPhys, (updatedPlayer.physicalCondition ?? 50) - physCost);
       modifications.push({ stat: 'physical', diff: -physCost });
 
@@ -808,7 +814,7 @@ export function resolveWeekendChoice(
     }
 
     // Apply academic progress to active enrolled course
-    const enrolledKeys = Object.keys(updatedPlayer.enrolledClasses || {});
+    const enrolledKeys = Object.keys(updatedPlayer.enrolledClasses || {}).filter(k => !k.endsWith('_req'));
     if (enrolledKeys.length > 0) {
       const degreeId = enrolledKeys[0];
       const degreeDef = campaign?.education?.find(e => e.id === degreeId);
@@ -820,7 +826,9 @@ export function resolveWeekendChoice(
         const curProg = updatedPlayer.enrolledClasses[degreeId] || 0;
         const newProg = curProg + gainPct;
         if (newProg >= 99.0) {
-          updatedPlayer.degrees = [...updatedPlayer.degrees, degreeId];
+          if (!updatedPlayer.degrees.includes(degreeId)) {
+            updatedPlayer.degrees = [...updatedPlayer.degrees, degreeId];
+          }
           delete updatedPlayer.enrolledClasses[degreeId];
           delete updatedPlayer.enrolledClasses[`${degreeId}_req`];
           updatedPlayer.dependability = Math.min(100, updatedPlayer.dependability + 2);
@@ -831,7 +839,9 @@ export function resolveWeekendChoice(
       } else {
         const curLessons = (updatedPlayer.enrolledClasses[degreeId] || 0) + 1;
         if (curLessons >= reqLessons) {
-          updatedPlayer.degrees = [...updatedPlayer.degrees, degreeId];
+          if (!updatedPlayer.degrees.includes(degreeId)) {
+            updatedPlayer.degrees = [...updatedPlayer.degrees, degreeId];
+          }
           delete updatedPlayer.enrolledClasses[degreeId];
           delete updatedPlayer.enrolledClasses[`${degreeId}_req`];
           updatedPlayer.dependability = Math.min(100, updatedPlayer.dependability + 2);
@@ -851,7 +861,7 @@ export function resolveWeekendChoice(
     const mentalCost = 2;
 
     if (rules?.usePhysicalMentalConditions) {
-      const minPhys = advStatRules?.minPhysicalCondition ?? 1;
+      const minPhys = updatedPlayer.minPhysicalCondition ?? advStatRules?.minPhysicalCondition ?? 1;
       updatedPlayer.physicalCondition = Math.max(minPhys, (updatedPlayer.physicalCondition ?? 50) - physCost);
       modifications.push({ stat: 'physical', diff: -physCost });
 
@@ -860,14 +870,15 @@ export function resolveWeekendChoice(
       modifications.push({ stat: 'mental', diff: -mentalCost });
     }
 
-    updatedPlayer.experience = (updatedPlayer.experience || 0) + 1;
+    const curJob = campaign?.jobs?.find(j => j.id === updatedPlayer.currentJobId);
+
+    updatedPlayer.experience = Math.min(100, (updatedPlayer.experience || 0) + 1);
     modifications.push({ stat: 'experience', diff: 1 });
 
     updatedPlayer.dependability = Math.min(100, (updatedPlayer.dependability || 0) + 1);
     modifications.push({ stat: 'dependability', diff: 1 });
 
     if (rules?.useSkills) {
-      const curJob = campaign?.jobs?.find(j => j.id === updatedPlayer.currentJobId);
       if (curJob?.tags?.includes('technical')) {
         updatedPlayer.skillTech = Math.min(10, roundToResolution((updatedPlayer.skillTech || 0) + 0.2, 0.05));
         modifications.push({ stat: 'skillTech', diff: 0.2 });
@@ -931,7 +942,8 @@ export function resolveWeekendChoice(
         modifications.push({ stat: 'dependability', diff: bonusModifier });
       } else if (card.targetStat === 'social') {
         if (rules?.trackSocial) {
-          updatedPlayer.social = Math.min(100, (updatedPlayer.social || 10) + bonusModifier);
+          const maxSoc = advStatRules?.maxSocial ?? 99;
+          updatedPlayer.social = Math.min(maxSoc, (updatedPlayer.social || 10) + bonusModifier);
           modifications.push({ stat: 'social', diff: bonusModifier });
         }
       } else if (card.targetStat === 'physical') {

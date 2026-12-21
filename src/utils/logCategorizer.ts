@@ -193,7 +193,7 @@ export function getLogCategories(entry: LogEntry): Set<GoalFilter> {
     }
   }
   // Check if money increased or decreased, or if event involves cash/money transaction
-  const hasMoneyParam = p.diff?.includes('$') || 
+  const hasMoneyParam = (typeof p.diff === 'string' && p.diff.includes('$')) || 
     p.amount !== undefined || p.wagesEarned !== undefined || p.cost !== undefined || 
     p.price !== undefined || p.value !== undefined || p.profit !== undefined || 
     p.revenue !== undefined || p.repairCost !== undefined || p.loanSize !== undefined || 

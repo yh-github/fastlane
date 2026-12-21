@@ -1,6 +1,6 @@
 import type { GameState, PlayerState, WeekendCard } from './gameState';
 import type { CampaignBundle } from './dataLoader';
-import { getStoreForItem } from './dataLoader';
+import { getStoreForItem, getCampaignShopItemIds } from './dataLoader';
 import type { GameAction } from './gameReducer';
 import { calcItemPrice } from './economyEngine';
 import { calcCareerProgress } from './statMath';
@@ -45,7 +45,7 @@ function extractState(player: PlayerState, turn: number): GoapState {
     money: player.money,
     food: player.inventory.freshFoodUnits,
     hasFastFood: (player.inventory.fastFoodItems?.length ?? 0) > 0,
-    hasFridge: (player.inventory.appliances?.some(a => a.id === 'refrigerator') ?? false),
+    hasFridge: (player.inventory.appliances?.some(a => a.id === 'refrigerator' && !a.isBroken) ?? false),
     clothes: clothesWeeks,
     rentPaid: player.rentPaidUntilWeek > turn + 1,
     jobId: player.currentJobId || null,
@@ -71,6 +71,8 @@ interface GoapAction {
 
 function buildActions(campaign: CampaignBundle, economicIndex: number): GoapAction[] {
   const actions: GoapAction[] = [];
+  const shopItemIds = getCampaignShopItemIds(campaign);
+  const availableItems = shopItemIds ? campaign.items.filter(i => shopItemIds.has(i.id)) : campaign.items;
   // Setup Move Actions for EVERY node in the map
   campaign.map.nodes.forEach(node => {
     actions.push({
@@ -83,7 +85,7 @@ function buildActions(campaign: CampaignBundle, economicIndex: number): GoapActi
   });
 
   // Action: Buy Food (for each item)
-  const allFoodItems = campaign.items.filter(i => i.category === 'food');
+  const allFoodItems = availableItems.filter(i => i.category === 'food');
   allFoodItems.forEach(item => {
     const storeNode = getBuildingNodeById(campaign, getStoreForItem(campaign, item.id) || '');
     const adjustedPrice = calcItemPrice(item, economicIndex);
@@ -126,7 +128,7 @@ function buildActions(campaign: CampaignBundle, economicIndex: number): GoapActi
   });
 
   // Action: Buy Clothes (for each item)
-  const clothesItems = campaign.items.filter(i => i.category === 'clothes');
+  const clothesItems = availableItems.filter(i => i.category === 'clothes');
   clothesItems.forEach(item => {
     const storeNode = getBuildingNodeById(campaign, getStoreForItem(campaign, item.id) || '');
     const cost = calcItemPrice(item, economicIndex);
@@ -171,7 +173,7 @@ function buildActions(campaign: CampaignBundle, economicIndex: number): GoapActi
     actions.push({
       name: `Enroll_${deg.id}`,
       cost: 0,
-      precondition: (s) => s.nodeId === uniNode && s.money >= deg.baseTuitionFee && !s.degrees.includes(deg.id) && s.enrolledClasses[deg.id] === undefined && Object.keys(s.enrolledClasses).filter(k => !k.endsWith('_req')).length < 4,
+      precondition: (s) => s.nodeId === uniNode && s.money >= deg.baseTuitionFee && !s.degrees.includes(deg.id) && s.enrolledClasses[deg.id] === undefined && Object.keys(s.enrolledClasses).filter(k => !k.endsWith('_req')).length < (campaign.config.gameRules.maxEnrolledClasses ?? 4),
       effect: (s) => ({ ...s, money: s.money - deg.baseTuitionFee, enrolledClasses: { ...s.enrolledClasses, [deg.id]: 0 } }),
       createGameAction: () => ({ type: 'enroll', degreeId: deg.id })
     });
@@ -249,16 +251,18 @@ export function executeAITurn(player: PlayerState, gameState: GameState, campaig
 
   // Always keep a rent payment in reserve so we don't go bankrupt and get garnished
   const rentBuffer = s.rentPrice;
-  const affordableFoodItemsPre = campaign.items
+  const shopItemIds = getCampaignShopItemIds(campaign);
+  const availableItems = shopItemIds ? campaign.items.filter(i => shopItemIds.has(i.id)) : campaign.items;
+  const affordableFoodItemsPre = availableItems
     .filter(i => i.category === 'food' && (s.hasFridge || i.subcategory === 'fast_food'))
     .sort((a, b) => calcItemPrice(a, gameState.economicIndex) - calcItemPrice(b, gameState.economicIndex));
   const minFoodCost = affordableFoodItemsPre.length > 0 ? calcItemPrice(affordableFoodItemsPre[0], gameState.economicIndex) : 70;
   
-  const allClothes = campaign.items.filter(i => i.category === 'clothes').sort((a, b) => calcItemPrice(a, gameState.economicIndex) - calcItemPrice(b, gameState.economicIndex));
+  const allClothes = availableItems.filter(i => i.category === 'clothes').sort((a, b) => calcItemPrice(a, gameState.economicIndex) - calcItemPrice(b, gameState.economicIndex));
   const minClothesCost = allClothes.length > 0 ? calcItemPrice(allClothes[0], gameState.economicIndex) : 50;
 
   // 0. Clothes (Desperate - if naked we cannot work and will permanently deadlock)
-  const clothesItems = campaign.items.filter(i => i.category === 'clothes').sort((a, b) => calcItemPrice(b, gameState.economicIndex) - calcItemPrice(a, gameState.economicIndex));
+  const clothesItems = availableItems.filter(i => i.category === 'clothes').sort((a, b) => calcItemPrice(b, gameState.economicIndex) - calcItemPrice(a, gameState.economicIndex));
   let targetClothes = clothesItems[clothesItems.length - 1]; // cheapest casual
   
   // Determine minimum required uniform for current job
@@ -304,7 +308,7 @@ export function executeAITurn(player: PlayerState, gameState: GameState, campaig
 
   // 1. Food (Survival First)
   // If we don't have a fridge, fresh food spoils immediately! So only buy fast food if no fridge.
-  const affordableFoodItems = campaign.items
+  const affordableFoodItems = availableItems
     .filter(i => i.category === 'food' && (s.hasFridge || i.subcategory === 'fast_food'))
     .sort((a, b) => calcItemPrice(a, gameState.economicIndex) - calcItemPrice(b, gameState.economicIndex));
     
@@ -358,7 +362,7 @@ export function executeAITurn(player: PlayerState, gameState: GameState, campaig
 
   // 6. Education (Prioritize education to advance career)
   if (targetEducation > s.degrees.length) { 
-    const enrolledDegree = Object.keys(s.enrolledClasses)[0];
+    const enrolledDegree = Object.keys(s.enrolledClasses).find(k => !k.endsWith('_req'));
     const nextDegree = campaign.education.find(deg => !s.degrees.includes(deg.id) && s.enrolledClasses[deg.id] === undefined && s.money >= deg.baseTuitionFee + minimumComfortableMoney && deg.prerequisites.every(p => s.degrees.includes(p)));
     
     if (enrolledDegree) {
@@ -534,7 +538,7 @@ export function selectAiWeekendCard(player: PlayerState, cards: WeekendCard[]): 
   if (cards.length === 0) return '';
   if (cards.length === 1) return cards[0].id;
 
-  let bestCard = cards[0];
+  let bestCard = cards.reduce((cheapest, c) => (c.costMin < cheapest.costMin ? c : cheapest), cards[0]);
   let bestScore = -Infinity;
 
   const currentMoney = player.money;
@@ -609,7 +613,7 @@ export function selectAiWeekendCard(player: PlayerState, cards: WeekendCard[]): 
 
     // Sprint cards evaluation
     if (card.id === 'weekend_cramming_sprint') {
-      const hasClasses = Object.keys(player.enrolledClasses || {}).length > 0;
+      const hasClasses = Object.keys(player.enrolledClasses || {}).some(k => !k.endsWith('_req'));
       if (hasClasses) utility += 35;
     } else if (card.id === 'weekend_overtime_grind') {
       if (player.currentJobId) utility += 25;

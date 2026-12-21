@@ -1,3 +1,4 @@
+import { getBusyWeekModifiers } from './jobBusyWeek';
 import { 
   type PlayerState, 
   type GameRules, 
@@ -303,10 +304,7 @@ export function workShift(
       const isExecMgmt = hasJobTag(job, 'executive_management');
       const isMiddleMgmt = hasJobTag(job, 'middle_management');
       if (rules?.enableInitiativeRevamp) {
-        physicalCost = basePhys * 1.5 + getJobPhysicalCostModifier(job);
-        if (rules?.enableBusyWeeks && isBusyLocation) {
-          physicalCost += 0.5;
-        }
+        physicalCost = basePhys * 1.5 + getJobPhysicalCostModifier(job) + getBusyWeekModifiers(rules, isBusyLocation).initiativePhysicalBonus;
         mentalCost = baseMental * 1.5 + 2.0 + getJobMentalCostModifier(job);
       } else {
         physicalCost = basePhys * 1.5;
@@ -316,16 +314,11 @@ export function workShift(
       baseDepGain = isExecMgmt ? 2.0 : (isMiddleMgmt ? 1.5 : 1.0);
     } else {
       // work_work
-      physicalCost = basePhys * 1.0 + getJobPhysicalCostModifier(job);
-      if (rules?.enableBusyWeeks && isBusyLocation) {
-        physicalCost += 0.5;
-      }
+      const busyMods = getBusyWeekModifiers(rules, isBusyLocation);
+      physicalCost = basePhys * 1.0 + getJobPhysicalCostModifier(job) + busyMods.workPhysicalBonus;
       mentalCost = baseMental * 1.0 + getJobMentalCostModifier(job);
       wageMultiplier = 1.0;
-      baseDepGain = 1;
-      if (rules?.enableBusyWeeks && isBusyLocation) {
-        baseDepGain += 1.5;
-      }
+      baseDepGain = 1 + busyMods.workDepBonus;
     }
 
     // Fatigue: when Physical is below threshold, +1 Mental cost (or 0.5 if halved)
@@ -606,7 +599,8 @@ export function workShift(
     }
     if (hasJobTag(job, 'clinical') && useConditions) {
       // Clinical mistakes inflict acute psychological guilt and scrutiny (-2 Mental)
-      updated.mentalCondition = Math.max(0, (updated.mentalCondition ?? 50) - 2);
+      const minMental = advStatRules?.minMentalCondition ?? 1;
+      updated.mentalCondition = Math.max(minMental, (updated.mentalCondition ?? 50) - 2);
     }
 
     updated.mistakesByLocation = {
@@ -715,7 +709,10 @@ export function workShift(
         if (chosen.cashAmount) updated.money += chosen.cashAmount;
         if (chosen.cashCost) updated.money = Math.max(0, updated.money - chosen.cashCost);
         if (chosen.depAmount) updated.dependability = Math.min(effectiveMaxDep, (updated.dependability || 0) + chosen.depAmount);
-        if (chosen.expAmount) updated.experience = Math.min(100, (updated.experience || 0) + chosen.expAmount);
+        if (chosen.expAmount) {
+          const effectiveMaxExp = 10 + (job.requirements?.experience ?? 0) + (updated.degreeExpBoost || 0) + (updated.xpMaxBonus || 0);
+          updated.experience = Math.min(effectiveMaxExp, (updated.experience || 0) + chosen.expAmount);
+        }
         if (chosen.leadershipSkillAmount && useSkills) {
           const maxMgmt = calcMaxSkillCap(updated, 'skillMgmt', campaignEducation, advStatRules, rules as GameRules);
           const newLead = Math.min(maxMgmt, roundToResolution((updated.skillMgmt || 0) + chosen.leadershipSkillAmount, 0.05));
@@ -776,10 +773,9 @@ export function workShift(
   if (mode === 'work_work' && !anyMistake) {
     const effectiveMaxExp = 10 + job.requirements.experience + (updated.degreeExpBoost || 0) + (updated.xpMaxBonus || 0);
     const expMult = getJobExpMultiplier(job);
+    const busyMods = getBusyWeekModifiers(rules, isBusyLocation);
     let expGain = roundToResolution(((rules?.proportionalDivisibleActions && hoursToWork < shiftCost) ? 1 * ratio : 1) * expMult, 0.5);
-    if (rules?.enableBusyWeeks && isBusyLocation) {
-      expGain = roundToResolution(expGain + 0.5, 0.5);
-    }
+    expGain = roundToResolution(expGain + busyMods.workExpBonus, 0.5);
     if (updated.experience < effectiveMaxExp) {
       updated.experience = Math.min(effectiveMaxExp, roundToResolution(updated.experience + expGain, 0.5));
     }

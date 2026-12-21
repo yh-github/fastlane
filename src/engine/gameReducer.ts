@@ -1,6 +1,7 @@
 import type { PlayerState, GameEvent, PawnedItem } from './gameState';
 import { recalculatePlayerEffects } from './gameState';
 import type { EngineDecision, ReplayContext } from './replayTypes';
+import type { DebugQueuedEvent } from './debugEvents';
 import { calcEconomyPrice } from './economyEngine';
 import type { GameAction, ReducerContext, ReducerResult } from './actions';
 import {
@@ -63,6 +64,7 @@ export function gameReducer(
   let nextPlayer = structuredClone(player);
   let actionLog: GameEvent | GameEvent[] | undefined = undefined;
   let updatedPawnShopItemsForSale: PawnedItem[] | undefined = undefined;
+  let updatedDebugQueue: DebugQueuedEvent[] | undefined = undefined;
   const outEngineDecisions: EngineDecision[] = [];
   const replayContext: ReplayContext = {
     inDecisions: context.engineDecisions,
@@ -160,13 +162,21 @@ export function gameReducer(
       let val = (action as any).value;
       if (!item && (action as any).itemId) {
         const id = (action as any).itemId;
-        item = nextPlayer.inventory?.appliances?.find(a => a.id === id) || { id, purchasePrice: 50 };
+        item = nextPlayer.inventory?.appliances?.find(a => a.id === id)
+          || (nextPlayer.inventory?.books?.includes(id)
+            ? { id, purchasePrice: context.campaign?.items?.find(i => i.id === id)?.basePrice ?? 50, isBook: true }
+            : undefined);
+      }
+      if (!item) {
+        res = { nextPlayer, actionLog: { key: 'action.error.itemNotOwned' } };
+        break;
       }
       if (val === undefined && item) {
         const itemDef = context.campaign?.items?.find(i => i.id === item.id);
         const basePrice = itemDef?.basePrice ?? item.purchasePrice ?? 50;
         const payoutRate = context.campaign?.config?.economyRules?.pawnPayoutRate ?? 0.4;
-        const standardVal = Math.floor(calcEconomyPrice(basePrice, context.state.economicIndex) * payoutRate);
+        const econIndex = context.economicIndex ?? context.state?.economicIndex ?? 0;
+        const standardVal = Math.floor(calcEconomyPrice(basePrice, econIndex, false, context.campaign?.config?.economyRules) * payoutRate);
         val = item.isBroken ? Math.floor(standardVal * 0.25) : standardVal;
       }
       res = handlePawnItemAction(nextPlayer, { type: 'pawn_item', item, value: val }, context);
@@ -184,8 +194,9 @@ export function gameReducer(
         const itemDef = context.campaign?.items?.find(i => i.id === item.itemId);
         const basePrice = itemDef?.basePrice ?? item.originalPrice;
         const redeemRate = context.campaign?.config?.economyRules?.pawnRedeemRate ?? 0.5;
+        const econIndex = context.economicIndex ?? context.state?.economicIndex ?? 0;
         cost = context.rules?.preventPawnArbitrage
-          ? Math.floor(calcEconomyPrice(basePrice, context.state.economicIndex) * redeemRate)
+          ? Math.floor(calcEconomyPrice(basePrice, econIndex, false, context.campaign?.config?.economyRules) * redeemRate)
           : item.redeemCost;
       }
       if (item) {
@@ -272,6 +283,9 @@ export function gameReducer(
     if (res.updatedPawnShopItemsForSale !== undefined) {
       updatedPawnShopItemsForSale = res.updatedPawnShopItemsForSale;
     }
+    if (res.updatedDebugQueue !== undefined) {
+      updatedDebugQueue = res.updatedDebugQueue;
+    }
   }
 
   // If a player interacted at a building location, track that they were inside it
@@ -309,6 +323,7 @@ export function gameReducer(
     updatedPlayer: nextPlayer,
     actionLog,
     updatedPawnShopItemsForSale,
+    ...(updatedDebugQueue !== undefined ? { updatedDebugQueue } : {}),
     outEngineDecisions
   };
 }

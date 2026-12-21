@@ -211,7 +211,7 @@ function processAdvancedPlayerTurn(
     };
 
     if (state.rules.trackMess) {
-      const maxMess = calcMaxMess(p, sr);
+      const maxMess = calcMaxMess(p, sr, campaign);
       const vacuumStatus = getRobotVacuumStatus(p, campaign, state.rules);
       const preTurnMess = p.mess || 0;
       const growth = messGrowth(preTurnMess);

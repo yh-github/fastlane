@@ -48,7 +48,7 @@ export function canAffordAction(player: PlayerState, cost: number, strictCost: b
  * @returns        A new player state with deducted hours, or the same state if insufficient
  */
 export function spendHours(player: PlayerState, cost: number): PlayerState {
-  if (cost === 0) return player;
+  if (cost <= 0) return player;
 
   const remaining = normalizeHours(player.hoursRemaining);
   // If they are out of time, they can't do actions with a cost

@@ -53,6 +53,11 @@ export function handleStudyAction(
     }
 
     if (context.rules.usePhysicalMentalConditions) {
+      if (nextPlayer.enrolledClasses?.[degDef.id] === undefined) {
+        actionLog = { key: 'action.error.cannotStudy' };
+        return { nextPlayer, actionLog };
+      }
+
       const statRules = requireAdvancedStatRules(context.campaign.config.statRules);
       const actionCount = (nextPlayer.studyActionsThisTurn || 0) + 1;
 
@@ -82,33 +87,6 @@ export function handleStudyAction(
       }
 
       const curMental = nextPlayer.mentalCondition ?? 50;
-      if ((curPhys - physicalCost < 1.0) || (curMental - mentalCost < 1.0)) {
-        actionLog = { key: 'action.error.tooExhausted' };
-        return { nextPlayer, actionLog };
-      }
-
-      // Mistake checks for study
-      let physMistake = false;
-      let mentalMistake = false;
-
-      const caffeineBuffer = calcCaffeineBuffer(nextPlayer, context.rules);
-      const effectivePhys = Math.min(nextPlayer.physicalConditionMax ?? 50, curPhys + caffeineBuffer);
-      const effectiveMental = Math.min(nextPlayer.mentalConditionMax ?? 50, curMental + caffeineBuffer);
-
-      const basePhysThreshold = statRules.workMistakePhysicalThreshold ?? 10;
-      const baseMentalThreshold = statRules.workMistakeMentalThreshold ?? 10;
-      const effectiveMentalThreshold = baseMentalThreshold + (2 * prereqDepth);
-
-      if (physicalCost > 0 && effectivePhys < basePhysThreshold) {
-        const physChance = (basePhysThreshold - effectivePhys) * 0.025;
-        physMistake = resolveDecision(replayContext, `study_phys_mistake_${nextPlayer.id}_${actionCount}`, () => context.rng.next() < physChance);
-      }
-
-      if (mentalCost > 0 && effectiveMental < effectiveMentalThreshold) {
-        const mentalChance = (effectiveMentalThreshold - effectiveMental) * 0.025;
-        mentalMistake = resolveDecision(replayContext, `study_mental_mistake_${nextPlayer.id}_${actionCount}`, () => context.rng.next() < mentalChance);
-      }
-
       const isPercentage = Boolean(context.rules.percentageEducation);
       const required = calcRequiredLessons(nextPlayer, degDef, context.rules);
       const totalRequiredHours = required * studySessionCost;
@@ -135,6 +113,33 @@ export function handleStudyAction(
         const conditionRes = context.rules.conditionResolution;
         physicalCost = Math.max(0, roundToResolution(physicalCost * ratio, conditionRes));
         mentalCost = Math.max(0, roundToResolution(mentalCost * ratio, conditionRes));
+      }
+
+      if ((curPhys - physicalCost < 1.0) || (curMental - mentalCost < 1.0)) {
+        actionLog = { key: 'action.error.tooExhausted' };
+        return { nextPlayer, actionLog };
+      }
+
+      // Mistake checks for study
+      let physMistake = false;
+      let mentalMistake = false;
+
+      const caffeineBuffer = calcCaffeineBuffer(nextPlayer, context.rules);
+      const effectivePhys = Math.min(nextPlayer.physicalConditionMax ?? 50, curPhys + caffeineBuffer);
+      const effectiveMental = Math.min(nextPlayer.mentalConditionMax ?? 50, curMental + caffeineBuffer);
+
+      const basePhysThreshold = statRules.workMistakePhysicalThreshold;
+      const baseMentalThreshold = statRules.workMistakeMentalThreshold;
+      const effectiveMentalThreshold = baseMentalThreshold + (2 * prereqDepth);
+
+      if (physicalCost > 0 && effectivePhys < basePhysThreshold) {
+        const physChance = (basePhysThreshold - effectivePhys) * 0.025;
+        physMistake = resolveDecision(replayContext, `study_phys_mistake_${nextPlayer.id}_${actionCount}`, () => context.rng.next() < physChance);
+      }
+
+      if (mentalCost > 0 && effectiveMental < effectiveMentalThreshold) {
+        const mentalChance = (effectiveMentalThreshold - effectiveMental) * 0.025;
+        mentalMistake = resolveDecision(replayContext, `study_mental_mistake_${nextPlayer.id}_${actionCount}`, () => context.rng.next() < mentalChance);
       }
 
       nextPlayer = spendHours(nextPlayer, hoursToSpend);
@@ -246,7 +251,9 @@ export function handleStudyAction(
         const requiredDisplay = isPercentage ? '100%' : String(required);
 
         if (isGraduated) {
-          nextPlayer.degrees = [...nextPlayer.degrees, degDef.id];
+          if (!nextPlayer.degrees.includes(degDef.id)) {
+            nextPlayer.degrees = [...nextPlayer.degrees, degDef.id];
+          }
           delete nextPlayer.enrolledClasses[degDef.id];
           delete nextPlayer.enrolledClasses[`${degDef.id}_req`];
           if (nextPlayer.academicStrikes) {

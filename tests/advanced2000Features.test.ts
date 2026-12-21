@@ -159,7 +159,7 @@ describe('Advanced 2000 & Scrubs Campaign Features', () => {
     });
 
     it('turn transition clears any leftover pendingMiniGame or pendingAppraisalDilemma so next turn is never softlocked', () => {
-      const player = createPlayerState('p1', 'Player 1', 1, 0, 0, createDefaultGoalAllotment(), 'advanced');
+      const player = createPlayerState('p1', 'Player 1', false, createDefaultGoalAllotment(), 'node_low_cost', campaign2000.config);
       player.pendingMiniGame = {
         title: 'Park Encounter',
         gameType: 'park_encounter',

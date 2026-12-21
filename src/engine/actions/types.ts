@@ -2,6 +2,7 @@ import type { PlayerState, GameRules, OwnedAppliance, PawnedItem, GameEvent, Gam
 import type { CampaignBundle } from '../dataLoader';
 import type { Random } from '../../utils/rng';
 import type { EngineDecision } from '../replayTypes';
+import type { DebugQueuedEvent } from '../debugEvents';
 
 export type PawnableItem = OwnedAppliance | { id: string; purchasePrice: number; purchaseSource?: 'socket_city' | 'z_mart' | 'pawnshop'; condition?: 'new' | 'used'; isBook?: boolean; isBroken?: boolean };
 
@@ -30,7 +31,7 @@ export type GameAction =
   | { type: 'pawn'; itemId?: string; item?: PawnableItem; value?: number }
   | { type: 'redeem_item'; item: PawnedItem; cost: number }
   | { type: 'redeem'; itemId?: string; item?: PawnedItem; cost?: number }
-  | { type: 'buy_pawn_item'; item: PawnedItem; cost: number }
+  | { type: 'buy_pawn_item'; item: PawnedItem; cost: number; slotKey?: string }
   | { type: 'change_clothes'; clothes: 'casual' | 'dress' | 'business' | 'none' }
   | { type: 'ask_rent_extension' }
   | { type: 'clean' }
@@ -75,6 +76,7 @@ export interface ReducerResult {
   updatedPlayer: PlayerState;
   actionLog?: GameEvent | GameEvent[];
   updatedPawnShopItemsForSale?: PawnedItem[];
+  updatedDebugQueue?: DebugQueuedEvent[];
   outEngineDecisions?: EngineDecision[];
 }
 
@@ -82,4 +84,5 @@ export interface ActionHandlerResult {
   nextPlayer: PlayerState;
   actionLog?: GameEvent | GameEvent[];
   updatedPawnShopItemsForSale?: PawnedItem[];
+  updatedDebugQueue?: DebugQueuedEvent[];
 }

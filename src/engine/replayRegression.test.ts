@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { gameReducer } from './gameReducer';
+import { processControllerAction } from './gameController';
+import { applyDebugAction } from './debugActions';
 import { processTurnStart } from './turnProcessor';
 import { createInitialGameState } from './gameState';
 import { applyMarketCrash } from './economyEngine';
@@ -541,5 +543,42 @@ describe('Deterministic Replay Regression', () => {
       { inDecisions: structuredClone(weekendOut), outDecisions: [] }
     );
     expect(replayedWeekend).toEqual(liveWeekend);
+  });
+
+  it('records and replays debug interventions deterministically via processControllerAction', async () => {
+    const adv2000 = await loadCampaign('advanced_2000');
+    const startState = createInitialGameState(
+      adv2000,
+      [{ name: 'DebugTester', isAi: false, goals: { wealth: 50, lifestyle: 50, education: 50, career: 50, wellbeing: 50 } }],
+      'node_low_cost',
+      adv2000.config.gameRules,
+      12345
+    );
+
+    const debugActions = [
+      { type: 'debug_update_cash' as const, playerId: startState.players[0].id, delta: 2500 },
+      { type: 'debug_set_housing' as const, playerId: startState.players[0].id, housingId: 'penthouse' },
+      { type: 'debug_toggle_appliance' as const, playerId: startState.players[0].id, itemId: 'plasma_tv', condition: 'new' as const },
+      { type: 'debug_set_economy_index' as const, value: 15 },
+    ];
+
+    let liveState = startState;
+    for (const act of debugActions) {
+      liveState = applyDebugAction(liveState, act, adv2000);
+    }
+
+    let replayedState = startState;
+    let inside = false;
+    for (const act of debugActions) {
+      const res = processControllerAction(replayedState, adv2000, 0, inside, act);
+      replayedState = res.state;
+      inside = res.insideBuilding;
+    }
+
+    expect(replayedState).toEqual(liveState);
+    expect(replayedState.players[0].money).toBe(startState.players[0].money + 2500);
+    expect(replayedState.players[0].currentHousingId).toBe('penthouse');
+    expect(replayedState.players[0].lifestyle).toBeGreaterThan(0);
+    expect(replayedState.economicIndex).toBe(15);
   });
 });

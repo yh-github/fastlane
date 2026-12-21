@@ -26,12 +26,14 @@ import { spendHours } from './timeManager'
 import { canEnterBuilding } from './buildingRules'
 import { calcRequiredLessons } from './educationEngine'
 import { processStreetRobbery } from './eventEngine'
+import { type DebugAction, isDebugAction, applyDebugAction } from './debugActions'
 
 // ─── Controller Types ───────────────────────────────────────────
 
 /** Extended action type that includes controller-level actions */
 export type ControllerAction =
   | GameAction
+  | DebugAction
   | { type: 'enter_building' }
   | { type: 'exit_building' }
   | { type: 'end_turn' }
@@ -131,7 +133,7 @@ export function processControllerAction(
           }
         }
       }
-      const entryCost = campaign.config.timeRules.buildingEntryCost || 2
+      const entryCost = campaign.config.timeRules.buildingEntryCost ?? 2
       let updatedPlayer = spendHours(player, entryCost)
       if (updatedPlayer.turnFlags && currentBuilding) {
         updatedPlayer = {
@@ -173,7 +175,7 @@ export function processControllerAction(
             nextDebugQueue = nextDebugQueue.filter(e => !(e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId)))
           }
           if (updatedPlayer.turnFlags?.enteredBuildingThisTurn) {
-            const { enteredBuildingThisTurn, ...restFlags } = updatedPlayer.turnFlags
+            const { enteredBuildingThisTurn: _e, ...restFlags } = updatedPlayer.turnFlags
             updatedPlayer = {
               ...updatedPlayer,
               turnFlags: restFlags
@@ -194,7 +196,7 @@ export function processControllerAction(
       }
 
       if (state.rules.reenterCurrentLocationCost && updatedPlayer.turnFlags?.enteredBuildingThisTurn) {
-        const { enteredBuildingThisTurn, ...restFlags } = updatedPlayer.turnFlags
+        const { enteredBuildingThisTurn: _e, ...restFlags } = updatedPlayer.turnFlags
         updatedPlayer = {
           ...updatedPlayer,
           turnFlags: restFlags
@@ -257,9 +259,20 @@ export function processControllerAction(
       if (result.updatedPawnShopItemsForSale) {
         newState = { ...newState, pawnShopItemsForSale: result.updatedPawnShopItemsForSale }
       }
+      if (result.updatedDebugQueue !== undefined) {
+        newState = { ...newState, debugQueue: result.updatedDebugQueue }
+      }
+      const destNode = campaign.map?.nodes?.find(n => n.id === result.updatedPlayer.position)
+      const enteredDest = Boolean(
+        destNode?.buildingId && result.updatedPlayer.turnFlags?.enteredBuildingThisTurn === destNode.buildingId
+      )
+      const moveFailed =
+        Array.isArray(result.actionLog)
+          ? result.actionLog.some(e => e.key?.includes('.error.'))
+          : Boolean(result.actionLog?.key?.includes('.error.'))
       return {
         state: newState,
-        insideBuilding: true,
+        insideBuilding: moveFailed ? insideBuilding : enteredDest,
         actionLog: result.actionLog,
         turnAdvanced: false,
         outEngineDecisions: result.outEngineDecisions
@@ -267,6 +280,13 @@ export function processControllerAction(
     }
 
     default: {
+      if (isDebugAction(action)) {
+        return {
+          state: applyDebugAction(state, action, campaign),
+          insideBuilding,
+          turnAdvanced: false,
+        }
+      }
       // All other GameAction types — dispatch through gameReducer
       const rng = new Random(state.rngState)
       const context: ReducerContext = {

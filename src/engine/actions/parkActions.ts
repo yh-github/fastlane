@@ -128,7 +128,7 @@ export function getArcadeBaseline(
     : costHours;
   const ratio = costHours > 0 ? actualHours / costHours : 1;
   const isPartial = Boolean(rules?.proportionalDivisibleActions && actualHours < costHours);
-  const cashCost = (allowPartial && actualHours < costHours) ? scaleCashWithMinimum(8, ratio) : 8;
+  const cashCost = isPartial ? scaleCashWithMinimum(8, ratio) : 8;
   const conditionRes = rules?.conditionResolution ?? 0.5;
 
   let rawMental = 0;

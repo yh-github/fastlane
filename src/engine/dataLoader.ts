@@ -269,6 +269,21 @@ export function getStoreForItem(campaign: { buildings: BuildingDef[] }, itemId: 
   return undefined;
 }
 
+/**
+ * Collect item IDs stocked across any building inventory in the campaign.
+ * Returns null when no building defines inventory entries (e.g. minimal mock bundles).
+ */
+export function getCampaignShopItemIds(campaign?: { buildings?: BuildingDef[] } | null): Set<string> | null {
+  if (!campaign?.buildings) return null;
+  const shopItemIds = new Set<string>();
+  for (const building of campaign.buildings) {
+    for (const entry of building.inventory || []) {
+      shopItemIds.add(entry.itemId);
+    }
+  }
+  return shopItemIds.size > 0 ? shopItemIds : null;
+}
+
 export interface SynergyDef {
   id: string;
   name: string;
@@ -391,6 +406,18 @@ export function validateConfig(config: unknown): asserts config is CampaignConfi
   }
   if (typeof c.startingMoney !== 'number') throw new Error('config.json: missing "startingMoney"');
   if (!Array.isArray(c.winConditions)) throw new Error('config.json: missing "winConditions"');
+  for (let i = 0; i < c.winConditions.length; i++) {
+    const wc = c.winConditions[i] as Record<string, unknown>;
+    if (!wc || typeof wc.stat !== 'string' || !wc.stat) {
+      throw new Error(`config.json: winConditions[${i}] missing "stat"`);
+    }
+    if (typeof wc.target !== 'number' || !Number.isFinite(wc.target)) {
+      throw new Error(`config.json: winConditions[${i}] missing valid numeric "target"`);
+    }
+    if (typeof wc.label !== 'string' || !wc.label) {
+      throw new Error(`config.json: winConditions[${i}] missing "label"`);
+    }
+  }
   if (!Array.isArray(c.supportedGuiStyles) || c.supportedGuiStyles.length === 0) {
     throw new Error('config.json: missing "supportedGuiStyles"');
   }
@@ -477,6 +504,23 @@ function validateBundle(bundle: CampaignBundle) {
     if (!b.id || !b.name) throw new Error(`Building missing id or name`);
   }
 
+  for (const s of bundle.stocks || []) {
+    if (!s.id || !s.name) throw new Error(`Stock missing id or name`);
+    if (typeof s.basePrice !== 'number' || !Number.isFinite(s.basePrice)) {
+      throw new Error(`Stock ${s.id} missing valid basePrice`);
+    }
+  }
+
+  for (const ev of bundle.events || []) {
+    if (!ev.id) throw new Error(`Event missing id`);
+  }
+
+  for (const syn of bundle.synergies || []) {
+    if (!syn.id || !syn.name) throw new Error(`Synergy missing id or name`);
+    if (!Array.isArray(syn.requires)) throw new Error(`Synergy ${syn.id} missing requires array`);
+    if (!Array.isArray(syn.effects)) throw new Error(`Synergy ${syn.id} missing effects array`);
+  }
+
   if (bundle.map?.edges) {
     const nodeIds = new Set(bundle.map.nodes.map(n => n.id));
     for (const edge of bundle.map.edges) {
@@ -501,18 +545,22 @@ export function clearCampaignCache(): void {
  * @param campaignId — Folder name under /campaigns/ (e.g., "classic_1990")
  * @returns            Fully typed and validated campaign data
  */
-export async function loadCampaign(campaignId: string): Promise<CampaignBundle> {
+export async function loadCampaign(campaignId: string, visited: Set<string> = new Set()): Promise<CampaignBundle> {
+  if (visited.has(campaignId)) {
+    throw new Error(`Circular baseCampaign dependency detected involving "${campaignId}"`);
+  }
   const cached = campaignCache.get(campaignId);
   if (cached) {
     return structuredClone(cached);
   }
 
+  visited.add(campaignId);
   const config = await loadJSON<CampaignConfig>(campaignId, 'config.json', false);
   if (!config) throw new Error('config.json missing');
 
   let baseBundle: CampaignBundle | null = null;
   if (config.baseCampaign) {
-    baseBundle = await loadCampaign(config.baseCampaign);
+    baseBundle = await loadCampaign(config.baseCampaign, visited);
   }
 
   const isDelta = !!baseBundle;
@@ -527,9 +575,9 @@ export async function loadCampaign(campaignId: string): Promise<CampaignBundle> 
       loadJSON<EventDef[]>(campaignId, 'events.json', isDelta),
       loadJSON<StockDef[]>(campaignId, 'stocks.json', isDelta),
       loadJSON<MapData>(campaignId, 'map.json', isDelta),
-      loadJSON<Record<string, string>>(campaignId, 'messages.json', true).catch(() => null),
+      loadJSON<Record<string, string>>(campaignId, 'messages.json', true),
       loadJSON<WeekendDef>(campaignId, 'weekends.json', isDelta),
-      loadJSON<SynergyDef[]>(campaignId, 'synergies.json', true).catch(() => null)
+      loadJSON<SynergyDef[]>(campaignId, 'synergies.json', true)
     ]);
 
   const partialBundle: Partial<CampaignBundle> = { config };
@@ -548,7 +596,8 @@ export async function loadCampaign(campaignId: string): Promise<CampaignBundle> 
   let finalBundle: CampaignBundle;
   if (baseBundle) {
     finalBundle = deepMerge<CampaignBundle>(baseBundle, partialBundle);
-    const replaceList = finalBundle.config.replaceFiles;
+    // Only apply replaceFiles declared by THIS child campaign (not inherited from baseCampaign)
+    const replaceList = partialBundle.config?.replaceFiles;
     if (Array.isArray(replaceList)) {
       for (const key of replaceList) {
         if (key in partialBundle && (partialBundle as any)[key] !== undefined) {

@@ -15,6 +15,9 @@ export function handleRentTransactionAction(
   let nextPlayer = structuredClone(player);
   let actionLog;
 
+  if (action.amount <= 0) {
+    return { nextPlayer, actionLog: { key: 'action.error.notEnoughMoneyRent' } };
+  }
   if (nextPlayer.money >= action.amount) {
     nextPlayer.money -= action.amount;
     nextPlayer.rentDebt = 0;
@@ -88,6 +91,9 @@ export function handlePayRentAdvanceAction(
   let nextPlayer = structuredClone(player);
   let actionLog;
 
+  if (action.amount <= 0) {
+    return { nextPlayer, actionLog: { key: 'action.error.notEnoughMoneyRentAdvance' } };
+  }
   if (nextPlayer.money >= action.amount) {
     nextPlayer.money -= action.amount;
     nextPlayer.rentPaidUntilWeek += 4;

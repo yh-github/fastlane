@@ -3,7 +3,7 @@ import { recalculateLifestyle } from '../synergyEngine';
 import type { CampaignBundle } from '../dataLoader';
 import type { Random } from '../../utils/rng';
 import { resolveDecision, type ReplayContext } from '../replayTypes';
-import { calcDependabilityDecay, calcWealthProgress, calcEducationProgress, calcCareerProgress, calcWellbeingScore, roundToResolution } from '../statMath';
+import { calcDependabilityDecay, calcWealthProgress, calcEducationProgress, calcCareerProgress, calcWellbeingScore, calcMaxSkillCap, roundToResolution } from '../statMath';
 import { calcLiquidAssets, applyMarketCrash, applyEconomicBoom } from '../economyEngine';
 import { applyHappinessChange, applyMentalChange } from '../statEffects';
 import { CURIO_CATALOG, ensurePlayerCurios } from '../curioCatalog';
@@ -310,7 +310,9 @@ export function processAdvancedMaintenanceAndDecay(
       player.inventory.knickKnacks = (player.inventory.knickKnacks || 0) + uninspectedCurios;
     }
     player.inventory.uninspectedKnickKnacks = 0;
-    ensurePlayerCurios(player, state.turn);
+    const syncedCurios = ensurePlayerCurios(player, state.turn);
+    player.inventory.curios = syncedCurios;
+    player.inventory.knickKnacks = syncedCurios.length;
   }
 
   // 5c. Streamlined Caffeine System: negative tolerance/withdrawal effects deferred
@@ -326,15 +328,20 @@ export function processAdvancedMaintenanceAndDecay(
       const profit = resolveDecision(replay, `computer_profit_amount_${player.id}`, () => Math.floor(rng.next() * 81) + 20);
       player.money += profit;
       player = applyHappinessChange(player, 3, 'computer_profit', state.rules, campaign.config.statRules);
+      let techSkillGain = 0;
       if (state.rules.useSkills) {
-        player.skillTech = Math.min(10, roundToResolution((player.skillTech || 0) + 0.25, 0.05));
+        const maxTech = calcMaxSkillCap(player, 'skillTech', campaign.education, campaign.config.statRules, state.rules);
+        const beforeTech = player.skillTech || 0;
+        const afterTech = Math.min(maxTech, roundToResolution(beforeTech + 0.25, 0.05));
+        player.skillTech = afterTech;
+        techSkillGain = roundToResolution(afterTech - beforeTech, 0.05);
       }
       const compMods: StatModification[] = [
         { stat: 'money', diff: profit },
         { stat: state.rules.usePhysicalMentalConditions ? 'mental' : 'happiness', diff: 3 }
       ];
-      if (state.rules.useSkills) {
-        compMods.push({ stat: 'skillTech', diff: 0.25 });
+      if (techSkillGain > 0) {
+        compMods.push({ stat: 'skillTech', diff: techSkillGain });
       }
       player.turnEvents.push({ key: 'events.computerProfit', params: { profit }, modifications: compMods });
     } else {
@@ -346,15 +353,20 @@ export function processAdvancedMaintenanceAndDecay(
       const profit = resolveDecision(replay, `computer_profit_amount_${player.id}`, () => Math.floor(rng.next() * 81) + 20);
       player.money += profit;
       player = applyHappinessChange(player, 3, 'computer_profit', state.rules, campaign.config.statRules);
+      let techSkillGain = 0;
       if (state.rules.useSkills) {
-        player.skillTech = Math.min(10, roundToResolution((player.skillTech || 0) + 0.25, 0.05));
+        const maxTech = calcMaxSkillCap(player, 'skillTech', campaign.education, campaign.config.statRules, state.rules);
+        const beforeTech = player.skillTech || 0;
+        const afterTech = Math.min(maxTech, roundToResolution(beforeTech + 0.25, 0.05));
+        player.skillTech = afterTech;
+        techSkillGain = roundToResolution(afterTech - beforeTech, 0.05);
       }
       const compMods: StatModification[] = [
         { stat: 'money', diff: profit },
         { stat: state.rules.usePhysicalMentalConditions ? 'mental' : 'happiness', diff: 3 }
       ];
-      if (state.rules.useSkills) {
-        compMods.push({ stat: 'skillTech', diff: 0.25 });
+      if (techSkillGain > 0) {
+        compMods.push({ stat: 'skillTech', diff: techSkillGain });
       }
       player.turnEvents.push({ key: 'events.computerProfit', params: { profit }, modifications: compMods });
     }
@@ -405,7 +417,7 @@ export function processAdvancedMaintenanceAndDecay(
 
     const terminationThreshold = 3 + (player.initiativesByLocation?.[locId] || 0);
     const fireBuffer = 5;
-    const isFiredForDep = player.dependability <= (curJob?.requirements.dependability || 10) - fireBuffer;
+    const isFiredForDep = player.dependability <= (curJob?.requirements.dependability ?? 10) - fireBuffer;
     const isFiredForMistakes = curMistakes >= terminationThreshold;
 
     if (isFiredForMistakes || isFiredForDep) {
@@ -427,7 +439,7 @@ export function processAdvancedMaintenanceAndDecay(
         params: { job: curJob?.title || 'Job', count: curMistakes },
         modifications: [
           { stat: 'dependability', diff: -4 },
-          { stat: 'happiness', diff: -7 }
+          { stat: state.rules.usePhysicalMentalConditions ? 'mental' : 'happiness', diff: -7 }
         ]
       });
     } else {
@@ -485,104 +497,67 @@ export function processPostHealthMaintenance(
   const maxRepairPct = campaign.config.economyRules.repairCostMax;
   const repairRange = maxRepairPct - minRepairPct;
 
+  const handleApplianceBreak = (app: PlayerState['inventory']['appliances'][number], keySuffix: string) => {
+    if (isAdvancedMaint) {
+      app.isBroken = true;
+      const hasAnotherWorking = player.inventory.appliances.some(a => a.id === app.id && !a.isBroken);
+      if (!hasAnotherWorking && state.rules.alternativeWeekends && player.weekendDecks) {
+        player = removeApplianceCardFromDeck(player, app.id);
+      }
+      player = applyHappinessChange(player, -1, 'appliance_breakage', state.rules, campaign.config.statRules);
+      player.turnEvents.push({
+        key: 'events.applianceBrokeNeedRepair',
+        params: { appliance: formatAppName(app.id) },
+        modifications: [{ stat: state.rules.usePhysicalMentalConditions ? 'mental' : 'happiness', diff: -1 }]
+      });
+    } else {
+      const repairCost = resolveDecision(replay, `appliance_repair_${player.id}_${app.id}${keySuffix}`, () =>
+        Math.floor(app.purchasePrice * (minRepairPct + rng.next() * repairRange))
+      );
+      player.money = Math.max(0, player.money - repairCost);
+      player = applyHappinessChange(player, -1, 'appliance_breakage', state.rules, campaign.config.statRules);
+      player.turnEvents.push({
+        key: 'events.applianceBroke',
+        params: { appliance: formatAppName(app.id), repairCost },
+        modifications: [
+          { stat: 'money', diff: -repairCost },
+          { stat: state.rules.usePhysicalMentalConditions ? 'mental' : 'happiness', diff: -1 }
+        ]
+      });
+    }
+  };
+
+  const rollRemainingApplianceBreaks = (apps: PlayerState['inventory']['appliances']) => {
+    const seenAppIds = new Map<string, number>();
+    for (const app of apps) {
+      if (isAdvancedMaint && app.isBroken) continue;
+      const dupIdx = seenAppIds.get(app.id) ?? 0;
+      seenAppIds.set(app.id, dupIdx + 1);
+      const keySuffix = dupIdx === 0 ? '' : `_${dupIdx}`;
+      const breakChance = app.purchaseSource === 'socket_city' ? 1 / 51 : 1 / 36;
+      const breakTrigger = resolveDecision(replay, `appliance_break_${player.id}_${app.id}${keySuffix}`, () => rng.next() < breakChance);
+      if (breakTrigger) {
+        handleApplianceBreak(app, keySuffix);
+      }
+    }
+  };
+
   if (queuedAppBreak) {
     const candidateApps = isAdvancedMaint
       ? player.inventory.appliances.filter(a => !a.isBroken)
       : player.inventory.appliances;
     if (candidateApps.length > 0) {
       const targetApp = candidateApps.find(a => a.id === queuedAppBreak.applianceId) || candidateApps[0];
-      if (isAdvancedMaint) {
-        targetApp.isBroken = true;
-        if (state.rules.alternativeWeekends && player.weekendDecks) {
-          player = removeApplianceCardFromDeck(player, targetApp.id);
-        }
-        player = applyHappinessChange(player, -1, 'appliance_breakage', state.rules, campaign.config.statRules);
-        player.turnEvents.push({
-          key: 'events.applianceBrokeNeedRepair',
-          params: { appliance: formatAppName(targetApp.id) },
-          modifications: [{ stat: state.rules.usePhysicalMentalConditions ? 'mental' : 'happiness', diff: -1 }]
-        });
-      } else {
-        const repairCost = resolveDecision(replay, `appliance_repair_${player.id}_${targetApp.id}`, () =>
-          Math.floor(targetApp.purchasePrice * (minRepairPct + rng.next() * repairRange))
-        );
-        player.money = Math.max(0, player.money - repairCost);
-        player = applyHappinessChange(player, -1, 'appliance_breakage', state.rules, campaign.config.statRules);
-        player.turnEvents.push({
-          key: 'events.applianceBroke',
-          params: { appliance: formatAppName(targetApp.id), repairCost },
-          modifications: [
-            { stat: 'money', diff: -repairCost },
-            { stat: state.rules.usePhysicalMentalConditions ? 'mental' : 'happiness', diff: -1 }
-          ]
-        });
-      }
+      handleApplianceBreak(targetApp, '');
 
-      for (const app of player.inventory.appliances.filter(a => a !== targetApp && (!isAdvancedMaint || !a.isBroken))) {
-        const breakChance = app.purchaseSource === 'socket_city' ? 1 / 51 : 1 / 36;
-        const breakTrigger = resolveDecision(replay, `appliance_break_${player.id}_${app.id}`, () => rng.next() < breakChance);
-        if (breakTrigger) {
-          if (isAdvancedMaint) {
-            app.isBroken = true;
-            if (state.rules.alternativeWeekends && player.weekendDecks) {
-              player = removeApplianceCardFromDeck(player, app.id);
-            }
-            player = applyHappinessChange(player, -1, 'appliance_breakage', state.rules, campaign.config.statRules);
-            player.turnEvents.push({
-              key: 'events.applianceBrokeNeedRepair',
-              params: { appliance: formatAppName(app.id) },
-              modifications: [{ stat: state.rules.usePhysicalMentalConditions ? 'mental' : 'happiness', diff: -1 }]
-            });
-          } else {
-            const rCost = resolveDecision(replay, `appliance_repair_${player.id}_${app.id}`, () => Math.floor(app.purchasePrice * (minRepairPct + rng.next() * repairRange)));
-            player.money = Math.max(0, player.money - rCost);
-            player = applyHappinessChange(player, -1, 'appliance_breakage', state.rules, campaign.config.statRules);
-            player.turnEvents.push({
-              key: 'events.applianceBroke',
-              params: { appliance: formatAppName(app.id), repairCost: rCost },
-              modifications: [
-                { stat: 'money', diff: -rCost },
-                { stat: state.rules.usePhysicalMentalConditions ? 'mental' : 'happiness', diff: -1 }
-              ]
-            });
-          }
-        }
+      if (state.turn >= campaign.config.eventRules.applianceBreakStartWeek) {
+        rollRemainingApplianceBreaks(player.inventory.appliances.filter(a => a !== targetApp));
       }
     } else {
       player.turnEvents.push({ key: 'debug.event_cancelled', params: { event: 'Appliance Break', reason: 'Player owns 0 eligible appliances' } });
     }
-  } else {
-    for (const app of player.inventory.appliances) {
-      if (isAdvancedMaint && app.isBroken) continue;
-      const breakChance = app.purchaseSource === 'socket_city' ? 1 / 51 : 1 / 36;
-      const breakTrigger = resolveDecision(replay, `appliance_break_${player.id}_${app.id}`, () => rng.next() < breakChance);
-      if (breakTrigger) {
-        if (isAdvancedMaint) {
-          app.isBroken = true;
-          if (state.rules.alternativeWeekends && player.weekendDecks) {
-            player = removeApplianceCardFromDeck(player, app.id);
-          }
-          player = applyHappinessChange(player, -1, 'appliance_breakage', state.rules, campaign.config.statRules);
-          player.turnEvents.push({
-            key: 'events.applianceBrokeNeedRepair',
-            params: { appliance: formatAppName(app.id) },
-            modifications: [{ stat: state.rules.usePhysicalMentalConditions ? 'mental' : 'happiness', diff: -1 }]
-          });
-        } else {
-          const repairCost = resolveDecision(replay, `appliance_repair_${player.id}_${app.id}`, () => Math.floor(app.purchasePrice * (minRepairPct + rng.next() * repairRange)));
-          player.money = Math.max(0, player.money - repairCost);
-          player = applyHappinessChange(player, -1, 'appliance_breakage', state.rules, campaign.config.statRules);
-          player.turnEvents.push({
-            key: 'events.applianceBroke',
-            params: { appliance: formatAppName(app.id), repairCost },
-            modifications: [
-              { stat: 'money', diff: -repairCost },
-              { stat: state.rules.usePhysicalMentalConditions ? 'mental' : 'happiness', diff: -1 }
-            ]
-          });
-        }
-      }
-    }
+  } else if (state.turn >= campaign.config.eventRules.applianceBreakStartWeek) {
+    rollRemainingApplianceBreaks(player.inventory.appliances);
   }
 
   // Prepend any cancelled global events

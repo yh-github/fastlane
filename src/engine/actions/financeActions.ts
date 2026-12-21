@@ -60,6 +60,9 @@ export function handleBuyStockAction(
   let nextPlayer = structuredClone(player);
   let actionLog;
 
+  if (action.quantity <= 0 || action.cost < 0) {
+    return { nextPlayer, actionLog: { key: 'action.error.notEnoughMoneyStock' } };
+  }
   if (nextPlayer.money >= action.cost) {
     nextPlayer.money -= action.cost;
     if (action.stockId === 'tbills') {
@@ -86,6 +89,9 @@ export function handleSellStockAction(
     ? nextPlayer.inventory.stocks.tBills 
     : (nextPlayer.inventory.stocks.holdings[action.stockId] || 0);
   
+  if (action.quantity <= 0 || action.revenue < 0) {
+    return { nextPlayer, actionLog: { key: 'action.error.notEnoughShares' } };
+  }
   if (owned >= action.quantity) {
     if (action.stockId === 'tbills') {
       nextPlayer.inventory.stocks.tBills -= action.quantity;

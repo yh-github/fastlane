@@ -145,7 +145,7 @@ export function handleResolveAppraisalDilemmaAction(
     if (choice.depAmount) {
       const job = context.campaign.jobs.find(j => j.id === nextPlayer.currentJobId);
       const maxDep = 20 + (job?.requirements?.dependability ?? 0) + (nextPlayer.degreeDepBoost || 0) + (nextPlayer.depMaxBonus || 0);
-      nextPlayer.dependability = Math.min(Math.max(100, maxDep), (nextPlayer.dependability || 0) + choice.depAmount);
+      nextPlayer.dependability = Math.min(maxDep, (nextPlayer.dependability || 0) + choice.depAmount);
     }
     if (choice.expAmount) {
       const job = context.campaign.jobs.find(j => j.id === nextPlayer.currentJobId);
@@ -250,13 +250,13 @@ export function handleRedrawInitiativeAction(
     return { nextPlayer, actionLog: { key: 'action.error.tooMentallyExhausted' } };
   }
 
-  nextPlayer = spendHours(nextPlayer, 1);
-  nextPlayer.mentalCondition = curMental - 1.0;
-
   const job = context.campaign.jobs.find(j => j.id === nextPlayer.currentJobId);
   if (!job) {
     return { nextPlayer, actionLog };
   }
+
+  nextPlayer = spendHours(nextPlayer, 1);
+  nextPlayer.mentalCondition = curMental - 1.0;
 
   const actionCount = (nextPlayer.workActionsThisTurn || 0) + 1;
   const previousTitles = dilemma.options.map(o => o.title);

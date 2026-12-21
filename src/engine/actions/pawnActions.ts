@@ -1,6 +1,7 @@
 import type { PlayerState, PawnedItem } from '../gameState';
 import type { ReducerContext, ActionHandlerResult, PawnableItem } from './types';
 import type { ItemDef } from '../dataLoader';
+import { getCampaignShopItemIds } from '../dataLoader';
 import { calcUsedSpace, calcHousingSpaceCap } from '../statMath';
 import { applyHappinessChange, applyMentalChange } from '../statEffects';
 import { addApplianceCardToDeck, removeApplianceCardFromDeck } from '../weekendEngine';
@@ -33,11 +34,19 @@ export function handlePawnItemAction(
   }
 
   const isBook = nextPlayer.inventory.books?.includes(action.item.id);
+  const ownedAppliance = !isBook
+    ? nextPlayer.inventory.appliances?.find(a => a.id === action.item.id)
+    : undefined;
+  if (!isBook && !ownedAppliance) {
+    actionLog = { key: 'action.error.itemNotOwned' };
+    return { nextPlayer, actionLog };
+  }
   if (isBook) {
     nextPlayer.inventory.books = nextPlayer.inventory.books.filter(b => b !== action.item.id);
   } else {
     nextPlayer.inventory.appliances = nextPlayer.inventory.appliances.filter(a => a.id !== action.item.id);
-    if (context.rules.alternativeWeekends && nextPlayer.weekendDecks) {
+    const stillHasWorkingCopy = nextPlayer.inventory.appliances.some(a => a.id === action.item.id && !a.isBroken);
+    if (!stillHasWorkingCopy && context.rules.alternativeWeekends && nextPlayer.weekendDecks) {
       nextPlayer = removeApplianceCardFromDeck(nextPlayer, action.item.id);
     }
   }
@@ -147,12 +156,17 @@ export function handleRedeemItemAction(
 
 export function handleBuyPawnItemAction(
   player: PlayerState,
-  action: { type: 'buy_pawn_item'; item: PawnedItem; cost: number },
+  action: { type: 'buy_pawn_item'; item: PawnedItem; cost: number; slotKey?: string },
   context: ReducerContext
 ): ActionHandlerResult {
   let nextPlayer = structuredClone(player);
   let actionLog;
   let updatedPawnShopItemsForSale: PawnedItem[] | undefined = undefined;
+
+  if (action.slotKey && nextPlayer.turnFlags?.purchasedPawnStockKeys?.includes(action.slotKey)) {
+    actionLog = { key: 'action.error.itemSoldOut' };
+    return { nextPlayer, actionLog };
+  }
 
   if (nextPlayer.money >= action.cost) {
     const itemDef = context.campaign.items?.find(i => i.id === action.item.itemId);
@@ -174,6 +188,15 @@ export function handleBuyPawnItemAction(
     }
     nextPlayer.money -= action.cost;
     updatedPawnShopItemsForSale = (context.state.pawnShopItemsForSale || []).filter(i => i.itemId !== action.item.itemId);
+    if (action.slotKey) {
+      const existingKeys = nextPlayer.turnFlags?.purchasedPawnStockKeys || [];
+      if (!existingKeys.includes(action.slotKey)) {
+        nextPlayer.turnFlags = {
+          ...nextPlayer.turnFlags,
+          purchasedPawnStockKeys: [...existingKeys, action.slotKey]
+        };
+      }
+    }
 
     if (itemDef?.category === 'book') {
       if (!nextPlayer.inventory.books) nextPlayer.inventory.books = [];
@@ -247,6 +270,10 @@ export function handlePawnKnickKnacksAction(
   }
 
   const requestedCount = action.count ?? 1;
+  if (requestedCount <= 0) {
+    actionLog = { key: 'action.error.noKnickKnacksToPawn' };
+    return { nextPlayer, actionLog };
+  }
   const sellCount = Math.min(currentCount, requestedCount);
   const totalValue = sellCount * action.valuePerItem;
 
@@ -282,8 +309,9 @@ function getRummageItemKey(item: ItemDef): string {
 
 function buildBrokenAppliancePool(campaign: ReducerContext['campaign'], player: PlayerState): ItemDef[] {
   const excluded = new Set(['computer', 'hot_tub', 'refrigerator', 'freezer']);
+  const shopItemIds = getCampaignShopItemIds(campaign);
   const candidates = (campaign?.items || []).filter(
-    i => i.category === 'appliance' && (i.basePrice || 0) <= 500 && !excluded.has(i.id)
+    i => i.category === 'appliance' && (i.basePrice || 0) <= 500 && !excluded.has(i.id) && (!shopItemIds || shopItemIds.has(i.id))
   );
   const nonDuplicate = candidates.filter(
     item => !player.inventory.appliances.some(a => a.id === item.id && a.isBroken)

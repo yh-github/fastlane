@@ -320,9 +320,18 @@ export function collectItemEffects(
 
   const seenItemIds = new Set<string>();
   const hasStereo = player.inventory?.appliances?.some(a => a.id === 'stereo' && !a.isBroken);
-  const hasColorTv = player.inventory?.appliances?.some(a => (a.id === 'color_tv' || a.id === 'crt_tv' || a.id === 'plasma_tv') && !a.isBroken);
-  const isAnyTv = (id: string) => id === 'color_tv' || id === 'bw_tv' || id === 'crt_tv' || id === 'plasma_tv';
-  const hasTv = player.inventory?.appliances?.some(a => isAnyTv(a.id) && !a.isBroken);
+  const workingTvs = (player.inventory?.appliances || []).filter(a => TV_SLOT_IDS.has(a.id) && !a.isBroken);
+  const hasTv = workingTvs.length > 0;
+  let bestTvId: string | null = null;
+  let bestTvVal = -Infinity;
+  for (const tv of workingTvs) {
+    const tvDef = campaign.items?.find(i => i.id === tv.id);
+    const val = tvDef?.lifestyleValue ?? 0;
+    if (val > bestTvVal) {
+      bestTvVal = val;
+      bestTvId = tv.id;
+    }
+  }
 
   const cookingEnabled = Boolean(campaign?.config?.gameRules?.enableCookingSystem);
   const advConditions = Boolean(campaign?.config?.gameRules?.usePhysicalMentalConditions);
@@ -332,7 +341,7 @@ export function collectItemEffects(
     if (app.isBroken) continue;
     if (seenItemIds.has(app.id)) continue;
     if (hasStereo && app.id === '8track') continue;
-    if (hasColorTv && app.id === 'bw_tv') continue;
+    if (TV_SLOT_IDS.has(app.id) && app.id !== bestTvId) continue;
     if (app.id === 'vcr' && !hasTv) continue;
     seenItemIds.add(app.id);
 

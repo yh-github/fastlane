@@ -882,5 +882,43 @@ describe('Pawn Shop Jobs, Knick-Knacks & Dilemmas', () => {
       }
     });
   });
+
+  describe('Campaign-scoped Pawn Shop broken appliance pools', () => {
+    it('excludes unstocked legacy appliances like color_tv and bw_tv from rummage and weekly stock in advanced_2000', async () => {
+      const adv2000 = await loadCampaign('advanced_2000');
+      const advRules = adv2000.config.gameRules;
+      const basePlayer = createPlayerState('p1', 'Tester', false, createDefaultGoalAllotment(), 'node_low_cost', adv2000.config);
+      basePlayer.hoursRemaining = 60;
+
+      // Verify weekly stock across 30 turns never includes unstocked color_tv or bw_tv
+      for (let t = 1; t <= 30; t++) {
+        const stock = getPawnShopWeeklyStock(adv2000, t, 'p1', 12345 + t);
+        expect(stock.some(i => i.id === 'color_tv' || i.id === 'bw_tv')).toBe(false);
+      }
+
+      // Verify rummage across many RNG seeds never rolls color_tv or bw_tv
+      const rolledIds = new Set<string>();
+      for (let seed = 1; seed <= 120; seed++) {
+        const res = gameReducer(basePlayer, { type: 'rummage_pawn_shop' }, {
+          campaign: adv2000,
+          rules: advRules,
+          turn: 10,
+          economicIndex: 0,
+          rng: new Random(seed * 997),
+          state: { rules: advRules, players: [basePlayer] } as any
+        });
+        const offered = res.updatedPlayer.pendingPawnRummage?.[0];
+        if (offered) {
+          rolledIds.add(offered.id);
+        }
+      }
+
+      expect(rolledIds.has('color_tv')).toBe(false);
+      expect(rolledIds.has('bw_tv')).toBe(false);
+      // Should be able to roll stocked advanced_2000 appliances like crt_tv / microwave / dishwasher / stove
+      const stockedBrokenCandidates = ['crt_tv', 'stove', 'microwave', 'dishwasher', 'vcr', 'stereo', '8track'];
+      expect(stockedBrokenCandidates.some(id => rolledIds.has(id))).toBe(true);
+    });
+  });
 });
 

@@ -617,6 +617,8 @@ export interface TurnFlags {
   ateHospitalCafeteriaThisTurn?: boolean;
   /** Clothes worn or utilized during the turn */
   clothesWornThisTurn?: Array<'casual' | 'dress' | 'business'>;
+  /** Display slot keys of broken/one-off pawn shop items already purchased this turn */
+  purchasedPawnStockKeys?: string[];
 }
 
 /**

@@ -162,6 +162,12 @@
     "enableCaffeineSystem": false,
     "enableBusyWeeks": false,
     "hospitalEmployeeHealthcare": false,
-    "enableArcade": false
+    "enableArcade": false,
+    "tieredCareerGoal": false,
+    "enableParkSystem": false,
+    "enableCookingSystem": false,
+    "nerfFrontlineSocial": false,
+    "enableSoulCrushingJobs": false,
+    "enableInitiativeRevamp": false
   }
 }

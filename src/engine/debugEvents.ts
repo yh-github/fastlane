@@ -133,8 +133,9 @@ export function checkEventPreconditions(
 
     case 'apartment_robbery': {
       if (!player) return { allowed: false, reason: 'No player selected' };
-      if (player.currentHousingId === 'security') {
-        return { allowed: false, reason: 'Living in La Security (0% robbery chance)' };
+      if (player.currentHousingId === 'security' || player.currentHousingId === 'penthouse') {
+        const housingName = campaign.housing?.find(h => h.id === player.currentHousingId)?.name || player.currentHousingId;
+        return { allowed: false, reason: `Living in ${housingName} (0% robbery chance)` };
       }
       const startWeek = campaign.config.eventRules?.willyRobberyStartWeek ?? 4;
       if (state.rules.useHomeTimeRobbery && state.turn < startWeek) {

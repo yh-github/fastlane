@@ -543,21 +543,21 @@ export interface AdvancedStatRules extends BaseStatRules {
   socialEmployabilityBaseline: number;
   frontlineSocialEmployabilityRate: number;
   tagCompetitionModifiers: Record<string, number>;
-  workMistakePhysicalThreshold?: number;
-  workMistakeHeavyPhysicalThreshold?: number;
-  workMistakePhysicalChancePerPoint?: number;
-  workMistakeMentalThreshold?: number;
-  workMistakeExecutiveMentalThreshold?: number;
-  workMistakeMentalChancePerPoint?: number;
-  workMistakeSocialThreshold?: number;
-  workMistakeFrontlineSocialThreshold?: number;
-  workMistakeSocialChancePerPoint?: number;
-  workMistakeExecutiveExpMargin?: number;
-  workMistakeExecutiveExpChancePerPoint?: number;
-  workMistakeGrindThresholdBonus?: number;
-  workMistakeOvertimeThresholdBonus?: number;
-  workMistakeNewJobExpMargin?: number;
-  workMistakeNewJobExpChancePerPoint?: number;
+  workMistakePhysicalThreshold: number;
+  workMistakeHeavyPhysicalThreshold: number;
+  workMistakePhysicalChancePerPoint: number;
+  workMistakeMentalThreshold: number;
+  workMistakeExecutiveMentalThreshold: number;
+  workMistakeMentalChancePerPoint: number;
+  workMistakeSocialThreshold: number;
+  workMistakeFrontlineSocialThreshold: number;
+  workMistakeSocialChancePerPoint: number;
+  workMistakeExecutiveExpMargin: number;
+  workMistakeExecutiveExpChancePerPoint: number;
+  workMistakeGrindThresholdBonus: number;
+  workMistakeOvertimeThresholdBonus: number;
+  workMistakeNewJobExpMargin: number;
+  workMistakeNewJobExpChancePerPoint: number;
 }
 
 export type StatRules = BaseStatRules | AdvancedStatRules;
@@ -676,6 +676,10 @@ export const DEFAULT_ADVANCED_STAT_RULES: AdvancedStatRules = {
   mentalMaxBookLimit: 3,
   mentalMaxBookBonus: 1,
   mentalMaxComputerBonus: 3,
+  workMistakeGrindThresholdBonus: 0,
+  workMistakeOvertimeThresholdBonus: 0,
+  workMistakeNewJobExpMargin: 0,
+  workMistakeNewJobExpChancePerPoint: 0,
 };
 
 export interface WinCondition {
@@ -844,6 +848,12 @@ export const GAME_RULE_KEYS: readonly (keyof GameRules)[] = [
   'enableBusyWeeks',
   'hospitalEmployeeHealthcare',
   'enableArcade',
+  'tieredCareerGoal',
+  'enableParkSystem',
+  'enableCookingSystem',
+  'nerfFrontlineSocial',
+  'enableSoulCrushingJobs',
+  'enableInitiativeRevamp',
 ] as const;
 
 export const BASE_TIME_RULE_KEYS: readonly (keyof BaseTimeRules)[] = [
@@ -1004,6 +1014,14 @@ export const ADVANCED_STAT_RULE_KEYS: readonly (keyof AdvancedStatRules)[] = [
   'workMistakeSocialChancePerPoint',
   'workMistakeExecutiveExpMargin',
   'workMistakeExecutiveExpChancePerPoint',
+  'workMistakeGrindThresholdBonus',
+  'workMistakeOvertimeThresholdBonus',
+  'workMistakeNewJobExpMargin',
+  'workMistakeNewJobExpChancePerPoint',
+  'careerTierCaps',
+  'careerBaseShare',
+  'careerPerformanceDepTarget',
+  'careerRaiseBonus',
 ] as const;
 
 export const EVENT_RULE_KEYS: readonly (keyof EventRules)[] = [

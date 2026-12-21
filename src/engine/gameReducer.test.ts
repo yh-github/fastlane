@@ -293,6 +293,38 @@ describe('gameReducer', () => {
       expect(result.updatedPawnShopItemsForSale?.length).toBe(0);
     });
 
+    it('tracks purchased display slotKey in turnFlags only on success and blocks duplicate purchases', () => {
+      const brokenItem = {
+        itemId: 'microwave',
+        originalPrice: 50,
+        redeemCost: 50,
+        weekPawned: 0,
+        ownerId: 'pawnshop',
+        purchaseSource: 'pawnshop' as const,
+        condition: 'used' as const,
+        isBroken: true,
+      };
+      const slotKey = 'microwave_Broken Microwave_0';
+      player.inventory.appliances = [];
+
+      // Failed purchase (insufficient funds) must NOT mark slot sold out
+      player.money = 10;
+      const failed = gameReducer(player, { type: 'buy_pawn_item', item: brokenItem, cost: 50, slotKey }, context);
+      expect(getLogKey(failed.actionLog)).toBe('action.error.notEnoughMoneyBuyPawn');
+      expect(failed.updatedPlayer.turnFlags.purchasedPawnStockKeys).toBeUndefined();
+
+      // Successful purchase records slotKey
+      player.money = 100;
+      const bought = gameReducer(player, { type: 'buy_pawn_item', item: brokenItem, cost: 50, slotKey }, context);
+      expect(bought.updatedPlayer.money).toBe(50);
+      expect(bought.updatedPlayer.turnFlags.purchasedPawnStockKeys).toEqual([slotKey]);
+
+      // Repeat purchase of same slotKey is blocked
+      const repeat = gameReducer(bought.updatedPlayer, { type: 'buy_pawn_item', item: brokenItem, cost: 50, slotKey }, context);
+      expect(getLogKey(repeat.actionLog)).toBe('action.error.itemSoldOut');
+      expect(repeat.updatedPlayer.money).toBe(50);
+    });
+
     it('prevents pawning if pawn shop is full (6 items)', () => {
       const itemToPawn = { id: 'microwave', purchasePrice: 300, purchaseSource: 'socket_city' as const };
       player.inventory.appliances = [itemToPawn];

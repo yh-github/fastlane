@@ -1,5 +1,6 @@
 import type { PlayerState, GameRules } from '../gameState';
 import type { JobDef, EducationDef, CampaignBundle } from '../dataLoader';
+import { getBusyWeekModifiers } from './jobBusyWeek';
 import { isAdvancedVersion, isAdvancedStatRules, requireAdvancedStatRules, type StatRules, type AdvancedStatRules } from '../rules';
 import { roundToResolution, calcMaxSkillCap, formatHours, calcCaffeineBuffer } from '../statMath';
 import {
@@ -99,7 +100,8 @@ export function calcWorkShiftSummary(
   const socialMod = getJobSocialModifier(job, actionCount, rules, overtimeThreshold);
   const frontlineSocialChance = getFrontlineSocialGainChance(job, actionCount, player.social || 1, workRatio, rules, overtimeThreshold);
   const isFTAllowed = isFaceTimeAllowed(job);
-  const isLBDisabledByBusyWeek = Boolean(rules?.enableBusyWeeks && isBusyLocation);
+  const busyMods = getBusyWeekModifiers(rules, isBusyLocation);
+  const isLBDisabledByBusyWeek = busyMods.disablesLookBusy;
   const isLBAllowed = isLookBusyAllowed(job) && !isLBDisabledByBusyWeek;
   const lbDisabledReasonKey = isLBDisabledByBusyWeek
     ? 'action.job.lookBusyDisabledBusyWeek'
@@ -108,8 +110,8 @@ export function calcWorkShiftSummary(
   const lbSocialPenalty = getLookBusySocialPenalty(job);
   const lbSocialText = lbSocialPenalty > 0 ? `, -${lbSocialPenalty} 👥` : '';
 
-  const workWorkDepGain = roundToResolution(1 * workRatio, 0.5);
-  const workWorkExpGain = roundToResolution(1 * expMult * workRatio, 0.5);
+  const workWorkDepGain = roundToResolution((1 + busyMods.workDepBonus) * workRatio, 0.5);
+  const workWorkExpGain = roundToResolution(roundToResolution(1 * expMult * workRatio, 0.5) + busyMods.workExpBonus, 0.5);
   const socialGainText = socialMod > 0
     ? `, +${socialMod} 👥`
     : (socialMod < 0
@@ -152,12 +154,12 @@ export function calcWorkShiftSummary(
     : 0;
 
   const effectiveHourlyWage = player.currentWage || job.baseWage;
-  const busyWageMultiplier = (rules?.enableBusyWeeks && isBusyLocation) ? 1.15 : 1.0;
+  const busyWageMultiplier = busyMods.wageMultiplier;
 
   const modes: WorkShiftOption[] = [
     {
       id: 'work_work',
-      physCost: isAdvanced ? Math.max(0, roundToResolution((basePhys * 1.0 + physTagMod) * workRatio, physRes)) : 0,
+      physCost: isAdvanced ? Math.max(0, roundToResolution((basePhys * 1.0 + physTagMod + busyMods.workPhysicalBonus) * workRatio, physRes)) : 0,
       mentalCost: isAdvanced ? Math.max(0, roundToResolution((baseMental * 1.0 + mentalTagMod + fatigueMental) * workRatio, conditionRes) + soulCrushingPenalty) : 0,
       soulCrushingPenalty,
       wage: Math.floor(Math.floor(effectiveHourlyWage * 8 * 1.0 * busyWageMultiplier) * (hoursToWork / shiftCost)),
@@ -206,7 +208,7 @@ export function calcWorkShiftSummary(
       id: 'show_initiative',
       physCost: isAdvanced
         ? (rules?.enableInitiativeRevamp
-            ? Math.max(0, roundToResolution(basePhys * 1.5 + physTagMod, physRes))
+            ? Math.max(0, roundToResolution(basePhys * 1.5 + physTagMod + busyMods.initiativePhysicalBonus, physRes))
             : Math.max(0, roundToResolution(basePhys * 1.5 * workRatio, conditionRes)))
         : 0,
       mentalCost: isAdvanced
@@ -450,6 +452,11 @@ export function calcWorkShiftSummary(
         physMods.push({ label: hasJobTag(job, 'heavy_physical') ? 'Heavy Physical job requirement' : 'Job physical modifier', amount: physTagMod });
       } else if (m.id === 'look_busy' && lbPhysTagMod !== 0) {
         physMods.push({ label: 'Job physical modifier', amount: lbPhysTagMod });
+      }
+      if (busyMods.isActive && m.id === 'work_work' && busyMods.workPhysicalBonus > 0) {
+        physMods.push({ label: 'Busy Week surge demand', amount: busyMods.workPhysicalBonus });
+      } else if (busyMods.isActive && rules?.enableInitiativeRevamp && (m.id === 'show_initiative' || m.id === 'innovate') && busyMods.initiativePhysicalBonus > 0) {
+        physMods.push({ label: 'Busy Week surge demand', amount: busyMods.initiativePhysicalBonus });
       }
 
       if (tier === 'grind') {

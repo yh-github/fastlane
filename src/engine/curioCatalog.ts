@@ -57,25 +57,22 @@ export function ensurePlayerCurios(
   player: { inventory: { curios?: any[]; knickKnacks?: number } },
   currentWeek: number = 1
 ): any[] {
-  if (!player.inventory.curios) {
-    player.inventory.curios = [];
-  }
+  const existing = Array.isArray(player.inventory.curios) ? [...player.inventory.curios] : [];
   const currentCount = player.inventory.knickKnacks || 0;
-  while (player.inventory.curios.length < currentCount) {
-    const idx = player.inventory.curios.length % CURIO_CATALOG.length;
+  const week = Math.max(1, currentWeek);
+  while (existing.length < currentCount) {
+    const idx = existing.length % CURIO_CATALOG.length;
     const item = CURIO_CATALOG[idx];
-    player.inventory.curios.push({
-      id: `${item.id}_${Date.now()}_${player.inventory.curios.length}`,
+    existing.push({
+      id: `${item.id}_w${week}_${existing.length}`,
       catalogId: item.id,
       name: item.name,
       icon: item.icon,
       flavorText: item.description,
-      acquiredWeek: Math.max(1, currentWeek)
+      acquiredWeek: week
     });
   }
-  // Keep knickKnacks count in sync
-  player.inventory.knickKnacks = player.inventory.curios.length;
-  return player.inventory.curios;
+  return existing;
 }
 
 export interface RareTrinketItem {

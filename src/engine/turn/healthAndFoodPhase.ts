@@ -217,8 +217,8 @@ export function processAdvancedHealthAndFood(
     }
     mods.push({ stat: state.rules.usePhysicalMentalConditions ? 'mental' : 'happiness', diff: -2 });
 
-    if (hasEatenFastFood || hasCannedFood) {
-      if (!hasEatenFastFood && hasCannedFood) {
+    if (alreadyAteThisTurn || hasEatenFastFood || hasCannedFood) {
+      if (!alreadyAteThisTurn && !hasEatenFastFood && hasCannedFood) {
         p.inventory.cannedFoodUnits!--;
         if (state.rules.usePhysicalMentalConditions) {
           const minPhys = p.minPhysicalCondition ?? sr.initialMinPhysical;
@@ -274,12 +274,25 @@ export function processAdvancedHealthAndFood(
     } else if ((p.inventory.cannedFoodUnits || 0) > 0) {
       p.inventory.cannedFoodUnits!--;
       p.turnFlags.hasEaten = true;
+      const cannedMods: StatModification[] = [];
       if (state.rules.usePhysicalMentalConditions) {
         const minPhys = p.minPhysicalCondition ?? sr.initialMinPhysical;
-        p.physicalConditionMax = Math.max(minPhys, (p.physicalConditionMax ?? sr.initialPhysicalMax) - 1);
+        const prevMaxPhys = p.physicalConditionMax ?? sr.initialPhysicalMax;
+        p.physicalConditionMax = Math.max(minPhys, prevMaxPhys - 1);
         p.physicalCondition = Math.min(p.physicalConditionMax, p.physicalCondition ?? p.physicalConditionMax);
-        p.mentalCondition = Math.max(sr.minMentalCondition, (p.mentalCondition ?? sr.startingMentalCondition) - 1);
+        const prevMental = p.mentalCondition ?? sr.startingMentalCondition;
+        p.mentalCondition = Math.max(sr.minMentalCondition, prevMental - 1);
+        if (p.physicalConditionMax !== prevMaxPhys) {
+          cannedMods.push({ stat: 'maxPhysical', diff: p.physicalConditionMax - prevMaxPhys });
+        }
+        if (p.mentalCondition !== prevMental) {
+          cannedMods.push({ stat: 'mental', diff: p.mentalCondition - prevMental });
+        }
       }
+      p.turnEvents.push({
+        key: 'events.cannedFoodConsumed',
+        ...(cannedMods.length > 0 ? { modifications: cannedMods } : {})
+      });
     } else {
       starvedThisTurn = true;
     }

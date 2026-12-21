@@ -696,12 +696,8 @@ describe('Weekend Engine', () => {
         } as unknown as PlayerState;
 
         // Mock rng where next() returns 0.05 (< 0.20 for 2 tickets)
-        let callCount = 0;
         const luckyRng: any = {
-          next: () => {
-            callCount++;
-            return 0.05; // forces souvenir success
-          },
+          next: () => 0.05, // forces souvenir success
           shuffle: (arr: any[]) => arr
         };
 

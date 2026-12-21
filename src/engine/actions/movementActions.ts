@@ -39,25 +39,11 @@ export function handleMoveAction(
     ? findShortestPath(adjacencyMap, nextPlayer.position, nodeId, edgeWeights)
     : { found: true, steps: 1, totalWaypoints: 1, path: [] };
 
+  let updatedDebugQueue = context.state.debugQueue;
   if (pathResult.found) {
-    const currentBuilding = context.campaign.map?.nodes?.find(n => n.id === nextPlayer.position)?.buildingId;
-    const wasInside = nextPlayer.turnFlags?.enteredBuildingThisTurn === currentBuilding && currentBuilding != null;
-    if (wasInside && (currentBuilding === 'bank' || currentBuilding === 'blacks_market')) {
-      const preRobberyMoney = nextPlayer.money;
-      const isForced = !!context.state.debugQueue?.some(e => e.type === 'street_robbery' && (e.playerId === nextPlayer.id || !e.playerId));
-      nextPlayer = processStreetRobbery(nextPlayer, currentBuilding, context.turn, context.rng, context.campaign, replayContext, isForced);
-      if (isForced && context.state.debugQueue) {
-        context.state.debugQueue = context.state.debugQueue.filter(e => !(e.type === 'street_robbery' && (e.playerId === nextPlayer.id || !e.playerId)));
-      }
-      if (nextPlayer.money < preRobberyMoney) {
-        actionLog = { key: 'log.robbery' };
-      }
-      delete nextPlayer.turnFlags?.enteredBuildingThisTurn;
-    }
-
     const walkHours = calculateTravelHours(pathResult, context.campaign.config.mapRules);
     let requiredHours = walkHours;
-    
+
     const destNode = context.campaign.map?.nodes?.find(n => n.id === nodeId);
     let canEnter = false;
     if (destNode && destNode.buildingId) {
@@ -69,6 +55,21 @@ export function handleMoveAction(
     }
 
     if (nextPlayer.hoursRemaining > 0) {
+      const currentBuilding = context.campaign.map?.nodes?.find(n => n.id === nextPlayer.position)?.buildingId;
+      const wasInside = nextPlayer.turnFlags?.enteredBuildingThisTurn === currentBuilding && currentBuilding != null;
+      if (wasInside && (currentBuilding === 'bank' || currentBuilding === 'blacks_market')) {
+        const preRobberyMoney = nextPlayer.money;
+        const isForced = !!context.state.debugQueue?.some(e => e.type === 'street_robbery' && (e.playerId === nextPlayer.id || !e.playerId));
+        nextPlayer = processStreetRobbery(nextPlayer, currentBuilding, context.turn, context.rng, context.campaign, replayContext, isForced);
+        if (isForced && context.state.debugQueue) {
+          updatedDebugQueue = context.state.debugQueue.filter(e => !(e.type === 'street_robbery' && (e.playerId === nextPlayer.id || !e.playerId)));
+        }
+        if (nextPlayer.money < preRobberyMoney) {
+          actionLog = { key: 'log.robbery' };
+        }
+        delete nextPlayer.turnFlags?.enteredBuildingThisTurn;
+      }
+
       nextPlayer.position = nodeId;
       nextPlayer = spendHours(nextPlayer, requiredHours);
       if (nextPlayer.turnFlags) {
@@ -83,5 +84,5 @@ export function handleMoveAction(
     }
   }
 
-  return { nextPlayer, actionLog };
+  return { nextPlayer, actionLog, ...(updatedDebugQueue !== context.state.debugQueue ? { updatedDebugQueue } : {}) };
 }

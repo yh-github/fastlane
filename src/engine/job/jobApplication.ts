@@ -377,8 +377,7 @@ export function applyForJob(
     updated.dependability = 10;
   }
 
-  const shouldGrantExpOnSwitch = rules?.grantExpOnJobSwitch ?? true;
-  if (shouldGrantExpOnSwitch) {
+  if (rules?.grantExpOnJobSwitch ?? !isAdvanced) {
     updated.experience += 2;
   }
 
