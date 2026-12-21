@@ -57,4 +57,22 @@ describe('useNavigationGuard', () => {
     expect(fakeEvent.preventDefault).toHaveBeenCalled();
     expect(fakeEvent.returnValue).toBe('Warning test');
   });
+
+  it('pops its pushed history entry on unmount and does not re-push on callback identity changes', () => {
+    window.history.replaceState({}, '');
+    const pushSpy = vi.spyOn(window.history, 'pushState');
+    const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+
+    const { rerender, unmount } = renderHook(
+      ({ cb }) => useNavigationGuard({ enabled: true, onConfirmExit: cb }),
+      { initialProps: { cb: () => {} } }
+    );
+
+    expect(pushSpy).toHaveBeenCalledTimes(1);
+    rerender({ cb: () => {} });
+    expect(pushSpy).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(backSpy).toHaveBeenCalledTimes(1);
+  });
 });

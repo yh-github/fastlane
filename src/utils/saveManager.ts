@@ -103,6 +103,11 @@ export function loadAutoSave(): AutoSaveData | null {
       return null;
     }
 
+    if (data.version !== undefined && data.version !== 1) {
+      clearAutoSave();
+      return null;
+    }
+
     if (!data.gameState || typeof data.gameState !== 'object') {
       clearAutoSave();
       return null;
@@ -149,6 +154,8 @@ export function hasAutoSave(): boolean {
   return loadAutoSave() !== null;
 }
 
+const REVOKE_OBJECT_URL_DELAY_MS = 1000;
+
 /**
  * Exports exact game save data to a downloaded JSON file.
  */
@@ -160,7 +167,7 @@ export function exportSaveToFile(data: AutoSaveData, filenamePrefix = 'fastlane-
   a.href = url;
   a.download = `${filenamePrefix}-${Date.now()}.json`;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_OBJECT_URL_DELAY_MS);
 }
 
 /**
@@ -174,5 +181,5 @@ export function exportReplayToFile(replayData: ReplayData): void {
   a.href = url;
   a.download = `fastlane-replay-${Date.now()}.json`;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_OBJECT_URL_DELAY_MS);
 }

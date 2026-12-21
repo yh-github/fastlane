@@ -82,4 +82,82 @@ describe('PWA Configuration & Install Flow', () => {
       expect(promptMock).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('renders build version stamp on TitleScreen and uses network-first navigation in sw.js', () => {
+    render(<TitleScreen onStartGame={() => {}} />);
+    expect(screen.getByTestId('app-build-stamp')).toHaveTextContent(/Build:/i);
+
+    const swSource = fs.readFileSync(path.join(rootDir, 'public', 'sw.js'), 'utf8');
+    expect(swSource).toContain("cache: 'no-store'");
+    expect(swSource).toContain("event.data.type === 'SKIP_WAITING'");
+    expect(swSource).toContain('if (!self.registration.active)');
+    expect(swSource).toContain('__FASTLANE_MEDIA_HASH__');
+    expect(swSource).toContain('const MEDIA_CACHE = `fastlane-media-${MEDIA_HASH}`;');
+
+    const viteConfigSource = fs.readFileSync(path.join(rootDir, 'vite.config.ts'), 'utf8');
+    expect(viteConfigSource).toContain('__FASTLANE_MEDIA_HASH__');
+  });
+
+  it('detects waiting service worker updates and reloads on applyPwaUpdate', async () => {
+    const postMessage = vi.fn();
+    const updateMock = vi.fn().mockResolvedValue(undefined);
+    const reloadMock = vi.fn();
+    const listeners: Record<string, Array<() => void>> = {};
+
+    const waitingSw = { postMessage, state: 'installed' } as unknown as ServiceWorker;
+    const mockReg = {
+      waiting: waitingSw,
+      installing: null,
+      update: updateMock,
+      addEventListener: vi.fn(),
+    } as unknown as ServiceWorkerRegistration;
+
+    const origSw = navigator.serviceWorker;
+    const origLocation = window.location;
+
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        controller: {},
+        register: vi.fn().mockResolvedValue(mockReg),
+        getRegistration: vi.fn().mockResolvedValue(mockReg),
+        addEventListener: (ev: string, cb: () => void) => {
+          listeners[ev] = listeners[ev] || [];
+          listeners[ev].push(cb);
+        },
+        ready: Promise.resolve(mockReg),
+      },
+    });
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...origLocation, reload: reloadMock },
+    });
+
+    try {
+      const { checkForPwaUpdate, applyPwaUpdate, subscribeToPwaUpdates } = await import(
+        '../src/pwa/registerServiceWorker'
+      );
+
+      let hasUpdate = false;
+      const unsub = subscribeToPwaUpdates((val) => {
+        hasUpdate = val;
+      });
+
+      const found = await checkForPwaUpdate(true);
+      expect(found).toBe(true);
+      expect(hasUpdate).toBe(true);
+      expect(updateMock).toHaveBeenCalledTimes(1);
+
+      const applied = applyPwaUpdate();
+      expect(applied).toBe(true);
+      expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+
+      listeners['controllerchange']?.forEach((cb) => cb());
+      expect(reloadMock).toHaveBeenCalledTimes(1);
+      unsub();
+    } finally {
+      Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: origSw });
+      Object.defineProperty(window, 'location', { configurable: true, value: origLocation });
+    }
+  });
 });

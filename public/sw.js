@@ -1,7 +1,8 @@
 /* Fast Lane Modernized — Offline-First & Vercel-Optimized Service Worker */
 const BUILD_HASH = /* __FASTLANE_BUILD_HASH__ */ 'dev-v1';
+const MEDIA_HASH = /* __FASTLANE_MEDIA_HASH__ */ 'v1';
 const SHELL_CACHE = `fastlane-shell-${BUILD_HASH}`;
-const MEDIA_CACHE = 'fastlane-media-v1';
+const MEDIA_CACHE = `fastlane-media-${MEDIA_HASH}`;
 
 const PRECACHE_URLS = /* __FASTLANE_PRECACHE_URLS__ */ [
   '/',
@@ -34,7 +35,9 @@ self.addEventListener('install', (event) => {
           }
         })
       );
-      await self.skipWaiting();
+      if (!self.registration.active) {
+        await self.skipWaiting();
+      }
     })()
   );
 });
@@ -98,7 +101,7 @@ async function warmMediaCache() {
 self.addEventListener('message', (event) => {
   if (!event.data) return;
   if (event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
+    event.waitUntil(self.skipWaiting());
   } else if (event.data.type === 'WARM_MEDIA_CACHE') {
     event.waitUntil(warmMediaCache());
   }
@@ -112,25 +115,37 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname === '/sw.js') return;
 
-  // SPA navigation requests: serve precached index.html immediately, with network fallback
+  // SPA navigation requests: network-first (2s timeout) so fresh launches get the latest build, with cache fallback offline
   if (request.mode === 'navigate') {
     event.respondWith(
       (async () => {
         const shellCache = await caches.open(SHELL_CACHE);
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 2000);
+        try {
+          const networkResponse = await fetch(request, {
+            cache: 'no-store',
+            signal: controller.signal,
+          });
+          if (networkResponse.ok) {
+            try {
+              await shellCache.put('/index.html', networkResponse.clone());
+            } catch {
+              // Ignore cache quota errors so the fresh response is still returned
+            }
+            return networkResponse;
+          }
+        } catch {
+          // Offline or slow network — fall back to precached shell
+        } finally {
+          clearTimeout(timeoutId);
+        }
         const cachedIndex =
           (await shellCache.match('/index.html')) || (await shellCache.match('/'));
         if (cachedIndex) {
           return cachedIndex;
         }
-        try {
-          const networkResponse = await fetch(request);
-          if (networkResponse.ok) {
-            await shellCache.put('/index.html', networkResponse.clone());
-          }
-          return networkResponse;
-        } catch {
-          return new Response('Offline', { status: 503, statusText: 'Offline' });
-        }
+        return new Response('Offline', { status: 503, statusText: 'Offline' });
       })()
     );
     return;
@@ -160,7 +175,11 @@ self.addEventListener('fetch', (event) => {
       try {
         const networkResponse = await fetch(request);
         if (networkResponse.ok && networkResponse.status === 200) {
-          await primaryCache.put(url.pathname, networkResponse.clone());
+          try {
+            await primaryCache.put(url.pathname, networkResponse.clone());
+          } catch {
+            // Ignore cache quota errors so the live asset response still succeeds
+          }
         }
         return networkResponse;
       } catch (err) {

@@ -45,6 +45,39 @@ let buildingFlagIndicators: Map<string, Container> = new Map();
 let busyFlagMarkers: Map<string, HTMLDivElement> = new Map();
 let testMarker: HTMLDivElement | null = null;
 let activeInstanceId = 0;
+let animGeneration = 0;
+const activeRafIds = new Set<number>();
+const activeTimeoutIds = new Set<ReturnType<typeof setTimeout>>();
+
+function scheduleRaf(cb: FrameRequestCallback): number {
+  const id = requestAnimationFrame((now) => {
+    activeRafIds.delete(id);
+    cb(now);
+  });
+  activeRafIds.add(id);
+  return id;
+}
+
+function scheduleTimeout(cb: () => void, ms: number): ReturnType<typeof setTimeout> {
+  const id = setTimeout(() => {
+    activeTimeoutIds.delete(id);
+    cb();
+  }, ms);
+  activeTimeoutIds.add(id);
+  return id;
+}
+
+function cancelAllAnimations(): void {
+  animGeneration++;
+  for (const id of activeRafIds) {
+    cancelAnimationFrame(id);
+  }
+  activeRafIds.clear();
+  for (const id of activeTimeoutIds) {
+    clearTimeout(id);
+  }
+  activeTimeoutIds.clear();
+}
 let activeGuiStyle: 'generated' | 'authentic' = 'generated';
 let authenticBasePath = '/assets/authentic';
 interface DoorInfo {
@@ -99,8 +132,9 @@ function animateDoorTo(doorInfo: DoorInfo, targetCel: number, bId: string, onCom
     if (cb) cb();
   }
 
+  const gen = animGeneration;
   function nextStep() {
-    if (!doorInfo.sprite || !doorInfo.sprite.parent || doorInfo.sprite.destroyed) {
+    if (gen !== animGeneration || !doorInfo.sprite || !doorInfo.sprite.parent || doorInfo.sprite.destroyed) {
       finish();
       return;
     }
@@ -119,10 +153,10 @@ function animateDoorTo(doorInfo: DoorInfo, targetCel: number, bId: string, onCom
       finish();
       return;
     }
-    setTimeout(nextStep, frameDelay);
+    scheduleTimeout(nextStep, frameDelay);
   }
 
-  setTimeout(nextStep, frameDelay);
+  scheduleTimeout(nextStep, frameDelay);
 }
 
 /**
@@ -291,65 +325,100 @@ export async function initMapRenderer(
   }
   window.addEventListener('resize', updateBoardTransform);
 
+  const disposeLocal = () => {
+    if (resizeObserver) {
+      resizeObserver.disconnect();
+    }
+    window.removeEventListener('resize', updateBoardTransform);
+    if (localApp.canvas && localApp.canvas.parentElement === config.container) {
+      config.container.removeChild(localApp.canvas);
+    }
+    safeDestroyApp(localApp);
+    if (app === localApp) {
+      app = null;
+    }
+  };
+
   if (isAuthentic) {
     // ─── Authentic Sierra Board Layers ─────────────────────────────
-    // 1. Preload authentic textures via Assets.load (required in PixiJS v8)
-    const [bgTexture, roofTexture] = await Promise.all([
-      Assets.load(`${authenticBase}/board.png`),
-      Assets.load(`${authenticBase}/roof_patch.png`)
-    ]);
-    if (bgTexture?.source) {
-      bgTexture.source.scaleMode = 'nearest';
-    }
-    if (roofTexture?.source) {
-      roofTexture.source.scaleMode = 'nearest';
-    }
-
-    // Painted background picture
-    const bgSprite = new Sprite(bgTexture);
-    mapContainer.addChild(bgSprite);
-
-    // Preload player marbles
-    await Promise.all([0, 1, 2, 3].map(i => Assets.load(`${authenticBase}/marbles/marble_${i}.png`)));
-
-    // 2. Animated building doors
-    const doorsContainer = new Container();
-    mapContainer.addChild(doorsContainer);
-    for (const [bId, b] of Object.entries(AUTHENTIC_BUILDINGS)) {
-      const textures = await Promise.all([0, 1, 2, 3].map(c => Assets.load(`${authenticBase}/doors/${bId}_cel_${c}.png`)));
-      textures.forEach(t => {
-        if (t?.source) {
-          t.source.scaleMode = 'nearest';
-        }
-      });
-      const doorTexture = textures[0];
-      const door = new Sprite(doorTexture);
-      const dw = (doorTexture as any).width || 10;
-      const dh = (doorTexture as any).height || 10;
-      door.x = b.doorX - Math.floor(dw / 2);
-      door.y = b.doorY - dh + 1;
-      doorsContainer.addChild(door);
-      buildingDoors.set(bId, { sprite: door, basePath: authenticBase, currentCel: 0, targetCel: 0, animating: false });
-    }
-
-    // 3. Tokens layer (under roofs layer)
-    tokensLayer = new Container();
-    mapContainer.addChild(tokensLayer);
-
-    // 4. Rooftop Occluders layer (above tokens layer)
-    roofsLayer = new Container();
-    mapContainer.addChild(roofsLayer);
-
-    // Load and place all building rooftop/foreground occluders (roofPatch, bank, qt, clock)
-    for (const occ of AUTHENTIC_OCCLUDERS) {
-      const tex = await Assets.load(`${authenticBase}/${occ.file}`);
-      if (tex?.source) {
-        tex.source.scaleMode = 'nearest';
+    try {
+      // 1. Preload authentic textures via Assets.load (required in PixiJS v8)
+      const [bgTexture, roofTexture] = await Promise.all([
+        Assets.load(`${authenticBase}/board.png`),
+        Assets.load(`${authenticBase}/roof_patch.png`)
+      ]);
+      if (instanceId !== activeInstanceId) {
+        disposeLocal();
+        return () => {};
       }
-      const sprite = new Sprite(tex);
-      sprite.x = occ.x;
-      sprite.y = occ.y;
-      roofsLayer.addChild(sprite);
+      if (bgTexture?.source) {
+        bgTexture.source.scaleMode = 'nearest';
+      }
+      if (roofTexture?.source) {
+        roofTexture.source.scaleMode = 'nearest';
+      }
+
+      // Painted background picture
+      const bgSprite = new Sprite(bgTexture);
+      mapContainer.addChild(bgSprite);
+
+      // Preload player marbles
+      await Promise.all([0, 1, 2, 3].map(i => Assets.load(`${authenticBase}/marbles/marble_${i}.png`)));
+      if (instanceId !== activeInstanceId) {
+        disposeLocal();
+        return () => {};
+      }
+
+      // 2. Animated building doors
+      const doorsContainer = new Container();
+      mapContainer.addChild(doorsContainer);
+      for (const [bId, b] of Object.entries(AUTHENTIC_BUILDINGS)) {
+        const textures = await Promise.all([0, 1, 2, 3].map(c => Assets.load(`${authenticBase}/doors/${bId}_cel_${c}.png`)));
+        if (instanceId !== activeInstanceId) {
+          disposeLocal();
+          return () => {};
+        }
+        textures.forEach(t => {
+          if (t?.source) {
+            t.source.scaleMode = 'nearest';
+          }
+        });
+        const doorTexture = textures[0];
+        const door = new Sprite(doorTexture);
+        const dw = (doorTexture as any).width || 10;
+        const dh = (doorTexture as any).height || 10;
+        door.x = b.doorX - Math.floor(dw / 2);
+        door.y = b.doorY - dh + 1;
+        doorsContainer.addChild(door);
+        buildingDoors.set(bId, { sprite: door, basePath: authenticBase, currentCel: 0, targetCel: 0, animating: false });
+      }
+
+      // 3. Tokens layer (under roofs layer)
+      tokensLayer = new Container();
+      mapContainer.addChild(tokensLayer);
+
+      // 4. Rooftop Occluders layer (above tokens layer)
+      roofsLayer = new Container();
+      mapContainer.addChild(roofsLayer);
+
+      // Load and place all building rooftop/foreground occluders (roofPatch, bank, qt, clock)
+      for (const occ of AUTHENTIC_OCCLUDERS) {
+        const tex = await Assets.load(`${authenticBase}/${occ.file}`);
+        if (instanceId !== activeInstanceId) {
+          disposeLocal();
+          return () => {};
+        }
+        if (tex?.source) {
+          tex.source.scaleMode = 'nearest';
+        }
+        const sprite = new Sprite(tex);
+        sprite.x = occ.x;
+        sprite.y = occ.y;
+        roofsLayer.addChild(sprite);
+      }
+    } catch (err) {
+      disposeLocal();
+      throw err;
     }
 
     // Background preload robber frames for interception animation
@@ -642,6 +711,7 @@ export async function initMapRenderer(
     }
     window.removeEventListener('resize', updateBoardTransform);
     if (instanceId === activeInstanceId) {
+      cancelAllAnimations();
       safeDestroyApp(app);
       app = null;
       playerTokens = [];
@@ -778,7 +848,7 @@ export function updatePlayers(players: { position: PlayerPosition, index: number
     token.visible = true; // Show all players now that jitter bug is fixed
     
     // To prevent overlapping tokens from perfectly hiding each other, offset slightly based on index
-    if (p.isActive && players.filter(other => other.position.nodeId === p.position.nodeId && other.isActive).length > 1) {
+    if (players.filter(other => other.position.nodeId === p.position.nodeId).length > 1) {
        const offsetAmt = isAuthentic ? 2 : 6;
        token.x += (p.index - (players.length / 2)) * offsetAmt;
        token.y += (p.index - (players.length / 2)) * offsetAmt;
@@ -912,8 +982,14 @@ export async function animatePlayerPath(
 
   await new Promise<void>((resolve) => {
     const startTime = performance.now();
+    const gen = animGeneration;
 
     function step(now: number) {
+      if (gen !== animGeneration || token.destroyed) {
+        (token as any).isAnimating = false;
+        resolve();
+        return;
+      }
       const elapsed = now - startTime;
       const u = Math.min(elapsed / duration, 1);
       const progress = computePathProgress(u, easeOut);
@@ -929,7 +1005,7 @@ export async function animatePlayerPath(
       }
 
       if (u < 1) {
-        requestAnimationFrame(step);
+        scheduleRaf(step);
       } else {
         const finalP = points[points.length - 1];
         token.x = finalP.x;
@@ -945,7 +1021,7 @@ export async function animatePlayerPath(
     }
 
     (token as any).isAnimating = true;
-    requestAnimationFrame(step);
+    scheduleRaf(step);
   });
 }
 
@@ -961,7 +1037,12 @@ export async function pulsePlayer(playerIndex: number): Promise<void> {
     const duration = 600; // 600ms pulse
     const originalScale = 1;
     
+    const gen = animGeneration;
     function step(now: number) {
+      if (gen !== animGeneration || token.destroyed) {
+        resolve();
+        return;
+      }
       const elapsed = now - startTime;
       const progress = Math.min(elapsed / duration, 1);
       
@@ -969,13 +1050,13 @@ export async function pulsePlayer(playerIndex: number): Promise<void> {
       token.scale.set(scale, scale);
       
       if (progress < 1) {
-        requestAnimationFrame(step);
+        scheduleRaf(step);
       } else {
         token.scale.set(originalScale, originalScale);
         resolve();
       }
     }
-    requestAnimationFrame(step);
+    scheduleRaf(step);
   });
 }
 
@@ -1001,7 +1082,11 @@ export function showMapClick(x: number, y: number): void {
   const startTime = performance.now();
   const duration = 500;
   
+  const gen = animGeneration;
   function step(now: number) {
+    if (gen !== animGeneration || ping.destroyed) {
+      return;
+    }
     const elapsed = now - startTime;
     const progress = Math.min(elapsed / duration, 1);
     
@@ -1010,12 +1095,12 @@ export function showMapClick(x: number, y: number): void {
     ping.alpha = 1 - (progress * progress); // non-linear fade
     
     if (progress < 1) {
-      requestAnimationFrame(step);
+      scheduleRaf(step);
     } else {
       ping.destroy();
     }
   }
-  requestAnimationFrame(step);
+  scheduleRaf(step);
 }
 
 /**
@@ -1041,7 +1126,12 @@ export async function animateRobberInterception(playerIndex: number, speedMs: nu
       const targetY = pToken.y;
       const startTime = performance.now();
 
+      const gen = animGeneration;
       function step(now: number) {
+        if (gen !== animGeneration || robber.destroyed) {
+          resolve();
+          return;
+        }
         const elapsed = now - startTime;
         const progress = Math.min(elapsed / speedMs, 1);
 
@@ -1053,12 +1143,16 @@ export async function animateRobberInterception(playerIndex: number, speedMs: nu
         if (nextTex) robber.texture = nextTex;
 
         if (progress < 1) {
-          requestAnimationFrame(step);
+          scheduleRaf(step);
         } else {
           const clubTex = (Sprite.from(`${authenticBasePath}/robber/club_left.png`) as any)?.texture;
           if (clubTex) robber.texture = clubTex;
 
-          setTimeout(() => {
+          scheduleTimeout(() => {
+            if (gen !== animGeneration || mapContainer.destroyed) {
+              resolve();
+              return;
+            }
             const flash = new Graphics();
             flash.circle(0, 0, 15);
             flash.fill({ color: 0xe74c3c, alpha: 0.6 });
@@ -1066,15 +1160,15 @@ export async function animateRobberInterception(playerIndex: number, speedMs: nu
             flash.y = targetY;
             mapContainer.addChild(flash);
 
-            setTimeout(() => {
-              flash.destroy();
-              robber.destroy();
+            scheduleTimeout(() => {
+              if (!flash.destroyed) flash.destroy();
+              if (!robber.destroyed) robber.destroy();
               resolve();
             }, 250);
           }, 200);
         }
       }
-      requestAnimationFrame(step);
+      scheduleRaf(step);
     });
     return;
   }
@@ -1103,7 +1197,12 @@ export async function animateRobberInterception(playerIndex: number, speedMs: nu
     const targetY = pToken.y;
     const startTime = performance.now();
     
+    const gen = animGeneration;
     function step(now: number) {
+      if (gen !== animGeneration || robber.destroyed) {
+        resolve();
+        return;
+      }
       const elapsed = now - startTime;
       const progress = Math.min(elapsed / speedMs, 1);
       
@@ -1111,8 +1210,12 @@ export async function animateRobberInterception(playerIndex: number, speedMs: nu
       robber.y = startY + (targetY - startY) * progress;
       
       if (progress < 1) {
-        requestAnimationFrame(step);
+        scheduleRaf(step);
       } else {
+        if (mapContainer.destroyed) {
+          resolve();
+          return;
+        }
         const flashGraphic = new Graphics();
         flashGraphic.circle(0, 0, 30);
         flashGraphic.fill({ color: 0xe74c3c, alpha: 0.5 });
@@ -1122,20 +1225,24 @@ export async function animateRobberInterception(playerIndex: number, speedMs: nu
         
         let flashStartTime = performance.now();
         function fadeFlash(fNow: number) {
+          if (gen !== animGeneration || flashGraphic.destroyed) {
+            resolve();
+            return;
+          }
           const fElapsed = fNow - flashStartTime;
           const fProgress = Math.min(fElapsed / 300, 1);
           flashGraphic.alpha = 0.5 * (1 - fProgress);
           if (fProgress < 1) {
-            requestAnimationFrame(fadeFlash);
+            scheduleRaf(fadeFlash);
           } else {
-            flashGraphic.destroy();
-            robber.destroy();
+            if (!flashGraphic.destroyed) flashGraphic.destroy();
+            if (!robber.destroyed) robber.destroy();
             resolve();
           }
         }
-        requestAnimationFrame(fadeFlash);
+        scheduleRaf(fadeFlash);
       }
     }
-    requestAnimationFrame(step);
+    scheduleRaf(step);
   });
 }

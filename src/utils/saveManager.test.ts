@@ -131,6 +131,13 @@ describe('saveManager', () => {
       gameState: { phase: 'game-over' }
     }));
     expect(loadAutoSave()).toBeNull();
+
+    localStorage.setItem(AUTOSAVE_STORAGE_KEY, JSON.stringify({
+      ...mockSaveData,
+      version: 99,
+    }));
+    expect(loadAutoSave()).toBeNull();
+    expect(localStorage.getItem(AUTOSAVE_STORAGE_KEY)).toBeNull();
   });
 
   it('resolves campaign ID properly from name or id', () => {
@@ -146,6 +153,7 @@ describe('saveManager', () => {
   });
 
   it('exports save data to file', () => {
+    vi.useFakeTimers();
     const createObjectURLMock = vi.fn().mockReturnValue('blob:test');
     const revokeObjectURLMock = vi.fn();
     const clickMock = vi.fn();
@@ -161,16 +169,23 @@ describe('saveManager', () => {
       click: clickMock,
     } as any);
 
-    exportSaveToFile(mockSaveData);
+    try {
+      exportSaveToFile(mockSaveData);
 
-    expect(createObjectURLMock).toHaveBeenCalled();
-    expect(clickMock).toHaveBeenCalled();
-    expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:test');
+      expect(createObjectURLMock).toHaveBeenCalled();
+      expect(clickMock).toHaveBeenCalled();
+      expect(revokeObjectURLMock).not.toHaveBeenCalled();
 
-    createElementSpy.mockRestore();
+      vi.advanceTimersByTime(1000);
+      expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:test');
+    } finally {
+      createElementSpy.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('exports replay data to file', () => {
+    vi.useFakeTimers();
     const createObjectURLMock = vi.fn().mockReturnValue('blob:replay');
     const revokeObjectURLMock = vi.fn();
     const clickMock = vi.fn();
@@ -186,20 +201,26 @@ describe('saveManager', () => {
       click: clickMock,
     } as any);
 
-    exportReplayToFile({
-      version: '1.0.0',
-      commitHash: 'abc',
-      campaignId: 'qol_improved',
-      rules: TEST_BASE_GAME_RULES,
-      startingState: mockGameState,
-      steps: [],
-      endStateHash: 'xyz',
-    });
+    try {
+      exportReplayToFile({
+        version: '1.0.0',
+        commitHash: 'abc',
+        campaignId: 'qol_improved',
+        rules: TEST_BASE_GAME_RULES,
+        startingState: mockGameState,
+        steps: [],
+        endStateHash: 'xyz',
+      });
 
-    expect(createObjectURLMock).toHaveBeenCalled();
-    expect(clickMock).toHaveBeenCalled();
-    expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:replay');
+      expect(createObjectURLMock).toHaveBeenCalled();
+      expect(clickMock).toHaveBeenCalled();
+      expect(revokeObjectURLMock).not.toHaveBeenCalled();
 
-    createElementSpy.mockRestore();
+      vi.advanceTimersByTime(1000);
+      expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:replay');
+    } finally {
+      createElementSpy.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,9 +1,25 @@
 /// <reference types="vitest" />
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { execSync } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+
+function resolveBuildVersionStamp(): string {
+  let sha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || '';
+  if (!sha) {
+    try {
+      sha = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+        .toString()
+        .trim();
+    } catch {
+      sha = 'dev';
+    }
+  }
+  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  return `${sha} · ${stamp}`;
+}
 
 function collectRelativeFiles(baseDir: string, currentDir = baseDir): string[] {
   if (!fs.existsSync(currentDir)) return [];
@@ -38,6 +54,7 @@ function fastlanePwaPlugin(): Plugin {
       const precacheUrls: string[] = ['/'];
       const mediaUrls: string[] = [];
       const hash = crypto.createHash('sha256');
+      const mediaHash = crypto.createHash('sha256');
 
       for (const relUrl of allFiles) {
         if (relUrl === '/sw.js') continue;
@@ -46,22 +63,29 @@ function fastlanePwaPlugin(): Plugin {
           relUrl.startsWith('/assets/chars/') ||
           relUrl.startsWith('/assets/raw_images/');
 
+        const diskPath = path.join(outDir, relUrl.slice(1));
         if (isDeferredMedia) {
           mediaUrls.push(relUrl);
+          mediaHash.update(relUrl);
+          mediaHash.update(fs.readFileSync(diskPath));
         } else {
           precacheUrls.push(relUrl);
-          const diskPath = path.join(outDir, relUrl.slice(1));
           hash.update(relUrl);
           hash.update(fs.readFileSync(diskPath));
         }
       }
 
       const buildHash = hash.digest('hex').slice(0, 12);
+      const mediaHashDigest = mediaHash.digest('hex').slice(0, 12);
       let swSource = fs.readFileSync(swPath, 'utf8');
       swSource = swSource
         .replace(
           /\/\* __FASTLANE_BUILD_HASH__ \*\/ '[^']*'/,
           () => JSON.stringify(buildHash)
+        )
+        .replace(
+          /\/\* __FASTLANE_MEDIA_HASH__ \*\/ '[^']*'/,
+          () => JSON.stringify(mediaHashDigest)
         )
         .replace(
           /\/\* __FASTLANE_PRECACHE_URLS__ \*\/ \[[\s\S]*?\]/,
@@ -79,6 +103,9 @@ function fastlanePwaPlugin(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: {
+    __APP_VERSION_STAMP__: JSON.stringify(resolveBuildVersionStamp()),
+  },
   plugins: [
     react(),
     fastlanePwaPlugin(),

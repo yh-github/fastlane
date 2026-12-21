@@ -14,6 +14,7 @@ import type { GameEvent } from '../engine/gameState';
 import { Random } from '../utils/rng';
 import { canEnterBuilding } from '../engine/buildingRules';
 import type { ReplayData, EngineDecision, ReplayContext } from '../engine/replayTypes';
+import type { ControllerAction } from '../engine/gameController';
 import { calculateStatDiffsAndAnimate, type AppStatus, type LogEntry } from './gameEngine';
 import type { ActiveModal } from '../types/modal';
 
@@ -106,6 +107,16 @@ export function useGameEngine(
     setLogs(prev => [...prev.slice(-9999), { week: weekOverride ?? gameStateRef.current?.turn ?? 1, event, playerId }]);
   }, []);
 
+  const recordReplayAction = useCallback((action: ControllerAction, engineDecisions: EngineDecision[] = []) => {
+    if (!replayDataRef.current) return;
+    if (!replayDataRef.current.steps) replayDataRef.current.steps = [];
+    replayDataRef.current.steps.push({
+      turn: gameStateRef.current?.turn ?? 1,
+      action,
+      engineDecisions
+    });
+  }, []);
+
   const triggerRobberyNotificationAndAnim = async (
     robbedPlayer: PlayerState,
     preRobberyMoney: number,
@@ -178,20 +189,23 @@ export function useGameEngine(
       const replayCtx: ReplayContext = { outDecisions: turnEndDecisions };
       const isForced = !!currentState.debugQueue?.some(e => e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId));
       player = processStreetRobbery(player, currentBuilding, currentState.turn, rng, campaign, replayCtx, isForced, currentState.rules);
-
-      if (isForced) {
-        setGameState(prev => prev ? {
-          ...prev,
-          debugQueue: (prev.debugQueue || []).filter(e => !(e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId)))
-        } : prev);
+      if (player.money < preRobberyMoney) {
+        player = { ...player, newspaperHeadline: { key: 'newspaper.robbery' } };
       }
-
-      await triggerRobberyNotificationAndAnim(player, preRobberyMoney, preRobberyHappiness, preRobberyMental, currentBuilding || '');
 
       const newPlayers = [...updatedPlayers];
       newPlayers[activePlayerIndex] = player;
       updatedPlayers = newPlayers;
-      setGameState(prev => prev ? { ...prev, players: updatedPlayers, rngState: rng.getState() } : prev);
+      setGameState(prev => prev ? {
+        ...prev,
+        players: updatedPlayers,
+        rngState: rng.getState(),
+        ...(isForced ? {
+          debugQueue: (prev.debugQueue || []).filter(e => !(e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId)))
+        } : {})
+      } : prev);
+
+      await triggerRobberyNotificationAndAnim(player, preRobberyMoney, preRobberyHappiness, preRobberyMental, currentBuilding || '');
     }
 
     if (player.position !== homeNodeId) {
@@ -275,15 +289,21 @@ export function useGameEngine(
     const currentState = gameStateRef.current;
 
     if (payload.type === 'end-turn') {
-      let updatedPlayers = [...currentState.players];
-      // Zero out the remaining hours before running home
-      updatedPlayers[activePlayerIndex] = { ...updatedPlayers[activePlayerIndex], hoursRemaining: 0 };
-      setGameState({ ...currentState, players: updatedPlayers });
-      
-      // Allow a brief moment for the UI to update the hour counter to 0 before animating
-      await new Promise(r => setTimeout(r, 100));
+      if (isMovingRef.current) return;
+      isMovingRef.current = true;
+      try {
+        let updatedPlayers = [...currentState.players];
+        // Zero out the remaining hours before running home
+        updatedPlayers[activePlayerIndex] = { ...updatedPlayers[activePlayerIndex], hoursRemaining: 0 };
+        setGameState({ ...currentState, players: updatedPlayers });
 
-      await endTurnSequence(updatedPlayers);
+        // Allow a brief moment for the UI to update the hour counter to 0 before animating
+        await new Promise(r => setTimeout(r, 100));
+
+        await endTurnSequence(updatedPlayers);
+      } finally {
+        isMovingRef.current = false;
+      }
       return;
     }
 
@@ -310,15 +330,14 @@ export function useGameEngine(
           const replayCtx: ReplayContext = { outDecisions };
           const isForced = !!currentState.debugQueue?.some(e => e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId));
           player = processStreetRobbery(player, currentBuilding, currentState.turn, rng, campaign, replayCtx, isForced, currentState.rules);
-
-          if (isForced) {
-            setGameState(prev => prev ? {
-              ...prev,
-              debugQueue: (prev.debugQueue || []).filter(e => !(e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId)))
-            } : prev);
+          if (player.money < preRobberyMoney) {
+            player = { ...player, newspaperHeadline: { key: 'newspaper.robbery' } };
           }
 
-          delete player.turnFlags?.enteredBuildingThisTurn;
+          if (player.turnFlags) {
+            const { enteredBuildingThisTurn: _e, ...restFlags } = player.turnFlags;
+            player.turnFlags = restFlags;
+          }
           updatedPlayers[activePlayerIndex] = player;
 
           if (replayDataRef.current) {
@@ -330,11 +349,20 @@ export function useGameEngine(
             });
           }
 
+          setGameState(prev => prev ? {
+            ...prev,
+            rngState: rng.getState(),
+            players: updatedPlayers,
+            ...(isForced ? {
+              debugQueue: (prev.debugQueue || []).filter(e => !(e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId)))
+            } : {})
+          } : prev);
+
           await triggerRobberyNotificationAndAnim(player, preRobberyMoney, preRobberyHappiness, preRobberyMental, currentBuilding || '');
-          setGameState(prev => prev ? { ...prev, rngState: rng.getState(), players: updatedPlayers } : prev);
         }
       } else if (currentState.rules.reenterCurrentLocationCost && player.turnFlags?.enteredBuildingThisTurn) {
-        delete player.turnFlags.enteredBuildingThisTurn;
+        const { enteredBuildingThisTurn: _e, ...restFlags } = player.turnFlags;
+        player.turnFlags = restFlags;
         updatedPlayers[activePlayerIndex] = player;
         setGameState(prev => prev ? { ...prev, players: updatedPlayers } : prev);
       }
@@ -386,6 +414,8 @@ export function useGameEngine(
           }
           if (player.turnFlags && destNode?.buildingId) {
             player.turnFlags = { ...player.turnFlags, enteredBuildingThisTurn: destNode.buildingId };
+            updatedPlayers[activePlayerIndex] = player;
+            setGameState(prev => prev ? { ...prev, players: prev.players.map((p, idx) => idx === activePlayerIndex ? player : p) } : prev);
           }
           openModal({ type: 'building' });
         }
@@ -411,12 +441,8 @@ export function useGameEngine(
           const replayCtx: ReplayContext = { outDecisions };
           const isForced = !!currentState.debugQueue?.some(e => e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId));
           player = processStreetRobbery(player, currentBuilding, currentState.turn, rng, campaign, replayCtx, isForced, currentState.rules);
-          
-          if (isForced) {
-            setGameState(prev => prev ? {
-              ...prev,
-              debugQueue: (prev.debugQueue || []).filter(e => !(e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId)))
-            } : prev);
+          if (player.money < preRobberyMoney) {
+            player = { ...player, newspaperHeadline: { key: 'newspaper.robbery' } };
           }
 
           delete player.turnFlags?.enteredBuildingThisTurn;
@@ -431,9 +457,19 @@ export function useGameEngine(
           }
           moveRecorded = true;
 
+          // Commit robbed state immediately so backgrounding/autosave during modal cannot restore pre-robbery cash
+          const robbedPlayers = [...updatedPlayers];
+          robbedPlayers[activePlayerIndex] = player;
+          setGameState(prev => prev ? {
+            ...prev,
+            rngState: rng.getState(),
+            players: robbedPlayers,
+            ...(isForced ? {
+              debugQueue: (prev.debugQueue || []).filter(e => !(e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId)))
+            } : {})
+          } : prev);
+
           await triggerRobberyNotificationAndAnim(player, preRobberyMoney, preRobberyHappiness, preRobberyMental, currentBuilding || '');
-          // Save the RNG state back since we used it!
-          setGameState(prev => prev ? { ...prev, rngState: rng.getState() } : prev);
         }
         
         let pRef = { ...player };
@@ -572,7 +608,7 @@ export function useGameEngine(
 
           setGameState(prev => {
             if (!prev) return prev;
-            return { ...prev, players: updatedPlayers };
+            return { ...prev, players: prev.players.map((p, idx) => idx === activePlayerIndex ? player : p) };
           });
           
           if (player.hoursRemaining <= 0) {
@@ -601,104 +637,99 @@ export function useGameEngine(
       return;
     }
 
-    let resultActionLog: GameEvent | GameEvent[] | undefined = undefined;
+    const prevState = gameStateRef.current;
+    if (!prevState) return undefined;
 
-    setGameState(prevState => {
-      if (!prevState) return prevState;
+    const updatedPlayers = [...prevState.players];
+    const oldPlayer = { ...updatedPlayers[activePlayerIndex] };
+    const rng = new Random(prevState.rngState);
 
-      let updatedPlayers = [...prevState.players];
-      let oldPlayer = { ...updatedPlayers[activePlayerIndex] };
-      const rng = new Random(prevState.rngState);
-      
-      const { updatedPlayer: player, actionLog, updatedPawnShopItemsForSale, outEngineDecisions } = gameReducer(
-        oldPlayer,
-        payload as GameAction,
-        {
-          campaign: campaign!,
-          rules: prevState.rules,
-          turn: prevState.turn,
-          economicIndex: prevState.economicIndex,
-          rng,
-          state: prevState
-        }
-      );
-
-      if (replayDataRef.current) {
-        if (!replayDataRef.current.steps) replayDataRef.current.steps = [];
-        replayDataRef.current.steps.push({
-          turn: prevState.turn,
-          action: payload,
-          engineDecisions: outEngineDecisions || []
-        });
+    const { updatedPlayer: player, actionLog, updatedPawnShopItemsForSale, outEngineDecisions } = gameReducer(
+      oldPlayer,
+      payload as GameAction,
+      {
+        campaign: campaign!,
+        rules: prevState.rules,
+        turn: prevState.turn,
+        economicIndex: prevState.economicIndex,
+        rng,
+        state: prevState
       }
+    );
 
-      resultActionLog = actionLog;
+    updatedPlayers[activePlayerIndex] = player;
 
-      // UI Side Effects
-      if (payload.type === 'buy' && payload.itemId === 'newspaper') {
-        if (player.money < oldPlayer.money) {
-          openModal({ type: 'newspaper' });
-        }
-      } else if (payload.type === 'buy' && player.inventory.appliances.length > oldPlayer.inventory.appliances.length) {
-        if (prevState.rules.enableAnimations) {
-          triggerAnim('item', '📦', { targetId: 'btn-inventory' });
-        }
+    const newState = { ...prevState, players: updatedPlayers, rngState: rng.getState() };
+    if (updatedPawnShopItemsForSale) {
+      newState.pawnShopItemsForSale = updatedPawnShopItemsForSale;
+    }
+    setGameState(newState);
+
+    if (replayDataRef.current) {
+      if (!replayDataRef.current.steps) replayDataRef.current.steps = [];
+      replayDataRef.current.steps.push({
+        turn: prevState.turn,
+        action: payload,
+        engineDecisions: outEngineDecisions || []
+      });
+    }
+
+    // UI Side Effects
+    if (payload.type === 'buy' && payload.itemId === 'newspaper') {
+      if (player.money < oldPlayer.money) {
+        openModal({ type: 'newspaper' });
       }
+    } else if (payload.type === 'buy' && player.inventory.appliances.length > oldPlayer.inventory.appliances.length) {
+      if (prevState.rules.enableAnimations) {
+        triggerAnim('item', '📦', { targetId: 'btn-inventory' });
+      }
+    }
 
-      // Process explicit diffs and attach to log
-      if (actionLog) {
-        const logsArray = Array.isArray(actionLog) ? actionLog : [actionLog];
-        const diffStr = calculateStatDiffsAndAnimate(player, oldPlayer, prevState.rules, triggerAnim);
-        
-        for (const log of logsArray) {
-          if (
-            log.key === 'action.job.mistake' ||
-            log.key === 'action.education.mistake' ||
-            log.key === 'action.education.failedCourse' ||
-            log.key === 'action.job.firedMistakes' ||
-            log.key === 'action.rent.renegotiateMistake'
-          ) {
-            if (triggerScreenShake) triggerScreenShake(500);
-            if (prevState.rules.enableAnimations) {
-              let sourceId: string | undefined = undefined;
-              if (payload.type === 'study' && payload.degreeId) {
-                sourceId = `study-${payload.degreeId}`;
-              } else if (payload.type === 'work') {
-                sourceId = payload.mode ? `work-mode-${payload.mode}` : (payload.jobId ? `work-${payload.jobId}` : 'btn-work');
-              }
-              const animText = log.key === 'action.education.failedCourse' ? '❌ COURSE FAILED!' : '💥 MISTAKE!';
-              triggerAnim('text', animText, { customClass: 'anim-mistake', sourceId });
+    // Process explicit diffs and attach to log
+    if (actionLog) {
+      const logsArray = Array.isArray(actionLog) ? actionLog : [actionLog];
+      const diffStr = calculateStatDiffsAndAnimate(player, oldPlayer, prevState.rules, triggerAnim);
+
+      for (const log of logsArray) {
+        if (
+          log.key === 'action.job.mistake' ||
+          log.key === 'action.education.mistake' ||
+          log.key === 'action.education.failedCourse' ||
+          log.key === 'action.job.firedMistakes' ||
+          log.key === 'action.rent.renegotiateMistake'
+        ) {
+          if (triggerScreenShake) triggerScreenShake(500);
+          if (prevState.rules.enableAnimations) {
+            let sourceId: string | undefined = undefined;
+            if (payload.type === 'study' && payload.degreeId) {
+              sourceId = `study-${payload.degreeId}`;
+            } else if (payload.type === 'work') {
+              sourceId = payload.mode ? `work-mode-${payload.mode}` : (payload.jobId ? `work-${payload.jobId}` : 'btn-work');
             }
-          } else if (log.key?.startsWith('action.job.innovateCap')) {
-            if (prevState.rules.enableAnimations) {
-              let sourceId: string | undefined = undefined;
-              if (payload.type === 'work') {
-                sourceId = payload.mode ? `work-mode-${payload.mode}` : (payload.jobId ? `work-${payload.jobId}` : 'btn-work');
-              }
-              triggerAnim('text', '💡 INNOVATION!', { customClass: 'anim-breakthrough', sourceId });
+            const animText = log.key === 'action.education.failedCourse' ? '❌ COURSE FAILED!' : '💥 MISTAKE!';
+            triggerAnim('text', animText, { customClass: 'anim-mistake', sourceId });
+          }
+        } else if (log.key?.startsWith('action.job.innovateCap')) {
+          if (prevState.rules.enableAnimations) {
+            let sourceId: string | undefined = undefined;
+            if (payload.type === 'work') {
+              sourceId = payload.mode ? `work-mode-${payload.mode}` : (payload.jobId ? `work-${payload.jobId}` : 'btn-work');
             }
+            triggerAnim('text', '💡 INNOVATION!', { customClass: 'anim-breakthrough', sourceId });
           }
         }
-
-        logsArray.forEach((log, index) => {
-          let finalActionLog: GameEvent = { ...log, params: { ...log.params } };
-          if (index === 0 && diffStr) {
-            finalActionLog.params = { ...finalActionLog.params, diff: diffStr };
-          }
-          addLog(finalActionLog, prevState.turn, player.id);
-        });
       }
 
-      updatedPlayers[activePlayerIndex] = player;
-      
-      const newState = { ...prevState, players: updatedPlayers, rngState: rng.getState() };
-      if (updatedPawnShopItemsForSale) {
-        newState.pawnShopItemsForSale = updatedPawnShopItemsForSale;
-      }
-      return newState;
-    });
+      logsArray.forEach((log, index) => {
+        const finalActionLog: GameEvent = { ...log, params: { ...log.params } };
+        if (index === 0 && diffStr) {
+          finalActionLog.params = { ...finalActionLog.params, diff: diffStr };
+        }
+        addLog(finalActionLog, prevState.turn, player.id);
+      });
+    }
 
-    return resultActionLog;
+    return actionLog;
     // We intentionally do NOT auto-end the turn when hours drop to 0.
     // The player may still perform 0-cost actions (like buying items) while in the building.
     // Their turn will end when they attempt to move (leave the location).
@@ -746,17 +777,19 @@ export function useGameEngine(
 
     const hasSeenWeekend = gameState?.players[activePlayerIndex]?.turnFlags?.hasSeenWeekend;
     if (gameState?.phase === 'playing' && gameState.players[activePlayerIndex]?.isAi && hasSeenWeekend) {
+      let cancelled = false;
       const runAi = async () => {
         setIsAnimating(true);
         
         // Pulse the AI character to draw attention before they start moving
         await pulsePlayer(activePlayerIndex);
+        if (cancelled) return;
         
         let maxLoops = 20;
         const initialTurn = gameStateRef.current!.turn;
         const aiPlayerId = gameStateRef.current!.players[activePlayerIndex]?.id;
         
-        while (maxLoops > 0) {
+        while (maxLoops > 0 && !cancelled) {
           let stateSnapshot = gameStateRef.current!;
           
           if (stateSnapshot.turn !== initialTurn) break; // Turn advanced, break out
@@ -797,9 +830,12 @@ export function useGameEngine(
               else closeModal();
             }
           });
+          if (cancelled) break;
 
           await handleAction(actions[0]);
+          if (cancelled) break;
           await new Promise(r => setTimeout(r, 600)); // slightly longer delay for visual pathfinding feedback
+          if (cancelled) break;
 
           // If the turn ended via the action (e.g. movement ran out of hours), stop
           let currentSnapshot = gameStateRef.current!;
@@ -811,9 +847,14 @@ export function useGameEngine(
           maxLoops--;
         }
         
-        setIsAnimating(false);
+        if (!cancelled) {
+          setIsAnimating(false);
+        }
       };
       runAi();
+      return () => {
+        cancelled = true;
+      };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState?.phase, activePlayerIndex, gameState?.players[activePlayerIndex]?.turnFlags?.hasSeenWeekend]);
@@ -831,6 +872,7 @@ export function useGameEngine(
     handleAction,
     handleNodeClick,
     addLog,
+    recordReplayAction,
     replayData: replayDataRef.current,
     streetRobberyNotice,
     setStreetRobberyNotice,

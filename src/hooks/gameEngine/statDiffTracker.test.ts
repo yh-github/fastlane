@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import i18n from '../../i18n';
 import { calculateStatDiffsAndAnimate } from './statDiffTracker';
 import type { PlayerState, GameRules } from '../../engine/gameState';
 
@@ -13,8 +14,11 @@ describe('calculateStatDiffsAndAnimate', () => {
     document.body.innerHTML = '';
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     document.body.innerHTML = '';
+    if (i18n.language !== 'en') {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('triggers positive animation and targets home-mess-bar when mess decreases in Home GUI', () => {
@@ -105,6 +109,31 @@ describe('calculateStatDiffsAndAnimate', () => {
     expect(triggerNeg).toHaveBeenCalledWith('text', '-1 Max 💪', {
       targetId: 'stat-physical',
       customClass: 'anim-negative',
+    });
+  });
+
+  it('uses localized stat diff labels when language is switched to Hebrew', async () => {
+    await i18n.changeLanguage('he');
+    const oldPlayer = {
+      happiness: 10,
+      physicalConditionMax: 50,
+      mess: 5,
+    } as PlayerState;
+    const newPlayer = {
+      happiness: 15,
+      physicalConditionMax: 51,
+      mess: 8,
+    } as PlayerState;
+    const triggerAnim = vi.fn();
+
+    const diffStr = calculateStatDiffsAndAnimate(newPlayer, oldPlayer, defaultRules, triggerAnim);
+
+    expect(diffStr).toContain('+5 אושר');
+    expect(diffStr).toContain('+1 מקסימום גופני');
+    expect(diffStr).toContain('+3 בלגן');
+    expect(triggerAnim).toHaveBeenCalledWith('text', '+1 מקס׳ 💪', {
+      targetId: 'stat-physical',
+      customClass: 'anim-positive',
     });
   });
 });
