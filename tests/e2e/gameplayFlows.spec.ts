@@ -110,9 +110,10 @@ test.describe('Headless E2E Multi-Turn Gameplay Flows', () => {
     await expect(weekendScreen).toBeVisible({ timeout: 5000 });
     await expect(weekendScreen).toContainText(/Weekend|סוף שבוע/i);
 
-    // 11. Click Start Week 2 on Weekend Screen (lock in if interactive)
-    const lockInBtn = page.getByRole('button', { name: /Lock In Weekend|נעל סוף שבוע/i });
+    // 11. Click Start Week 2 on Weekend Screen (wait for anti-accidental-click arming delay if in selection mode)
+    const lockInBtn = page.locator('[data-testid="btn-lock-in-weekend"]');
     if (await lockInBtn.isVisible()) {
+      await expect(lockInBtn).toBeEnabled({ timeout: 3000 });
       await lockInBtn.click();
     }
 
@@ -176,8 +177,9 @@ test.describe('Headless E2E Multi-Turn Gameplay Flows', () => {
       }
 
       await expect(weekendScreen).toBeVisible({ timeout: 5000 });
-      const lockIn3Btn = page.getByRole('button', { name: /Lock In Weekend|נעל סוף שבוע/i });
+      const lockIn3Btn = page.locator('[data-testid="btn-lock-in-weekend"]');
       if (await lockIn3Btn.isVisible()) {
+        await expect(lockIn3Btn).toBeEnabled({ timeout: 3000 });
         await lockIn3Btn.click();
       }
       const startWeek3Btn = page.locator('.weekend-screen button').filter({ hasText: /Start Week|התחל שבוע/i }).first();

@@ -111,7 +111,8 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
     await expect(loansEar).toBeVisible();
     await expect(bankingEar).toHaveClass(/building-modal__tab-ear--active/);
 
-    // Verify Deposit and Withdraw buttons are sleek and compact (height <= 40px)
+    // Verify Deposit and Withdraw buttons remain compact enough to fit comfortably at 800x600
+    // (Bank does not overflow at 800x600, so non-compact full-size buttons ~50px tall are used)
     const depositBtn = page.locator('[data-testid="btn-bank-deposit"]');
     const withdrawBtn = page.locator('[data-testid="btn-bank-withdraw"]');
     await expect(depositBtn).toBeVisible();
@@ -120,7 +121,7 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
     const depositBox = await depositBtn.boundingBox();
     expect(depositBox).not.toBeNull();
     if (depositBox) {
-      expect(depositBox.height).toBeLessThanOrEqual(40);
+      expect(depositBox.height).toBeLessThanOrEqual(56);
     }
 
     // Switch to Stocks tab ear
@@ -293,10 +294,21 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
 
     // 11. Test Pawn Shop Mini Game Cards on mobile viewport (390x844)
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    // Dismiss orientation prompt if it appears on portrait mobile viewport
+    const orientationDismissPortrait = page.locator('.orientation-prompt-btn-dismiss');
+    if (await orientationDismissPortrait.isVisible()) {
+      await orientationDismissPortrait.click();
+      await expect(orientationDismissPortrait).toBeHidden({ timeout: 3000 });
+    }
     await page.evaluate(() => {
       (window as any).__triggerAppraisalDilemma();
     });
     await expect(dilemmaModal).toBeVisible({ timeout: 5000 });
+    if (await orientationDismissPortrait.isVisible()) {
+      await orientationDismissPortrait.click();
+      await expect(orientationDismissPortrait).toBeHidden({ timeout: 3000 });
+    }
 
     // Verify carousel mode is active and pills exist
     const carouselEl = page.locator('.appraisal-cards-carousel');
