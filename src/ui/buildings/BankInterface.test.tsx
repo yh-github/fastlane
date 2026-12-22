@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { BankInterface, StockTradeRow } from "./BankInterface";
+import { BankInterface } from "./BankInterface";
+import { StockTradeRow } from "./bank/StockTradeRow";
 
 describe("BankInterface", () => {
   it('StockTradeRow displays softly disabled explanation modal when buying with insufficient funds or selling with 0 shares', () => {

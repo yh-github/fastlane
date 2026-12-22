@@ -179,14 +179,14 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
   - `src/engine/actions/financeActions.ts`: Handles `bank_transaction` (deposit/withdraw), `take_loan`, `pay_loan`, `buy_stock`, `sell_stock`.
   - `src/engine/turn/housingAndLoanPhase.ts`: Loan payment deadline tracking (week 4 reminder, week 1 default penalties).
   - `src/engine/economyEngine.ts`: Stock price fluctuation based on economic trend, dividend payouts.
-  - `src/ui/buildings/BankInterface.tsx`: Bank teller interface, loan application wizard, stock broker trading desk.
+  - `src/ui/buildings/BankInterface.tsx`: Bank teller interface, loan application wizard, stock broker trading desk. Its dialogs and stock rows live in `src/ui/buildings/bank/`.
   - `campaigns/classic_1990/stocks.json`: Stock definitions (T-Bills, Blue Chip, Penny Stocks, Volatility factors).
 
 ### 3.6 Pawn Shop & Forfeiture System
 - **Files to Change**:
   - `src/engine/actions/pawnActions.ts`: Handles `pawn_item`, `redeem_item`, `buy_pawn_item`.
   - `src/engine/turn/pawnTurnPhase.ts`: Checks pawned items past 3 turns and forfeits them to `pawnShopItemsForSale`.
-  - `src/ui/buildings/PawnShop.tsx`: Pawn shop UI for appraisal, redemption slips, second-hand clearance rack.
+  - `src/ui/buildings/PawnShop.tsx`: The pawn shop's two tabs. Its sections live in `src/ui/buildings/pawn/`: weekly and forfeited stock, junk bins, curios, and the pawn and redeem lists. All lists share `PawnItemRow`.
 
 ### 3.7 Health, Physical & Mental Wellbeing, Mess & Social
 - **Files to Change**:
