@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildAdjacencyMap, findShortestPath, getReachableNodes, buildEdgeWaypointMap, calculateTravelHours } from './pathfinding';
-import type { MapNode } from '../engine/dataLoader';
+import type { MapNode } from './dataLoader';
 
 describe('Pathfinding', () => {
   const nodes: MapNode[] = [

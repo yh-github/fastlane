@@ -6,7 +6,7 @@ import { createMockCampaign, createTestGameState } from '../engine/testFactories
 import type { GameState, PlayerState } from '../engine/gameState';
 import * as mapRenderer from '../graphics/mapRenderer';
 import * as aiEngine from '../engine/aiEngine';
-import * as aiTranslator from '../engine/aiTranslator';
+import * as aiPacing from './gameEngine/aiPacing';
 import * as turnProcessor from '../engine/turnProcessor';
 
 vi.mock('../graphics/mapRenderer', () => ({
@@ -22,7 +22,7 @@ vi.mock('../engine/aiEngine', async (importOriginal) => ({
   executeAITurn: vi.fn(),
 }));
 
-vi.mock('../engine/aiTranslator', () => ({
+vi.mock('./gameEngine/aiPacing', () => ({
   simulateActionVisuals: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -90,7 +90,6 @@ describe('useGameEngine', () => {
       {
         ...campaign.config.gameRules,
         turnStartAtHome: false,
-        guiStyle: 'generated',
         ...ruleOverrides,
       }
     );
@@ -126,7 +125,7 @@ describe('useGameEngine', () => {
     const triggerAnim = vi.fn();
 
     const { result } = renderHook(() =>
-      useGameEngine(campaign, initialState, triggerAnim, setIsAnimating, false, openModal, closeModal)
+      useGameEngine(campaign, initialState, campaign.config.gameRules, triggerAnim, setIsAnimating, false, openModal, closeModal)
     );
 
     await act(async () => {
@@ -163,7 +162,7 @@ describe('useGameEngine', () => {
     const closeModal = vi.fn();
 
     const { result } = renderHook(() =>
-      useGameEngine(campaign, initialState, vi.fn(), vi.fn(), false, openModal, closeModal)
+      useGameEngine(campaign, initialState, campaign.config.gameRules, vi.fn(), vi.fn(), false, openModal, closeModal)
     );
 
     closeModal.mockClear();
@@ -191,7 +190,7 @@ describe('useGameEngine', () => {
     const initialState = makeState(campaign, { hoursRemaining: 10 });
 
     const { result } = renderHook(() =>
-      useGameEngine(campaign, initialState, vi.fn(), vi.fn(), false, vi.fn(), vi.fn())
+      useGameEngine(campaign, initialState, campaign.config.gameRules, vi.fn(), vi.fn(), false, vi.fn(), vi.fn())
     );
 
     const callsBefore = vi.mocked(turnProcessor.processTurnStart).mock.calls.length;
@@ -222,7 +221,7 @@ describe('useGameEngine', () => {
 
     const setIsAnimating = vi.fn();
     const { unmount } = renderHook(() =>
-      useGameEngine(campaign, initialState, vi.fn(), setIsAnimating, false, vi.fn(), vi.fn())
+      useGameEngine(campaign, initialState, campaign.config.gameRules, vi.fn(), setIsAnimating, false, vi.fn(), vi.fn())
     );
 
     expect(mapRenderer.pulsePlayer).toHaveBeenCalledTimes(1);
@@ -237,7 +236,7 @@ describe('useGameEngine', () => {
     });
 
     expect(aiEngine.executeAITurn).not.toHaveBeenCalled();
-    expect(aiTranslator.simulateActionVisuals).not.toHaveBeenCalled();
+    expect(aiPacing.simulateActionVisuals).not.toHaveBeenCalled();
   });
 
   it('ends the AI turn even when the planner never runs out of ideas', async () => {
@@ -247,7 +246,7 @@ describe('useGameEngine', () => {
     vi.mocked(aiEngine.executeAITurn).mockReturnValue([{ type: 'buy', itemId: 'color_tv' } as any]);
 
     const { result, unmount } = renderHook(() =>
-      useGameEngine(campaign, initialState, vi.fn(), vi.fn(), false, vi.fn(), vi.fn())
+      useGameEngine(campaign, initialState, campaign.config.gameRules, vi.fn(), vi.fn(), false, vi.fn(), vi.fn())
     );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(aiEngine.MAX_AI_ACTIONS_PER_TURN * 700 + 2000);
@@ -270,7 +269,7 @@ describe('useGameEngine', () => {
     const before = structuredClone(initialState);
 
     const { result } = renderHook(() =>
-      useGameEngine(campaign, initialState, vi.fn(), vi.fn(), false, vi.fn(), vi.fn())
+      useGameEngine(campaign, initialState, campaign.config.gameRules, vi.fn(), vi.fn(), false, vi.fn(), vi.fn())
     );
     await act(async () => {
       await result.current.handleAction({ type: 'move', nodeId: 'node_bank' });

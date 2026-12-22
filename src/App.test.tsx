@@ -36,7 +36,7 @@ vi.mock('./ui/GameMap', () => ({
 }));
 
 // Mock pathfinding so we definitely get a valid path
-vi.mock('./graphics/pathfinding', () => ({
+vi.mock('./engine/pathfinding', () => ({
   buildAdjacencyMap: () => new Map(),
   buildEdgeWaypointMap: () => new Map(),
   getEdgeKey: (from: string, to: string) => `${from}->${to}`,

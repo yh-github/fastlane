@@ -6,7 +6,8 @@
  */
 
 import React from 'react';
-import { type PlayerState, type GameState } from '../engine/gameState';
+import type { PlayerState } from '../engine/gameState';
+import type { ViewState } from '../hooks/useDisplaySettings';
 import { isAdvancedStatRules } from '../engine/rules';
 import {
   formatHours,
@@ -24,7 +25,7 @@ export type HudFoldState = 'full' | 'compact' | 'minimized';
 
 export interface DashboardProps {
   player: PlayerState | null;
-  gameState: GameState;
+  gameState: ViewState;
   turn: number;
   economicIndex?: number;
   economicReading?: number;
@@ -44,7 +45,7 @@ export interface DashboardProps {
 
 interface AdvancedStatsStripProps {
   campaign?: CampaignBundle;
-  gameState: GameState;
+  gameState: ViewState;
   player: PlayerState;
   lifestyle: number;
   isMentalCritical: boolean;

@@ -8,19 +8,18 @@ import {
   checkEventPreconditions,
   DEBUG_EVENT_METAS,
 } from '../engine/debugEvents';
-import { type DebugAction, applyDebugAction } from '../engine/debugActions';
+import type { DebugAction } from '../engine/debugActions';
 import { ApartmentMockupSandbox } from './buildings/home/ApartmentMockupSandbox';
 import { MessIcon } from './icons/MessIcon';
 
 interface DebugEventsModalProps {
   gameState: GameState;
-  setGameState: (updater: GameState | ((prev: GameState | null) => GameState | null)) => void;
+  onAction: (action: DebugAction) => void;
   campaign: CampaignBundle;
-  onRecordDebugAction?: (action: DebugAction) => void;
   onClose: () => void;
 }
 
-export function DebugEventsModal({ gameState, setGameState, campaign, onRecordDebugAction, onClose }: DebugEventsModalProps) {
+export function DebugEventsModal({ gameState, onAction, campaign, onClose }: DebugEventsModalProps) {
   const { t } = useTranslation();
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | 'global'>('global');
   const [expandedEvent, setExpandedEvent] = useState<DebugEventType | null>(null);
@@ -36,34 +35,29 @@ export function DebugEventsModal({ gameState, setGameState, campaign, onRecordDe
 
   const selectedPlayer = gameState.players.find(p => p.id === selectedPlayerId);
 
-  const dispatchDebugAction = (action: DebugAction) => {
-    setGameState(prev => (prev ? applyDebugAction(prev, action, campaign) : prev));
-    onRecordDebugAction?.(action);
-  };
-
   const handleUpdatePlayerCash = (delta: number) => {
     if (!selectedPlayer) return;
-    dispatchDebugAction({ type: 'debug_update_cash', playerId: selectedPlayer.id, delta });
+    onAction({ type: 'debug_update_cash', playerId: selectedPlayer.id, delta });
   };
 
   const handleSetPlayerCash = (val: number) => {
     if (!selectedPlayer) return;
-    dispatchDebugAction({ type: 'debug_set_cash', playerId: selectedPlayer.id, value: val });
+    onAction({ type: 'debug_set_cash', playerId: selectedPlayer.id, value: val });
   };
 
   const handleSetPlayerMess = (val: number) => {
     if (!selectedPlayer) return;
-    dispatchDebugAction({ type: 'debug_set_mess', playerId: selectedPlayer.id, value: val });
+    onAction({ type: 'debug_set_mess', playerId: selectedPlayer.id, value: val });
   };
 
   const handleSetPlayerHousing = (housingId: string) => {
     if (!selectedPlayer) return;
-    dispatchDebugAction({ type: 'debug_set_housing', playerId: selectedPlayer.id, housingId });
+    onAction({ type: 'debug_set_housing', playerId: selectedPlayer.id, housingId });
   };
 
   const handleToggleAppliance = (itemId: string) => {
     if (!selectedPlayer) return;
-    dispatchDebugAction({
+    onAction({
       type: 'debug_toggle_appliance',
       playerId: selectedPlayer.id,
       itemId,
@@ -73,18 +67,18 @@ export function DebugEventsModal({ gameState, setGameState, campaign, onRecordDe
 
   const handleToggleBook = (bookId: string) => {
     if (!selectedPlayer) return;
-    dispatchDebugAction({ type: 'debug_toggle_book', playerId: selectedPlayer.id, bookId });
+    onAction({ type: 'debug_toggle_book', playerId: selectedPlayer.id, bookId });
   };
 
   const minEconReading = gameState.rules.minEconomicReading;
   const maxEconReading = 90;
 
   const handleUpdateEconomyIndex = (val: number) => {
-    dispatchDebugAction({ type: 'debug_set_economy_index', value: val });
+    onAction({ type: 'debug_set_economy_index', value: val });
   };
 
   const handleUpdateEconomyTrend = (val: number) => {
-    dispatchDebugAction({ type: 'debug_set_economy_trend', value: val });
+    onAction({ type: 'debug_set_economy_trend', value: val });
   };
 
   const isQueued = (type: DebugEventType, playerId?: string): DebugQueuedEvent | undefined => {
@@ -110,15 +104,15 @@ export function DebugEventsModal({ gameState, setGameState, campaign, onRecordDe
       newEvent.stolenItemIds = stolenApplianceIds;
     }
 
-    dispatchDebugAction({ type: 'debug_queue_event', event: newEvent });
+    onAction({ type: 'debug_queue_event', event: newEvent });
   };
 
   const handleDequeueEvent = (type: DebugEventType, playerId?: string) => {
-    dispatchDebugAction({ type: 'debug_dequeue_event', eventType: type, playerId });
+    onAction({ type: 'debug_dequeue_event', eventType: type, playerId });
   };
 
   const handleClearAllQueue = () => {
-    dispatchDebugAction({ type: 'debug_clear_queue' });
+    onAction({ type: 'debug_clear_queue' });
   };
 
   const relevantMetas = DEBUG_EVENT_METAS.filter(m => (selectedPlayerId === 'global' ? m.isGlobal : !m.isGlobal));
@@ -845,7 +839,7 @@ export function DebugEventsModal({ gameState, setGameState, campaign, onRecordDe
           campaign={campaign}
           onClose={() => setIsMockupSandboxOpen(false)}
           onApplyToPlayer={selectedPlayer ? (state) => {
-            dispatchDebugAction({
+            onAction({
               type: 'debug_apply_sandbox',
               playerId: selectedPlayer.id,
               housingId: state.housingId,

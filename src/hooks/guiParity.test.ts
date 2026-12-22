@@ -118,7 +118,7 @@ describe('GUI and engine play the same game', () => {
 
     const noop = () => {};
     const { result, unmount } = renderHook(() =>
-      useGameEngine(campaign, start, noop, noop, false, noop, noop)
+      useGameEngine(campaign, start, campaign.config.gameRules, noop, noop, false, noop, noop)
     );
 
     const rng = new Random(99);

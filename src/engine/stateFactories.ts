@@ -1,5 +1,6 @@
 import type { CampaignBundle, CampaignConfig } from './dataLoader';
 import { type GameRules, isAdvancedStatRules, DEFAULT_ADVANCED_STAT_RULES } from './rules';
+import { pickGameRules } from './displaySettings';
 import { calcMaxMental } from './statMath';
 import { createDefaultEconomySimulationState } from './economyEngine';
 import type {
@@ -168,14 +169,11 @@ export function createInitialGameState(
   rules: Partial<GameRules> | undefined,
   seed: number
 ): GameState {
-  const finalRules: GameRules = {
-    ...campaign.config.gameRules,
-    ...rules
-  };
+  const finalRules = pickGameRules({ ...campaign.config.gameRules, ...rules });
 
   const configWithRules: CampaignConfig = {
     ...campaign.config,
-    gameRules: finalRules
+    gameRules: { ...campaign.config.gameRules, ...finalRules }
   };
 
   return {

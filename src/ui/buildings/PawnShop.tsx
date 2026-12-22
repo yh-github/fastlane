@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ItemDef, CampaignBundle } from '../../engine/dataLoader';
-import { type GameRules, type PawnedItem, calcCurioScaledLifestyle } from '../../engine/gameState';
+import { type PawnedItem, calcCurioScaledLifestyle } from '../../engine/gameState';
+import type { ViewRules } from '../../hooks/useDisplaySettings';
 import {
   listPawnableItems, quoteForfeitedItem, quoteKnickKnack, quotePawnDisplayItem, quotePawnValue, quoteRedeem
 } from '../../engine/quotes';
@@ -24,7 +25,7 @@ export function PawnShop({
 }: InteractionProps & {
   economicIndex?: number;
   pawnShopItemsForSale?: PawnedItem[];
-  rules?: GameRules;
+  rules?: ViewRules;
   campaign?: CampaignBundle;
   availableItems?: ItemDef[];
   initialTab?: 'buy' | 'pawn';
@@ -1005,7 +1006,7 @@ export function PawnShop({
   );
 }
 
-export function DiscountAndPawnShop({ player, onAction, availableItems, economicIndex = 0, pawnShopItemsForSale = [], rules, campaign }: InteractionProps & { availableItems: ItemDef[], economicIndex?: number, pawnShopItemsForSale?: PawnedItem[], rules?: GameRules, campaign?: CampaignBundle }) {
+export function DiscountAndPawnShop({ player, onAction, availableItems, economicIndex = 0, pawnShopItemsForSale = [], rules, campaign }: InteractionProps & { availableItems: ItemDef[], economicIndex?: number, pawnShopItemsForSale?: PawnedItem[], rules?: ViewRules, campaign?: CampaignBundle }) {
   const [activeTab, setActiveTab] = useState<'store' | 'pawn'>('store');
 
   return (

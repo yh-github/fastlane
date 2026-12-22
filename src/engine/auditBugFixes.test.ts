@@ -251,7 +251,7 @@ describe('Audit Bug Fixes Regression Tests', () => {
   it('calculateStatDiffsAndAnimate formats negative money as -$50', () => {
     const oldP = createTestPlayer({ money: 100 });
     const newP = createTestPlayer({ money: 50 });
-    const diff = calculateStatDiffsAndAnimate(newP, oldP, { ...TEST_BASE_GAME_RULES, enableAnimations: false }, () => {});
+    const diff = calculateStatDiffsAndAnimate(newP, oldP, { enableAnimations: false }, () => {});
     expect(diff).toBe(' (-$50)');
   });
 });

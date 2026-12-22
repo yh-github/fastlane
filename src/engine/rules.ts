@@ -107,28 +107,6 @@ export interface GameRules {
   helpfulUI: boolean;
 
   /**
-   * Enables money transaction popups and other UI animations.
-   * Classic Floppy/CD-ROM: false. QoL Improved: true.
-   */
-  enableAnimations: boolean;
-
-  /**
-   * If true, renders character sprites with nearest-neighbor crisp pixelation.
-   * If false, renders with smooth bilinear filtering.
-   */
-  pixelatedSprites: boolean;
-
-  /**
-   * If true, renders character sprites with transparent background instead of solid color.
-   */
-  removeCharacterBg: boolean;
-
-  /**
-   * If true, renders the board using authentic curved sidewalks and non-straight waypoint paths from the original game.
-   */
-  authenticCurvedPaths: boolean;
-
-  /**
    * Allows progression metrics to go beyond 100% (useful for scoring or AI optimization).
    */
   allowOverAchievingGoals: boolean;
@@ -184,17 +162,6 @@ export interface GameRules {
    * Classic Floppy/CD-ROM: 4.
    */
   maxEnrolledClasses: number;
-
-  /**
-   * If true, displays item graphics next to items in menus and inventory.
-   */
-  showItemImages: boolean;
-
-  /**
-   * HUD layout style: 'auto' (automatic detection based on screen orientation), 'side' (modern 2-column sidebar), or 'top' (classic desktop top-bar).
-   */
-  hudLayout: 'auto' | 'side' | 'top';
-  guiStyle: GuiStyle;
 
   /**
    * ADVANCED: If true, apartment robberies are based on a 4-week moving average of time spent at home.
@@ -289,11 +256,6 @@ export interface GameRules {
   advancedWorkGUI: boolean;
 
   /**
-   * ADVANCED: Work Console GUI style for workplaces ('popup' or 'flanking').
-   */
-  workConsoleStyle: 'popup' | 'flanking';
-
-  /**
    * QoL & ADVANCED: Adjusts pawn redemption and clearance prices dynamically with the economy to prevent infinite-money same-turn arbitrage.
    */
   preventPawnArbitrage: boolean;
@@ -358,16 +320,6 @@ export interface GameRules {
    * ADVANCED: Consolidates grocery items into a single bulk-order grocery selection (1-12 weeks) and enables ticket multi-buy.
    */
   advancedStores: boolean;
-
-  /**
-   * Shows coordinate and dimension readout toolbar on building location windows.
-   */
-  showWindowPositionSize: boolean;
-
-  /**
-   * Allows dragging header and resizing corner handle on building location windows.
-   */
-  allowWindowMoveResize: boolean;
 
   /**
    * ADVANCED 2000: Enables coffee drinking (+1 Phys / +2 Mental on 1st cup, +5 Mistake Buffer per cup up to +10) and high-coffee Weekend Sprint cards.
@@ -794,10 +746,6 @@ export const GAME_RULE_KEYS: readonly (keyof GameRules)[] = [
   'requireJobForLoan',
   'rollingLoanDeadline',
   'helpfulUI',
-  'enableAnimations',
-  'pixelatedSprites',
-  'removeCharacterBg',
-  'authenticCurvedPaths',
   'allowOverAchievingGoals',
   'bypassDoctorIfBroke',
   'relaxationDoctorThreshold',
@@ -808,9 +756,6 @@ export const GAME_RULE_KEYS: readonly (keyof GameRules)[] = [
   'reducedDegreeStatBonus',
   'depthScaledDegreeBonus',
   'maxEnrolledClasses',
-  'showItemImages',
-  'hudLayout',
-  'guiStyle',
   'useHomeTimeRobbery',
   'usePhysicalMentalConditions',
   'useSkills',
@@ -829,7 +774,6 @@ export const GAME_RULE_KEYS: readonly (keyof GameRules)[] = [
   'alternativeWeekends',
   'advancedHomeGUI',
   'advancedWorkGUI',
-  'workConsoleStyle',
   'preventPawnArbitrage',
   'advancedMaintenance',
   'showJobTags',
@@ -842,8 +786,6 @@ export const GAME_RULE_KEYS: readonly (keyof GameRules)[] = [
   'wageScaledEmployability',
   'locationProbation',
   'advancedStores',
-  'showWindowPositionSize',
-  'allowWindowMoveResize',
   'enableCaffeineSystem',
   'enableBusyWeeks',
   'hospitalEmployeeHealthcare',

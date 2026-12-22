@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BuildingDef, CampaignBundle } from '../../engine/dataLoader';
-import type { GameRules, PlayerState } from '../../engine/gameState';
+import type { PlayerState } from '../../engine/gameState';
+import type { ViewRules } from '../../hooks/useDisplaySettings';
 import { calcEffectiveRobberyChance } from '../../engine/statMath';
 import { SpeechBubble } from '../SpeechBubble';
 
@@ -163,7 +164,7 @@ interface BuildingModalHeaderProps {
   shouldShowSpeechBubble: boolean;
   player: PlayerState;
   campaign: CampaignBundle;
-  rules: GameRules;
+  rules: ViewRules;
   turn: number;
   livesHere: boolean;
   isDragging: boolean;

@@ -3,7 +3,7 @@ import type { ReducerContext, ActionHandlerResult } from './types';
 import type { ReplayContext } from '../replayTypes';
 import { requireConfig } from '../rules';
 import { spendHours } from '../timeManager';
-import { buildAdjacencyMap, findShortestPath, buildEdgeWaypointMap, calculateTravelHours, getEdgeKey } from '../../graphics/pathfinding';
+import { buildAdjacencyMap, findShortestPath, buildEdgeWaypointMap, calculateTravelHours, getEdgeKey } from '../pathfinding';
 import { getBuildingAt, isInsideBuilding, leaveBuilding } from '../buildingExit';
 import { canEnterBuilding, type BuildingEntryCheck } from '../buildingRules';
 import { bestAvailableClothes } from '../clothes';

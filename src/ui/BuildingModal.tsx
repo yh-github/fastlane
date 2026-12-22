@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { ControllerAction } from '../engine/gameController';
 import type { CampaignBundle } from '../engine/dataLoader';
-import type { GameRules, PlayerState, PawnedItem, EconomySimulationState } from '../engine/gameState';
+import type { PlayerState, PawnedItem, EconomySimulationState } from '../engine/gameState';
+import type { ViewRules } from '../hooks/useDisplaySettings';
 import { useTranslation } from 'react-i18next';
 import {
   JobBoard,
@@ -38,7 +39,7 @@ interface BuildingModalProps {
   currentBuildingId: string | null;
   turn: number;
   economicIndex: number;
-  rules: GameRules;
+  rules: ViewRules;
   pawnShopItemsForSale?: PawnedItem[];
   economySimulation?: EconomySimulationState;
   gameSeed?: number;

@@ -5,9 +5,9 @@ import { processControllerAction, type ActionResult, type ControllerAction } fro
 import { getBuildingAt, isInsideBuilding, type StreetRobbery } from '../engine/buildingExit';
 import { getHomeNodeId } from '../engine/turnProcessor';
 import { AiTurnMemory, executeAITurn, MAX_AI_ACTIONS_PER_TURN } from '../engine/aiEngine';
-import { simulateActionVisuals } from '../engine/aiTranslator';
 import type { ReplayData } from '../engine/replayTypes';
-import { buildAdjacencyMap, findShortestPath, buildEdgeWaypointMap } from '../graphics/pathfinding';
+import type { DisplaySettings } from '../engine/displaySettings';
+import { buildAdjacencyMap, findShortestPath, buildEdgeWaypointMap } from '../engine/pathfinding';
 import { pulsePlayer, animateRobberInterception, animateDoorOpen } from '../graphics/mapRenderer';
 import {
   animateHop,
@@ -18,6 +18,7 @@ import {
   showOutcomeEffects,
   showPurchaseEffects,
   showRobberyEffects,
+  simulateActionVisuals,
   type AppStatus,
   type LogEntry,
   type TriggerAnim,
@@ -34,6 +35,7 @@ export type { AppStatus, LogEntry };
 export function useGameEngine(
   campaign: CampaignBundle,
   initialGameState: GameState,
+  displaySettings: DisplaySettings,
   triggerAnim: TriggerAnim,
   setIsAnimating: (val: boolean) => void,
   isAnimating: boolean,
@@ -73,6 +75,9 @@ export function useGameEngine(
       endStateHash: ''
     }
   );
+  // Animated sequences outlive a render, so they read the settings of the moment
+  const displayRef = useRef(displaySettings);
+  displayRef.current = displaySettings;
   const pendingDestinationRef = useRef<string | null>(null);
   const isBusyRef = useRef<boolean>(false);
   const [isTravelling, setIsTravelling] = useState<boolean>(false);
@@ -108,14 +113,14 @@ export function useGameEngine(
     setLogs(prev => [...prev.slice(-9999), { week, event, playerId }]);
   }, []);
 
-  const recordReplayAction = useCallback((action: ControllerAction, engineDecisions: ActionResult['outEngineDecisions'] = []) => {
+  const recordReplayAction = (action: ControllerAction, engineDecisions: ActionResult['outEngineDecisions'] = []) => {
     replayDataRef.current.steps.push({
       turn: gameStateRef.current.turn,
       playerIndex: activePlayerIndexRef.current,
       action,
       engineDecisions
     });
-  }, []);
+  };
 
   /** Apply an action for the active player. The engine decides the outcome. */
   const dispatch = (action: ControllerAction): ActionResult => {
@@ -137,7 +142,7 @@ export function useGameEngine(
   const showRobbery = async ({ location, lostAmount, modifications }: StreetRobbery) => {
     const player = getActivePlayer();
     addLog({ key: 'log.robbery' }, undefined, player.id);
-    showRobberyEffects({ location, lostAmount, modifications }, gameStateRef.current.rules, triggerAnim);
+    showRobberyEffects({ location, lostAmount, modifications }, displayRef.current, triggerAnim);
     await animateRobberInterception(activePlayerIndexRef.current);
 
     if (!player.isAi) {
@@ -174,7 +179,7 @@ export function useGameEngine(
     if (route.found && route.path.length > 1) {
       setIsAnimating(true);
       setIsTravelling(true);
-      await animateRunHome(campaign, gameStateRef.current.rules, activePlayerIndexRef.current, route.path);
+      await animateRunHome(campaign, displayRef.current, activePlayerIndexRef.current, route.path);
       setIsTravelling(false);
     }
     setIsAnimating(false);
@@ -211,7 +216,7 @@ export function useGameEngine(
     const buildingId = getBuildingAt(campaign, nodeId);
     if (player.isAi || !buildingId || !campaign.buildings.some(b => b.id === buildingId)) return;
 
-    if (gameStateRef.current.rules.guiStyle === 'authentic') {
+    if (displayRef.current.guiStyle === 'authentic') {
       if (!isInsideBuilding(player, campaign)) return;
       if (animateDoor) await animateDoorOpen(buildingId);
     }
@@ -245,7 +250,7 @@ export function useGameEngine(
         if (!route.found) break;
 
         const next = route.path[1];
-        await animateHop(campaign, gameStateRef.current.rules, activePlayerIndexRef.current, from, next, next === target);
+        await animateHop(campaign, displayRef.current, activePlayerIndexRef.current, from, next, next === target);
         target = pendingDestinationRef.current ?? target;
         pendingDestinationRef.current = null;
 
@@ -277,7 +282,8 @@ export function useGameEngine(
   };
 
   const performAction = (action: ControllerAction) => {
-    const { rules, turn } = gameStateRef.current;
+    const { turn } = gameStateRef.current;
+    const display = displayRef.current;
     const before = getActivePlayer();
     const { state, actionLog } = dispatch(action);
     const after = state.players[activePlayerIndexRef.current];
@@ -285,12 +291,12 @@ export function useGameEngine(
     if (action.type === 'buy' && action.itemId === 'newspaper' && after.money < before.money) {
       openModal({ type: 'newspaper' });
     }
-    showPurchaseEffects(action, before, after, rules, triggerAnim);
+    showPurchaseEffects(action, before, after, display, triggerAnim);
 
     if (actionLog) {
       const entries = asLogArray(actionLog);
-      const diff = calculateStatDiffsAndAnimate(after, before, rules, triggerAnim);
-      showOutcomeEffects(action, entries, rules, triggerAnim, triggerScreenShake);
+      const diff = calculateStatDiffsAndAnimate(after, before, display, triggerAnim);
+      showOutcomeEffects(action, entries, display, triggerAnim, triggerScreenShake);
       entries.forEach((log, index) => {
         const params = index === 0 && diff ? { ...log.params, diff } : { ...log.params };
         addLog({ ...log, params }, turn, after.id);
@@ -336,7 +342,7 @@ export function useGameEngine(
     const player = getActivePlayer();
     if (player.isAi || player.pendingMiniGame || player.pendingAppraisalDilemma) return;
 
-    showDestinationMarker(campaign, gameStateRef.current.rules, nodeId);
+    showDestinationMarker(campaign, displayRef.current, nodeId);
 
     if (isBusyRef.current) {
       pendingDestinationRef.current = nodeId;
@@ -371,7 +377,7 @@ export function useGameEngine(
       }
 
       if (action.type === 'move') {
-        showDestinationMarker(campaign, gameStateRef.current.rules, action.nodeId);
+        showDestinationMarker(campaign, displayRef.current, action.nodeId);
       }
       await simulateActionVisuals(action, {
         setIsBuildingModalOpen: (val: boolean) => {
@@ -415,12 +421,12 @@ export function useGameEngine(
 
   return {
     gameState,
+    /** Overwrites the game outside the engine and the replay. For the dev-only test helpers. */
     setGameState,
     logs,
     activePlayerIndex,
     handleAction,
     handleNodeClick,
-    recordReplayAction,
     replayData: replayDataRef.current,
     streetRobberyNotice,
     setStreetRobberyNotice,

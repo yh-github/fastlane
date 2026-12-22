@@ -309,18 +309,15 @@ describe('HUD Improvement Integration: Hover Tooltips & Info Cards Across All Ve
   });
 
   it('in GameSession: Dynamic Money Badge is non-clickable while Bottom Center Clock pops up info card', async () => {
-    const sideGameState: GameState = {
-      ...mockGameState,
-      rules: {
-        ...mockGameState.rules,
-        hudLayout: 'side',
-      },
-    };
+    const sideHudCampaign = {
+      ...mockCampaign,
+      config: { ...mockCampaign.config, gameRules: { ...mockGameState.rules, hudLayout: 'side' } },
+    } as any;
 
     render(
       <GameSession
-        campaign={mockCampaign}
-        initialGameState={sideGameState}
+        campaign={sideHudCampaign}
+        initialGameState={{ ...mockGameState, rules: sideHudCampaign.config.gameRules }}
         onGameOver={() => {}}
         onQuitToTitle={() => {}}
       />

@@ -136,56 +136,11 @@ export default function App() {
     setInitialActiveModal(undefined);
 
     const randomSeed = generateRandomSeed();
-    let savedCurvedBoard: boolean | undefined = undefined;
-    try {
-      const stored = localStorage.getItem('fastlane_curved_board');
-      if (stored !== null) {
-        savedCurvedBoard = stored === 'true';
-      }
-    } catch {
-      // ignore
-    }
-    let savedHudLayout: 'auto' | 'side' | 'top' | undefined = undefined;
-    try {
-      const stored = localStorage.getItem('fastlane_hud_layout');
-      if (stored === 'auto' || stored === 'side' || stored === 'top') {
-        savedHudLayout = stored;
-      }
-    } catch {
-      // ignore
-    }
-    let savedWorkConsoleStyle: 'popup' | 'flanking' | undefined = undefined;
-    try {
-      const stored = localStorage.getItem('fastlane_work_console_style');
-      if (stored === 'popup' || stored === 'flanking') {
-        savedWorkConsoleStyle = stored;
-      }
-    } catch {
-      // ignore
-    }
-    let savedGuiStyle: 'generated' | 'authentic' | undefined = undefined;
-    try {
-      const stored = localStorage.getItem('fastlane_gui_style');
-      if (stored === 'generated' || stored === 'authentic') {
-        const isSupported = campaign.config.supportedGuiStyles ? campaign.config.supportedGuiStyles.includes(stored) : true;
-        if (isSupported) {
-          savedGuiStyle = stored;
-        }
-      }
-    } catch {
-      // ignore
-    }
-    const initialRules = {
-      ...(savedCurvedBoard !== undefined ? { authenticCurvedPaths: savedCurvedBoard } : {}),
-      ...(savedHudLayout !== undefined ? { hudLayout: savedHudLayout } : {}),
-      ...(savedWorkConsoleStyle !== undefined ? { workConsoleStyle: savedWorkConsoleStyle } : {}),
-      ...(savedGuiStyle !== undefined ? { guiStyle: savedGuiStyle } : {})
-    };
     const baseInitialState = createInitialGameState(
       campaign,
       playersConfig,
       'node_low_cost',
-      Object.keys(initialRules).length > 0 ? initialRules : undefined,
+      undefined,
       randomSeed
     );
     const firstTurnState = processTurnStart({ ...baseInitialState, phase: 'playing' }, campaign);

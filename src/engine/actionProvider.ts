@@ -1,7 +1,7 @@
 import type { GameAction } from './gameReducer';
 import type { GameState, PlayerState } from './gameState';
 import type { CampaignBundle } from './dataLoader';
-import { buildAdjacencyMap, findShortestPath, buildEdgeWaypointMap, calculateTravelHours } from '../graphics/pathfinding';
+import { buildAdjacencyMap, findShortestPath, buildEdgeWaypointMap, calculateTravelHours } from './pathfinding';
 import { calcEconomyPrice, calcItemPrice } from './economyEngine';
 import {
   listPawnableItems, quoteApartmentMove, quoteForfeitedItem, quotePawnValue, quoteRedeem, quoteRentPayment, quoteWage

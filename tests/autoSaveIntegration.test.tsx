@@ -39,7 +39,7 @@ vi.mock('../src/ui/GameMap', () => ({
 }));
 
 // Mock pathfinding
-vi.mock('../src/graphics/pathfinding', () => ({
+vi.mock('../src/engine/pathfinding', () => ({
   buildAdjacencyMap: () => new Map(),
   buildEdgeWaypointMap: () => new Map(),
   getEdgeKey: (from: string, to: string) => `${from}->${to}`,

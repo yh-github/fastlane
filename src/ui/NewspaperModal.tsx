@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import type { GameEvent, GameRules } from '../engine/gameState';
+import type { GameEvent } from '../engine/gameState';
+import type { ViewRules } from '../hooks/useDisplaySettings';
 import { AuthenticNewspaperModal } from './authentic/AuthenticNewspaperModal';
 
 interface NewspaperModalProps {
   headline: GameEvent | null;
   onClose: () => void;
-  rules?: GameRules;
+  rules?: ViewRules;
 }
 
 export function NewspaperModal({ headline, onClose, rules }: NewspaperModalProps) {

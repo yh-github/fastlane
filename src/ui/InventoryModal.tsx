@@ -19,7 +19,7 @@ interface InventoryModalProps {
   turn?: number;
   onAction?: (payload: any) => void;
   onClose: () => void;
-  rules?: import('../engine/gameState').GameRules;
+  rules?: import('../hooks/useDisplaySettings').ViewRules;
   onOpenGoals?: () => void;
   onOpenDiploma?: (degreeId: string, degreeName: string) => void;
   onOpenLottery?: (prizeAmount: number) => void;

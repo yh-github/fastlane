@@ -4,25 +4,26 @@
  * Generates complete, validated default domain models for unit tests.
  */
 
-import { type PlayerState, type GameState, type GameRules, createPlayerState, createInitialGameState } from './gameState';
+import { type PlayerState, type GameState, createPlayerState, createInitialGameState } from './gameState';
 import { type CampaignBundle, type CampaignConfig, type BaseCampaignConfig, type AdvancedCampaignConfig } from './dataLoader';
+import type { CampaignRules } from './displaySettings';
 import type { AdvancedTimeRules, AdvancedStatRules, AdvancedEconomyRules, EventRules, MapRules } from './rules';
 import floppyConfigJson from '../../public/campaigns/1990_classic_floppy/config.json';
 import cdromConfigJson from '../../public/campaigns/1990_classic_cdrom/config.json';
 import qolConfigJson from '../../public/campaigns/qol_improved/config.json';
 import advancedConfigJson from '../../public/campaigns/advanced/config.json';
 
-export const TEST_BASE_GAME_RULES: GameRules = {
-  ...(floppyConfigJson.gameRules as GameRules),
+export const TEST_BASE_GAME_RULES: CampaignRules = {
+  ...(floppyConfigJson.gameRules as CampaignRules),
 };
 
 export const TEST_BASE_CAMPAIGN_CONFIG: BaseCampaignConfig = floppyConfigJson as unknown as BaseCampaignConfig;
 
-export const TEST_ADVANCED_GAME_RULES: GameRules = {
-  ...(floppyConfigJson.gameRules as GameRules),
-  ...(cdromConfigJson.gameRules as Partial<GameRules>),
-  ...(qolConfigJson.gameRules as Partial<GameRules>),
-  ...(advancedConfigJson.gameRules as Partial<GameRules>),
+export const TEST_ADVANCED_GAME_RULES: CampaignRules = {
+  ...(floppyConfigJson.gameRules as CampaignRules),
+  ...(cdromConfigJson.gameRules as Partial<CampaignRules>),
+  ...(qolConfigJson.gameRules as Partial<CampaignRules>),
+  ...(advancedConfigJson.gameRules as Partial<CampaignRules>),
   versionClass: 'advanced',
 };
 
@@ -66,7 +67,7 @@ export type MockCampaignOverrides = Partial<Omit<CampaignBundle, 'config'>> & {
     timeRules?: Partial<AdvancedTimeRules>;
     economyRules?: Partial<AdvancedEconomyRules>;
     statRules?: Partial<AdvancedStatRules>;
-    gameRules?: Partial<GameRules>;
+    gameRules?: Partial<CampaignRules>;
     eventRules?: Partial<EventRules>;
     mapRules?: Partial<MapRules>;
   };
@@ -267,7 +268,7 @@ export function createMockCampaign(overrides: MockCampaignOverrides = {}): Campa
     },
   };
 
-  const mergedGameRules: GameRules = {
+  const mergedGameRules: CampaignRules = {
     ...TEST_BASE_GAME_RULES,
     ...(overrides.config?.gameRules || {}),
   };
@@ -443,7 +444,7 @@ export function createMockCampaign(overrides: MockCampaignOverrides = {}): Campa
 /**
  * Ensures any partial mock CampaignBundle constructed in legacy tests has complete validated config fields.
  */
-function ensureCompleteTestCampaign(campaign: CampaignBundle, rules?: Partial<GameRules>): CampaignBundle {
+function ensureCompleteTestCampaign(campaign: CampaignBundle, rules?: Partial<CampaignRules>): CampaignBundle {
   const merged = createMockCampaign({
     ...campaign,
     config: {
@@ -531,7 +532,7 @@ export function createTestPlayer(overrides: Partial<PlayerState> = {}, campaign?
 export function createTestGame(
   campaign?: CampaignBundle,
   playerOverrides?: Partial<PlayerState>,
-  rulesOverrides?: Partial<GameRules>
+  rulesOverrides?: Partial<CampaignRules>
 ): GameState {
   const camp = campaign ? ensureCompleteTestCampaign(campaign, rulesOverrides) : createMockCampaign({ config: { gameRules: rulesOverrides } });
   const state = createInitialGameState(
@@ -557,7 +558,7 @@ export function createTestGameState(
   campaign: CampaignBundle,
   playersConfig: Array<{ name: string; isAi: boolean; goals?: Record<string, number> }>,
   startNode: string = 'node_low_cost',
-  rules?: Partial<GameRules>,
+  rules?: Partial<CampaignRules>,
   seed: number = 12345
 ): GameState {
   const completeCampaign = ensureCompleteTestCampaign(campaign, rules);

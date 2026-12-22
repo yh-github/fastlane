@@ -49,7 +49,9 @@ The project enforces a strict boundary between **Engine Logic**, **Campaign Data
 │  Pure deterministic game rules, state reducer, math    │
 │  - /actions: Action handlers for player moves          │
 │  - /turn: Turn start lifecycle phases                  │
-│  - statMath.ts, economyEngine.ts, eventEngine.ts       │
+│  - gameController.ts: single entry point for actions   │
+│  - quotes.ts: every price, for engine and UI alike     │
+│  - statMath.ts, economyEngine.ts, pathfinding.ts       │
 └───────────────────────────┬────────────────────────────┘
                             │ (reactive state updates)
               ┌─────────────┴─────────────┐
@@ -58,7 +60,7 @@ The project enforces a strict boundary between **Engine Logic**, **Campaign Data
 │     UI Layer (/src/ui)    │ │ Graphics (/src/graphics)  │
 │  React 19 Components      │ │ PixiJS Canvas Rendering   │
 │  - /buildings: Modals     │ │ - mapRenderer.ts          │
-│  - Dashboard, GameLog     │ │ - pathfinding.ts          │
+│  - Dashboard, GameLog     │ │                           │
 └───────────────────────────┘ └───────────────────────────┘
 ```
 
@@ -66,7 +68,10 @@ The project enforces a strict boundary between **Engine Logic**, **Campaign Data
 1. **Immutable State**: State is never mutated in place. All reducers and engine functions take current state and return a new state object.
 2. **Data-Driven Logic**: Base prices, job requirements, degree requirements, map coordinates, and items reside in JSON files under `campaigns/classic_1990/` (or future campaign variants), not hardcoded in TypeScript.
 3. **Deterministic Randomness**: All random decisions use the `Random` class with seed state preserved in `GameState.rngState` and recorded in `ReplayContext`.
-4. **Isolated Domain Modules**: Domain rules are partitioned into focused files $\le 300$ lines.
+4. **One Source of Outcomes**: Every action, from people, AI players and replays, goes through `processControllerAction` in `src/engine/gameController.ts`. The hook animates what the engine returns and never works out results itself. `src/hooks/guiParity.test.ts` checks this.
+5. **Prices Come From the Engine**: Actions say *what* is bought, never at which price. Views show the same `src/engine/quotes.ts` functions that the action handlers charge.
+6. **Rules vs. Display Settings**: `GameRules` (`rules.ts`) change how the game plays, live in `GameState.rules` and change only through recorded actions. `DisplaySettings` (`displaySettings.ts`) change how it looks, live in the browser through `src/hooks/useDisplaySettings.ts`, and are never read by the engine. Views receive both as `ViewRules`.
+7. **Isolated Domain Modules**: Domain rules are partitioned into focused files $\le 300$ lines.
 
 ---
 
@@ -77,7 +82,8 @@ The project enforces a strict boundary between **Engine Logic**, **Campaign Data
 1. User interacts with UI (e.g. clicks "Work" in JobBoard or clicks a Map Node).
 2. UI calls onAction(payload) from BuildingModal / useGameEngine.
 3. useGameEngine.handleAction(payload):
-   a. Calls gameReducer(player, action, context) in src/engine/gameReducer.ts.
+   a. Calls processControllerAction(state, action, ...) in src/engine/gameController.ts,
+      which calls gameReducer(player, action, context) for in-building actions.
    b. gameReducer delegates to specific handler in src/engine/actions/*.
    c. Handler performs validation, applies stat/money changes, spends time, and returns updated player + actionLog.
    d. gameReducer synchronizes active item effects (recalculatePlayerEffects).
@@ -133,8 +139,8 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
 | **Item Synergies & Passive Effects** | `src/engine/synergyEngine.ts` | `src/ui/Dashboard.tsx` | `campaigns/classic_1990/synergies.json` |
 | **Weekend Activities** | `src/engine/weekendEngine.ts` | `src/ui/WeekendScreen.tsx` | `campaigns/classic_1990/weekends.json` |
 | **Win Conditions & Scoring** | `src/engine/statMath.ts`<br>`src/engine/turn/maintenanceAndDecayPhase.ts` | `src/ui/GameOverScreen.tsx` | `config.json` (`winConditions`) |
-| **AI Opponent Decision Logic** | `src/engine/aiEngine.ts`<br>`src/engine/aiTranslator.ts` | `src/hooks/useGameEngine.ts` (runAi loop) | Engine heuristics |
-| **Movement, Graph & Map Animation** | `src/graphics/pathfinding.ts`<br>`src/graphics/mapRenderer.ts` | `src/ui/GameMap.tsx` | `campaigns/classic_1990/map.json` |
+| **AI Opponent Decision Logic** | `src/engine/aiEngine.ts` | `src/hooks/useGameEngine.ts` (`runAiTurn`)<br>`src/hooks/gameEngine/aiPacing.ts` | Engine heuristics |
+| **Movement, Graph & Map Animation** | `src/engine/pathfinding.ts`<br>`src/engine/actions/movementActions.ts` | `src/ui/GameMap.tsx`<br>`src/graphics/mapRenderer.ts` | `campaigns/classic_1990/map.json` |
 | **Clerk NPC Dialogue & Avatars** | `src/ui/buildingModal/clerkDialogue.ts` | `src/ui/BuildingModal.tsx`<br>`src/ui/SpeechBubble.tsx` | `src/locales/en.json` (`clerkDialogs`) |
 
 ---
@@ -222,12 +228,12 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
 ### 3.12 AI Opponents & Decision Making
 - **Files to Change**:
   - `src/engine/aiEngine.ts`: Heuristic evaluation function `executeAITurn` scoring potential actions (work, study, buy food, relax).
-  - `src/engine/aiTranslator.ts`: Visual simulation helpers for AI moves (`simulateActionVisuals`).
+  - `src/hooks/gameEngine/aiPacing.ts`: Visual simulation helpers for AI moves (`simulateActionVisuals`).
   - `src/hooks/useGameEngine.ts`: Autonomous turn execution loop in `useEffect`.
 
 ### 3.13 Map Graph, Pathfinding & Canvas Animations
 - **Files to Change**:
-  - `src/graphics/pathfinding.ts`: `buildAdjacencyMap`, `findShortestPath` (BFS-based shortest route between nodes).
+  - `src/engine/pathfinding.ts`: `buildAdjacencyMap`, `findShortestPath` (BFS-based shortest route between nodes).
   - `src/graphics/mapRenderer.ts`: PixiJS rendering of player tokens, walking path interpolation (`animatePlayerPath`), pulse highlights.
   - `src/ui/GameMap.tsx`: React wrapper for the PixiJS canvas.
   - `campaigns/classic_1990/map.json`: Node coordinates, connections/edges, building placement IDs.
@@ -235,6 +241,7 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
 ### 3.14 UI Components, Building Dialogs & Clerk NPC Dialogue
 - **Files to Change**:
   - `src/ui/BuildingModal.tsx`: Modal frame for building interactions.
+  - `src/engine/shopStock.ts`: What each shop has on its shelves this week.
   - `src/ui/buildingModal/clerkDialogue.ts`: `getClerkFace` avatar selector and `computeClerkResponse` dialogue generator.
   - `src/ui/buildings/`: Directory containing all specific building sub-components.
   - `src/ui/SpeechBubble.tsx`: Comic-style speech bubble overlay for clerk messages.
@@ -244,6 +251,7 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
 - **Files to Change**:
   - `src/engine/dataLoader.ts`: Schema validator and loader for campaign bundles (`loadCampaign`).
   - `src/engine/rules.ts`: Game rule presets and default options (`DEFAULT_GAME_RULES`).
+  - `src/engine/displaySettings.ts`: The display half of a campaign's `gameRules`. To add a setting, add it here, give it a storage key in `src/hooks/useDisplaySettings.ts` and a row in `src/ui/settings/settingItems.ts`.
   - `src/engine/stateFactories.ts`: Default player and game state initializers.
   - `campaigns/classic_1990/config.json`: Campaign metadata, time rules, stat rules, event rules.
 

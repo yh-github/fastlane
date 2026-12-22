@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import type { PlayerState, StatModification, GameRules } from '../engine/gameState';
+import type { PlayerState, StatModification } from '../engine/gameState';
+import type { ViewRules } from '../hooks/useDisplaySettings';
 import { useTranslation } from 'react-i18next';
 import { WeekendCardView } from './WeekendCardView';
 import { StatModifierPills } from './StatModifierPills';
@@ -11,7 +12,7 @@ interface WeekendScreenProps {
   turn: number;
   onStartWeek: () => void;
   onSelectCard?: (cardId: string) => void;
-  rules?: GameRules;
+  rules?: ViewRules;
   armDelayMs?: number;
 }
 

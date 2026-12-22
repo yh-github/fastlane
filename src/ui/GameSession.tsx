@@ -27,6 +27,7 @@ import { formatQuarterHours } from '../engine/statMath';
 import { CenterWalkAnimation } from './CenterWalkAnimation';
 import { useIsLandscape } from '../hooks/useScreenOrientation';
 import type { GameState } from '../engine/gameState';
+import { useDisplaySettings, type ViewRules } from '../hooks/useDisplaySettings';
 import { getShopSeed } from '../engine/shopStock';
 import type { CampaignBundle } from '../engine/dataLoader';
 import type { ReplayData } from '../engine/replayTypes';
@@ -119,6 +120,8 @@ export const GameSession: React.FC<GameSessionProps> = ({
     setIsAnimating,
   } = useGameAnimations();
 
+  const { displaySettings, changeDisplaySettings } = useDisplaySettings(campaign, initialGameState.rules);
+
   const {
     gameState,
     setGameState,
@@ -126,7 +129,6 @@ export const GameSession: React.FC<GameSessionProps> = ({
     activePlayerIndex,
     handleAction,
     handleNodeClick,
-    recordReplayAction,
     replayData,
     streetRobberyNotice,
     setStreetRobberyNotice,
@@ -134,6 +136,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
   } = useGameEngine(
     campaign,
     initialGameState,
+    displaySettings,
     triggerAnim,
     setIsAnimating,
     isAnimating,
@@ -395,11 +398,13 @@ export const GameSession: React.FC<GameSessionProps> = ({
 
   if (!gameState) return null;
 
+  const viewRules: ViewRules = { ...gameState.rules, ...displaySettings };
+
   if (activePlayer && !activePlayer.turnFlags.hasSeenEvents && activePlayer.turnEvents && activePlayer.turnEvents.length > 0 && gameState.turn > 1) {
     return (
       <TurnEventsQueue 
         events={activePlayer.turnEvents}
-        rules={gameState.rules}
+        rules={viewRules}
         onComplete={() => handleAction({ type: 'acknowledge_events' })}
       />
     );
@@ -407,17 +412,17 @@ export const GameSession: React.FC<GameSessionProps> = ({
 
   const isWeekend = Boolean(activePlayer && !activePlayer.turnFlags.hasSeenWeekend && gameState.turn > 1);
   const isAiTurn = activePlayer?.isAi || false;
-  const hudSetting = gameState.rules.hudLayout || 'auto';
+  const hudSetting = viewRules.hudLayout || 'auto';
   const effectiveHudLayout: 'side' | 'top' = hudSetting === 'auto'
     ? (isLandscape ? 'side' : 'top')
     : hudSetting;
-  const isAuthenticCurvedBoard = gameState.rules.authenticCurvedPaths !== false && Boolean(campaign.map.authenticNodes);
+  const isAuthenticCurvedBoard = viewRules.authenticCurvedPaths !== false && Boolean(campaign.map.authenticNodes);
   const showBottomCenterClock = Boolean(activePlayer && (isAuthenticCurvedBoard || effectiveHudLayout === 'side'));
 
   return (
     <div className={`app-container app-container--${effectiveHudLayout}-hud ${effectiveHudLayout === 'side' ? `app-container--side-${hudFoldState}` : ''}`}>
       <Dashboard
-        gameState={gameState}
+        gameState={{ ...gameState, rules: viewRules }}
         player={activePlayer}
         turn={gameState.turn}
         economicIndex={gameState.economicIndex}
@@ -440,12 +445,12 @@ export const GameSession: React.FC<GameSessionProps> = ({
         foldState={hudFoldState}
         onToggleFold={setHudFoldState}
       />
-      <main className={`game-viewport ${gameState.rules.guiStyle === 'authentic' ? 'game-viewport--authentic' : ''}`}>
+      <main className={`game-viewport ${viewRules.guiStyle === 'authentic' ? 'game-viewport--authentic' : ''}`}>
         {selectedHudAttribute && activePlayer && (
           <HudAttributeInfoModal
             attributeId={selectedHudAttribute}
             player={activePlayer}
-            rules={gameState.rules}
+            rules={viewRules}
             gameState={gameState}
             campaign={campaign}
             turn={gameState.turn}
@@ -465,7 +470,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
           <WeekendScreen
             player={activePlayer}
             turn={gameState.turn}
-            rules={gameState.rules}
+            rules={viewRules}
             onSelectCard={(cardId: string) => {
               handleAction({ type: 'resolve_weekend', cardId });
             }}
@@ -494,8 +499,8 @@ export const GameSession: React.FC<GameSessionProps> = ({
                 closeModal();
                 handleNodeClick(nodeId);
               }}
-              authenticCurvedPaths={gameState.rules.authenticCurvedPaths}
-              guiStyle={gameState.rules.guiStyle}
+              authenticCurvedPaths={viewRules.authenticCurvedPaths}
+              guiStyle={viewRules.guiStyle}
               enteredBuildingId={(!isTravelling && activeModal?.type === 'building') ? currentBuildingId : null}
               busyLocations={gameState.busyLocations}
             />
@@ -503,7 +508,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
         </div>
 
         {/* Dynamic Money Badge in Side HUD mode (suppressed in authentic GUI mode) */}
-        {effectiveHudLayout === 'side' && gameState.rules.guiStyle !== 'authentic' && activePlayer && (
+        {effectiveHudLayout === 'side' && viewRules.guiStyle !== 'authentic' && activePlayer && (
           <div 
             className={`dynamic-money-badge ${activeModal?.type === 'building' && currentBuildingId ? 'dynamic-money-badge--in-location' : 'dynamic-money-badge--center-stage'}`} 
             id="stat-money"
@@ -517,7 +522,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
         )}
 
         {/* Authentic Cash Calculator (shown in authentic GUI mode when inside a building location) */}
-        {gameState.rules.guiStyle === 'authentic' && activeModal?.type === 'building' && currentBuildingId && activePlayer && (
+        {viewRules.guiStyle === 'authentic' && activeModal?.type === 'building' && currentBuildingId && activePlayer && (
           <AuthenticCashCalculator 
             player={activePlayer} 
           />
@@ -527,7 +532,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
         {showBottomCenterClock && activePlayer && (
           <div 
             className={`bottom-center-clock ${
-              gameState.rules.guiStyle === 'authentic' 
+              viewRules.guiStyle === 'authentic' 
                 ? 'bottom-center-clock--authentic' 
                 : !isAuthenticCurvedBoard 
                   ? `bottom-center-clock--schematic ${activeModal?.type === 'building' && currentBuildingId ? 'bottom-center-clock--in-location' : ''}` 
@@ -583,8 +588,8 @@ export const GameSession: React.FC<GameSessionProps> = ({
             characterIndex={activePlayer.characterIndex ?? 0}
             clothesType={activePlayer.inventory?.selectedClothes || 'casual'}
             isWalking={isTravelling}
-            pixelated={gameState.rules.pixelatedSprites ?? true}
-            removeBg={gameState.rules.removeCharacterBg ?? true}
+            pixelated={viewRules.pixelatedSprites ?? true}
+            removeBg={viewRules.removeCharacterBg ?? true}
             onClick={() => handleOpenInventory()}
           />
         )}
@@ -597,7 +602,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
             currentBuildingId={currentBuildingId}
             turn={gameState.turn}
             economicIndex={gameState.economicIndex}
-            rules={gameState.rules}
+            rules={viewRules}
             pawnShopItemsForSale={gameState.pawnShopItemsForSale}
             economySimulation={gameState.economySimulation}
             gameSeed={getShopSeed(gameState)}
@@ -610,7 +615,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
               const p = gameState.players[activePlayerIndex];
               if (p && p.hoursRemaining <= 0) {
                 handleAction({ type: 'end_turn' });
-              } else if (p && gameState.rules.reenterCurrentLocationCost) {
+              } else if (p && viewRules.reenterCurrentLocationCost) {
                 handleAction({ type: 'exit_building' });
               }
             }}
@@ -629,8 +634,8 @@ export const GameSession: React.FC<GameSessionProps> = ({
                   lostAmount={Math.abs(hazardCard.cashAmount || 0)}
                   location={t('building.park', { defaultValue: 'Park' })}
                   modifications={hazardCard.mentalAmount ? [{ stat: 'mental', diff: hazardCard.mentalAmount }] : []}
-                  isHelpfulUI={gameState.rules?.helpfulUI ?? true}
-                  rules={gameState.rules}
+                  isHelpfulUI={viewRules?.helpfulUI ?? true}
+                  rules={viewRules}
                   onClose={() => handleAction({ type: 'resolve_mini_game', choiceIndex: 0 })}
                 />
               );
@@ -657,7 +662,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
           <NewspaperModal 
             headline={activePlayer?.newspaperHeadline || null} 
             onClose={closeModal} 
-            rules={gameState.rules}
+            rules={viewRules}
           />
         )}
 
@@ -666,7 +671,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
             degreeName={activeModal.degreeName || 'University Degree'}
             playerName={activeModal.playerName || activePlayer?.name || 'Player'}
             onClose={closeModal}
-            rules={gameState.rules}
+            rules={viewRules}
           />
         )}
 
@@ -674,7 +679,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
           <AuthenticLotteryModal
             prizeAmount={activeModal.prizeAmount}
             onClose={closeModal}
-            rules={gameState.rules}
+            rules={viewRules}
           />
         )}
 
@@ -685,7 +690,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
             turn={gameState.turn}
             onAction={handleAction}
             onClose={closeModal}
-            rules={gameState.rules}
+            rules={viewRules}
             onOpenGoals={() => handleOpenGoals()}
             onOpenDiploma={handleOpenDiploma}
             onOpenLottery={handleOpenLottery}
@@ -699,7 +704,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
             players={gameState.players}
             activePlayerIndex={activePlayerIndex}
             campaign={campaign}
-            rules={gameState.rules}
+            rules={viewRules}
             onClose={closeModal}
             onOpenStatus={() => handleOpenInventory()}
             initialSelectedPlayer={activeModal.playerIndex ?? activePlayerIndex}
@@ -709,10 +714,11 @@ export const GameSession: React.FC<GameSessionProps> = ({
         {activeModal?.type === 'settings' && (
           <SettingsModal 
             gameState={gameState} 
-            setGameState={setGameState} 
+            displaySettings={displaySettings}
+            onChangeDisplay={changeDisplaySettings}
+            onAction={handleAction}
             campaign={campaign}
             replayData={replayData}
-            onRecordDebugAction={recordReplayAction}
             onClose={closeModal} 
             onOpenLog={handleOpenLog}
             logCount={logs.length}
@@ -725,7 +731,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
 
         {activeModal?.type === 'log' && (
           <div 
-            className={`building-modal ${gameState.rules.authenticCurvedPaths !== false ? 'building-modal--curved' : 'building-modal--schematic'}`}
+            className={`building-modal ${viewRules.authenticCurvedPaths !== false ? 'building-modal--curved' : 'building-modal--schematic'}`}
             style={{ zIndex: 55, display: 'flex', flexDirection: 'column' }}
             data-testid="log-window"
           >
@@ -761,8 +767,8 @@ export const GameSession: React.FC<GameSessionProps> = ({
             lostAmount={streetRobberyNotice.lostAmount}
             location={streetRobberyNotice.location}
             modifications={streetRobberyNotice.modifications}
-            isHelpfulUI={gameState.rules.helpfulUI ?? true}
-            rules={gameState.rules}
+            isHelpfulUI={viewRules.helpfulUI ?? true}
+            rules={viewRules}
             onClose={() => {
               if (streetRobberyNotice.onConfirm) {
                 streetRobberyNotice.onConfirm();

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ItemDef, CampaignBundle } from '../../engine/dataLoader';
-import type { GameRules } from '../../engine/gameState';
+import type { ViewRules } from '../../hooks/useDisplaySettings';
 import { getClothesSwitchingRule } from '../../engine/rules';
 import { calcItemPrice } from '../../engine/economyEngine';
 import { calcUsedSpace, calcHousingSpaceCap } from '../../engine/statMath';
@@ -12,7 +12,7 @@ import { ItemCardModal } from './home/DurableCardModal';
 import type { ClothesTier } from '../../engine/clothes';
 import type { InteractionProps } from './types';
 
-export function StoreFront({ player, onAction, availableItems, economicIndex = 0, rules, campaign }: InteractionProps & { availableItems: ItemDef[], economicIndex?: number, rules?: GameRules, campaign?: CampaignBundle }) {
+export function StoreFront({ player, onAction, availableItems, economicIndex = 0, rules, campaign }: InteractionProps & { availableItems: ItemDef[], economicIndex?: number, rules?: ViewRules, campaign?: CampaignBundle }) {
   const { t } = useTranslation();
   const currentSpace = calcUsedSpace(player, campaign, true);
   const maxSpace = calcHousingSpaceCap(player, campaign);

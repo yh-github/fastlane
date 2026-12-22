@@ -2,13 +2,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import i18n from '../../i18n';
 import { calculateStatDiffsAndAnimate } from './statDiffTracker';
-import type { PlayerState, GameRules } from '../../engine/gameState';
+import type { PlayerState } from '../../engine/gameState';
 
 describe('calculateStatDiffsAndAnimate', () => {
-  const defaultRules: GameRules = {
-    enableAnimations: true,
-    trackMess: true,
-  } as unknown as GameRules;
+  const display = { enableAnimations: true };
 
   beforeEach(() => {
     document.body.innerHTML = '';
@@ -30,7 +27,7 @@ describe('calculateStatDiffsAndAnimate', () => {
     const newPlayer = { mess: 5 } as PlayerState;
     const triggerAnim = vi.fn();
 
-    const diffStr = calculateStatDiffsAndAnimate(newPlayer, oldPlayer, defaultRules, triggerAnim);
+    const diffStr = calculateStatDiffsAndAnimate(newPlayer, oldPlayer, display, triggerAnim);
 
     expect(diffStr).toContain('-10 Mess');
     expect(triggerAnim).toHaveBeenCalledTimes(1);
@@ -50,7 +47,7 @@ describe('calculateStatDiffsAndAnimate', () => {
     const newPlayer = { mess: 7 } as PlayerState;
     const triggerAnim = vi.fn();
 
-    const diffStr = calculateStatDiffsAndAnimate(newPlayer, oldPlayer, defaultRules, triggerAnim);
+    const diffStr = calculateStatDiffsAndAnimate(newPlayer, oldPlayer, display, triggerAnim);
 
     expect(diffStr).toContain('+2 Mess');
     expect(triggerAnim).toHaveBeenCalledTimes(1);
@@ -62,7 +59,7 @@ describe('calculateStatDiffsAndAnimate', () => {
   });
 
   it('does not trigger animation when animations are disabled', () => {
-    const rules = { ...defaultRules, enableAnimations: false };
+    const rules = { enableAnimations: false };
     const oldPlayer = { mess: 10 } as PlayerState;
     const newPlayer = { mess: 0 } as PlayerState;
     const triggerAnim = vi.fn();
@@ -88,7 +85,7 @@ describe('calculateStatDiffsAndAnimate', () => {
     } as PlayerState;
     const triggerAnim = vi.fn();
 
-    const diffStr = calculateStatDiffsAndAnimate(newPlayer, oldPlayer, defaultRules, triggerAnim);
+    const diffStr = calculateStatDiffsAndAnimate(newPlayer, oldPlayer, display, triggerAnim);
 
     expect(diffStr).toContain('+1.5 Max Physical');
     expect(diffStr).toContain('+1 Max Mental');
@@ -104,7 +101,7 @@ describe('calculateStatDiffsAndAnimate', () => {
     // Negative Max Physical diff (e.g. fast food)
     const afterFastFood = { ...oldPlayer, physicalConditionMax: 50 } as PlayerState;
     const triggerNeg = vi.fn();
-    const negDiffStr = calculateStatDiffsAndAnimate(afterFastFood, oldPlayer, defaultRules, triggerNeg);
+    const negDiffStr = calculateStatDiffsAndAnimate(afterFastFood, oldPlayer, display, triggerNeg);
     expect(negDiffStr).toContain('-1 Max Physical');
     expect(triggerNeg).toHaveBeenCalledWith('text', '-1 Max 💪', {
       targetId: 'stat-physical',
@@ -126,7 +123,7 @@ describe('calculateStatDiffsAndAnimate', () => {
     } as PlayerState;
     const triggerAnim = vi.fn();
 
-    const diffStr = calculateStatDiffsAndAnimate(newPlayer, oldPlayer, defaultRules, triggerAnim);
+    const diffStr = calculateStatDiffsAndAnimate(newPlayer, oldPlayer, display, triggerAnim);
 
     expect(diffStr).toContain('+5 אושר');
     expect(diffStr).toContain('+1 מקסימום גופני');

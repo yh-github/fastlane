@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { loadCampaign } from '../src/engine/dataLoader';
-import { buildAdjacencyMap, findShortestPath, buildEdgeWaypointMap, calculateTravelHours } from '../src/graphics/pathfinding';
+import { buildAdjacencyMap, findShortestPath, buildEdgeWaypointMap, calculateTravelHours } from '../src/engine/pathfinding';
 import { handleMoveAction } from '../src/engine/actions/movementActions';
 import { createInitialGameState, type GameState, type PlayerState } from '../src/engine/gameState';
 import { Random } from '../src/utils/rng';

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { StatModification, GameRules } from '../engine/gameState';
+import type { StatModification } from '../engine/gameState';
+import type { ViewRules } from '../hooks/useDisplaySettings';
 import { StatModifierPills } from './StatModifierPills';
 import { AuthenticStreetRobberyModal } from './authentic/AuthenticStreetRobberyModal';
 
@@ -10,7 +11,7 @@ interface StreetRobberyModalProps {
   onClose: () => void;
   modifications?: StatModification[];
   isHelpfulUI?: boolean;
-  rules?: GameRules;
+  rules?: ViewRules;
   armDelayMs?: number;
 }
 

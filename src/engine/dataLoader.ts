@@ -6,7 +6,6 @@
 
 import {
   type GuiStyle,
-  type GameRules,
   type EventRules,
   type BaseStatRules,
   type AdvancedStatRules,
@@ -27,6 +26,7 @@ import {
   MAP_RULE_KEYS,
   requireConfig,
 } from './rules';
+import { DISPLAY_SETTING_KEYS, type CampaignRules } from './displaySettings';
 import defaultCampaigns from '../campaigns/campaigns.json';
 
 // ─── Campaign Data Types ────────────────────────────────────────
@@ -56,7 +56,7 @@ export interface BaseCampaignConfig {
   mapRules: MapRules;
   statRules: BaseStatRules;
   eventRules: EventRules;
-  gameRules: GameRules;
+  gameRules: CampaignRules;
   baseCampaign?: string;
   replaceFiles?: CampaignFileKey[];
   hasCannedFood?: boolean;
@@ -75,7 +75,7 @@ export interface AdvancedCampaignConfig {
   mapRules: MapRules;
   statRules: AdvancedStatRules;
   eventRules: EventRules;
-  gameRules: GameRules;
+  gameRules: CampaignRules;
   baseCampaign?: string;
   replaceFiles?: CampaignFileKey[];
   hasCannedFood?: boolean;
@@ -439,7 +439,7 @@ export function validateConfig(config: unknown): asserts config is CampaignConfi
     throw new Error(`config.json: gameRules.versionClass ("${String(gr.versionClass)}") must match versionClass ("${c.versionClass}")`);
   }
 
-  for (const key of GAME_RULE_KEYS) {
+  for (const key of [...GAME_RULE_KEYS, ...DISPLAY_SETTING_KEYS]) {
     requireConfig(gr[key], `gameRules.${key}`);
   }
 

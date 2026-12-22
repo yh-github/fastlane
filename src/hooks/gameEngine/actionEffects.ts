@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ControllerAction } from '../../engine/gameController';
-import type { GameEvent, GameRules, PlayerState } from '../../engine/gameState';
+import type { GameEvent, PlayerState } from '../../engine/gameState';
+import type { AnimationSettings } from './statDiffTracker';
 import type { StreetRobbery } from '../../engine/buildingExit';
 
 export type TriggerAnim = (type: 'item' | 'emoji' | 'text', content: ReactNode, options?: any) => void;
@@ -28,7 +29,7 @@ export function asLogArray(actionLog: GameEvent | GameEvent[] | undefined): Game
 export function showOutcomeEffects(
   action: ControllerAction,
   logs: GameEvent[],
-  rules: GameRules,
+  display: AnimationSettings,
   triggerAnim: TriggerAnim,
   triggerScreenShake?: (durationMs?: number) => void
 ): void {
@@ -36,11 +37,11 @@ export function showOutcomeEffects(
   for (const { key } of logs) {
     if (MISTAKE_KEYS.has(key)) {
       triggerScreenShake?.(500);
-      if (rules.enableAnimations) {
+      if (display.enableAnimations) {
         const text = key === 'action.education.failedCourse' ? '❌ COURSE FAILED!' : '💥 MISTAKE!';
         triggerAnim('text', text, { customClass: 'anim-mistake', sourceId });
       }
-    } else if (key.startsWith('action.job.innovateCap') && rules.enableAnimations) {
+    } else if (key.startsWith('action.job.innovateCap') && display.enableAnimations) {
       triggerAnim('text', '💡 INNOVATION!', { customClass: 'anim-breakthrough', sourceId });
     }
   }
@@ -51,17 +52,17 @@ export function showPurchaseEffects(
   action: ControllerAction,
   before: PlayerState,
   after: PlayerState,
-  rules: GameRules,
+  display: AnimationSettings,
   triggerAnim: TriggerAnim
 ): void {
   const gotAppliance = after.inventory.appliances.length > before.inventory.appliances.length;
-  if (action.type === 'buy' && gotAppliance && rules.enableAnimations) {
+  if (action.type === 'buy' && gotAppliance && display.enableAnimations) {
     triggerAnim('item', '📦', { targetId: 'btn-inventory' });
   }
 }
 
-export function showRobberyEffects(robbery: StreetRobbery, rules: GameRules, triggerAnim: TriggerAnim): void {
-  if (!rules.enableAnimations) return;
+export function showRobberyEffects(robbery: StreetRobbery, display: AnimationSettings, triggerAnim: TriggerAnim): void {
+  if (!display.enableAnimations) return;
   triggerAnim('text', `-${robbery.lostAmount} 💸`, { sourceId: 'stat-money', customClass: 'anim-negative' });
   for (const { stat, diff } of robbery.modifications) {
     if (diff >= 0) continue;

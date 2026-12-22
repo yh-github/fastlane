@@ -4,6 +4,7 @@ import { BuildingModal } from './BuildingModal';
 import { DurableCardModal } from './buildings/home/DurableCardModal';
 import { ApartmentFurnishings } from './buildings/home/ApartmentFurnishings';
 import type { PlayerState, GameRules } from '../engine/gameState';
+import type { ViewRules } from '../hooks/useDisplaySettings';
 import type { CampaignBundle } from '../engine/dataLoader';
 
 vi.mock('react-i18next', () => ({
@@ -16,7 +17,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 describe('Modal Escape and Card Popups', () => {
-  const baseRules: GameRules = {
+  const baseRules: ViewRules = {
     helpfulUI: true,
     advancedHomeGUI: false,
     usePhysicalMentalConditions: false,

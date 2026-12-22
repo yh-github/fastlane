@@ -7,9 +7,9 @@
  * enough that A* optimization is unnecessary.
  */
 
-import type { MapNode, MapEdge } from '../engine/dataLoader';
-import type { MapRules } from '../engine/rules';
-import { normalizeHours } from '../engine/timeManager';
+import type { MapNode, MapEdge } from './dataLoader';
+import type { MapRules } from './rules';
+import { normalizeHours } from './timeManager';
 
 // ─── Pathfinding Types ──────────────────────────────────────────
 

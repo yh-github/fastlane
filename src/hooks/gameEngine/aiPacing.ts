@@ -1,6 +1,6 @@
-import type { ControllerAction } from './gameController';
+import type { ControllerAction } from '../../engine/gameController';
 
-export interface TranslatorUIHooks {
+export interface AiPacingHooks {
   setIsBuildingModalOpen: (val: boolean) => void;
   // Can add more hooks here in the future for inventory, newspaper, etc.
 }
@@ -10,7 +10,7 @@ export interface TranslatorUIHooks {
  * Allows the human observer to see the AI "thinking" and navigating the GUI
  * before the action is executed under the hood.
  */
-export async function simulateActionVisuals(action: ControllerAction, ui: TranslatorUIHooks): Promise<void> {
+export async function simulateActionVisuals(action: ControllerAction, ui: AiPacingHooks): Promise<void> {
   const PACING_DELAY_MS = 600;
 
   switch (action.type) {

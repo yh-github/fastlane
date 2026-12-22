@@ -51,7 +51,8 @@ Campaigns are organized into two families (registered in [`public/campaigns/camp
 | Path | Purpose |
 |------|---------|
 | `src/engine/` | Core game loop: domain action reducers (`src/engine/actions/`), turn lifecycle (`src/engine/turn/`), stat math, economy |
-| `src/graphics/` | PixiJS canvas rendering and pathfinding |
+| `src/graphics/` | PixiJS canvas rendering |
+| `src/hooks/` | Connects the engine to the views: `useGameEngine` (actions and animation), `useDisplaySettings` (look of the game) |
 | `src/ui/` | React components (Dashboard, Building Modals in `src/ui/buildings/`, HUD, GameLog) |
 | `public/campaigns/` | Campaign JSON bundles (`1990_classic_floppy`, `1990_classic_cdrom`, `qol_improved`, `advanced`, `advanced_2000`, `scrubs`) |
 | `docs/` | Game Design Documents and Developer Code Guide |

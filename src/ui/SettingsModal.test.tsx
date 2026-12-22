@@ -1,8 +1,16 @@
+import { useState } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { SettingsModal } from './SettingsModal';
-import { TEST_BASE_GAME_RULES } from '../engine/testFactories';
-import type { GameState } from '../engine/gameState';
+import { GRAPHICS_SETTINGS, INTERFACE_SETTINGS } from './settings/settingItems';
+import { useDisplaySettings } from '../hooks/useDisplaySettings';
+import { applyDebugAction, isDebugAction } from '../engine/debugActions';
+import { DISPLAY_SETTING_KEYS, type DisplaySettings } from '../engine/displaySettings';
+import type { ControllerAction } from '../engine/gameController';
+import type { GameRules, GameState } from '../engine/gameState';
+import { createMockCampaign, createTestGameState } from '../engine/testFactories';
+import en from '../locales/en.json';
+import he from '../locales/he.json';
 
 const mockChangeLanguage = vi.fn();
 
@@ -16,178 +24,132 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-describe('SettingsModal', () => {
-  const dummyGameState: GameState = {
-    turn: 1,
-    economicIndex: 0,
-    economicTrend: 0,
-    pawnShopItemsForSale: [],
-    players: [],
-    phase: 'turn-start',
-    campaignId: 'classic',
-    rngState: 123,
-    rules: { ...TEST_BASE_GAME_RULES, showItemImages: true, enableAnimations: true },
-    winnerId: null,
-  };
+type ModalProps = Partial<Parameters<typeof SettingsModal>[0]>;
 
-  it('renders Interface & Assistance settings (Helpful Interface, Floating Stat Popups, Show Item Graphics)', () => {
-    render(
+/** Opens the modal on a live game: display settings use the real store, rules the real engine actions. */
+function openSettings({ rules, display, guiStyles = ['generated', 'authentic'], ...props }: ModalProps & {
+  rules?: Partial<GameRules>;
+  display?: Partial<DisplaySettings>;
+  guiStyles?: DisplaySettings['guiStyle'][];
+} = {}) {
+  const campaign = createMockCampaign({ config: { gameRules: { ...display, ...rules }, supportedGuiStyles: guiStyles } });
+  const onAction = vi.fn<(action: ControllerAction) => void>();
+  const live = {} as { state: GameState; display: DisplaySettings };
+
+  function Session() {
+    const [state, setState] = useState(() => createTestGameState(campaign, [{ name: 'Alice', isAi: false }], 'node_low_cost', rules));
+    const { displaySettings, changeDisplaySettings } = useDisplaySettings(campaign);
+    live.state = state;
+    live.display = displaySettings;
+    return (
       <SettingsModal
-        gameState={dummyGameState}
-        setGameState={() => {}}
+        gameState={state}
+        displaySettings={displaySettings}
+        onChangeDisplay={changeDisplaySettings}
+        onAction={action => {
+          onAction(action);
+          if (isDebugAction(action)) setState(prev => applyDebugAction(prev, action, campaign));
+        }}
+        campaign={campaign}
         onClose={() => {}}
+        {...props}
       />
     );
+  }
 
-    expect(screen.getByText('Helpful Interface')).toBeInTheDocument();
-    expect(screen.getByText('Floating Stat Popups & Effects')).toBeInTheDocument();
-    expect(screen.getByText('Show Item Graphics')).toBeInTheDocument();
-    expect(screen.queryByText('Allow Over-Achieving Goals')).not.toBeInTheDocument();
+  render(<Session />);
+  return { live, onAction };
+}
+
+const click = (testId: string) => fireEvent.click(screen.getByTestId(testId));
+const isChecked = (testId: string) => screen.getByTestId(testId).querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked;
+
+describe('SettingsModal', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
   });
 
-  it('does NOT render campaign optional rules or win condition rules in Settings modal', () => {
-    render(
-      <SettingsModal
-        gameState={dummyGameState}
-        setGameState={() => {}}
-        onClose={() => {}}
-      />
-    );
+  it('offers every display setting exactly once', () => {
+    const offered = [...INTERFACE_SETTINGS, ...GRAPHICS_SETTINGS].filter(item => item.kind !== 'rule').map(item => item.key);
+    expect(offered.sort()).toEqual([...DISPLAY_SETTING_KEYS].sort());
 
+    openSettings();
+    for (const item of [...INTERFACE_SETTINGS, ...GRAPHICS_SETTINGS]) {
+      expect(screen.getByTestId(item.testId)).toHaveTextContent(item.title[1]);
+    }
+  });
+
+  it('has every setting text in both languages', () => {
+    const texts = [...INTERFACE_SETTINGS, ...GRAPHICS_SETTINGS].flatMap(item => [
+      item.title,
+      ...(item.kind === 'choice' ? item.options.map(option => option.description) : [item.on, item.off]),
+    ]);
+    for (const [key] of texts) {
+      expect(en.settings, `en: ${key}`).toHaveProperty(key);
+      expect(he.settings, `he: ${key}`).toHaveProperty(key);
+    }
+  });
+
+  it('does NOT render campaign optional rules or win condition rules', () => {
+    openSettings();
     expect(screen.queryByText('Allow Over-Achieving Goals')).not.toBeInTheDocument();
     expect(screen.queryByText('Bypass Doctor Visit if Cash is $0')).not.toBeInTheDocument();
     expect(screen.queryByText('Enable Doctor Visit from Low Relaxation')).not.toBeInTheDocument();
     expect(screen.queryByText('Low Relaxation Threshold')).not.toBeInTheDocument();
   });
 
-  it('toggles Helpful Interface, Pixelated Sprites, and Remove Background on the single screen', () => {
-    let state = { ...dummyGameState };
-    const setGameState = vi.fn().mockImplementation((updater) => {
-      state = updater(state);
-    });
+  it.each([
+    ['setting-enable-animations', 'enableAnimations', 'fastlane_animations'],
+    ['setting-show-item-images', 'showItemImages', 'fastlane_item_images'],
+    ['setting-pixelated-sprites', 'pixelatedSprites', 'fastlane_pixelated_sprites'],
+    ['setting-remove-character-bg', 'removeCharacterBg', 'fastlane_remove_character_bg'],
+    ['setting-authentic-curved-paths', 'authenticCurvedPaths', 'fastlane_curved_board'],
+    ['setting-show-window-position-size', 'showWindowPositionSize', 'fastlane_window_position_size'],
+    ['setting-allow-window-move-resize', 'allowWindowMoveResize', 'fastlane_window_move_resize'],
+  ] as const)('%s switches the display and is remembered, without touching the game', (testId, key, storageKey) => {
+    const { live, onAction } = openSettings({ display: { [key]: true } });
+    const stateBefore = live.state;
+    expect(isChecked(testId)).toBe(true);
 
-    const { rerender } = render(
-      <SettingsModal
-        gameState={state}
-        setGameState={setGameState}
-        onClose={() => {}}
-      />
-    );
+    click(testId);
+    expect(live.display[key]).toBe(false);
+    expect(isChecked(testId)).toBe(false);
+    expect(localStorage.getItem(storageKey)).toBe('false');
 
-    // Verify Graphics items are visible on the single screen
-    expect(screen.getByText('Crisp Pixel Art')).toBeInTheDocument();
-    expect(screen.getByText('Remove Character Background')).toBeInTheDocument();
+    click(testId);
+    expect(live.display[key]).toBe(true);
+    expect(localStorage.getItem(storageKey)).toBe('true');
 
-    // Toggle Helpful Interface (default false -> true)
-    const helpfulItem = screen.getByTestId('setting-helpful-ui');
-    fireEvent.click(helpfulItem);
-    expect(setGameState).toHaveBeenCalled();
-    expect(state.rules.helpfulUI).toBe(true);
-
-    // Toggle Pixelated Sprites (default true -> false)
-    const pixelatedItem = screen.getByTestId('setting-pixelated-sprites');
-    fireEvent.click(pixelatedItem);
-    expect(state.rules.pixelatedSprites).toBe(false);
-
-    // Toggle Remove Character Background (starts true by default -> toggles to false)
-    const removeBgItem = screen.getByTestId('setting-remove-character-bg');
-    fireEvent.click(removeBgItem);
-    expect(state.rules.removeCharacterBg).toBe(false);
-
-    // Re-render and verify updated state reflects
-    rerender(
-      <SettingsModal
-        gameState={state}
-        setGameState={setGameState}
-        onClose={() => {}}
-      />
-    );
-    expect(screen.getByText('Remove Character Background')).toBeInTheDocument();
+    expect(onAction).not.toHaveBeenCalled();
+    expect(live.state).toBe(stateBefore);
   });
 
-  it('folds and expands categories when clicking category headers', () => {
-    render(
-      <SettingsModal
-        gameState={dummyGameState}
-        setGameState={() => {}}
-        onClose={() => {}}
-      />
-    );
+  it.each([
+    ['setting-hud-layout', 'hudLayout', 'fastlane_hud_layout', ['auto', 'top', 'side', 'auto']],
+    ['setting-work-console-style', 'workConsoleStyle', 'fastlane_work_console_style', ['popup', 'flanking', 'popup']],
+    ['setting-gui-style', 'guiStyle', 'fastlane_gui_style', ['generated', 'authentic', 'generated']],
+  ] as const)('%s steps through its options', (testId, key, storageKey, [first, ...rest]) => {
+    const { live, onAction } = openSettings({ display: { [key]: first } });
+    expect(screen.getByTestId(testId)).toHaveTextContent(first.toUpperCase());
 
-    // Interface items initially visible
-    expect(screen.getByText('Helpful Interface')).toBeInTheDocument();
-
-    // Click to fold Interface category
-    const interfaceHeader = screen.getByTestId('category-header-interface');
-    fireEvent.click(interfaceHeader);
-
-    // Interface items should now be folded/hidden
-    expect(screen.queryByText('Helpful Interface')).not.toBeInTheDocument();
-
-    // Click again to expand Interface category
-    fireEvent.click(interfaceHeader);
-    expect(screen.getByText('Helpful Interface')).toBeInTheDocument();
-
-    // Fold Graphics category
-    expect(screen.getByText('Crisp Pixel Art')).toBeInTheDocument();
-    const graphicsHeader = screen.getByTestId('category-header-graphics');
-    fireEvent.click(graphicsHeader);
-    expect(screen.queryByText('Crisp Pixel Art')).not.toBeInTheDocument();
+    for (const value of rest) {
+      click(testId);
+      expect(live.display[key]).toBe(value);
+      expect(screen.getByTestId(testId)).toHaveTextContent(value.toUpperCase());
+      expect(localStorage.getItem(storageKey)).toBe(value);
+    }
+    expect(onAction).not.toHaveBeenCalled();
   });
 
-  it('cycles HUD Layout Style through auto -> top -> side -> auto and stores in localStorage', () => {
-    let state = { ...dummyGameState, rules: { ...dummyGameState.rules, hudLayout: 'auto' as const } };
-    const setGameState = vi.fn().mockImplementation((updater) => {
-      state = updater(state);
-    });
+  it('disables GUI Presentation Mode when the campaign does not support the authentic style', () => {
+    const { live } = openSettings({ guiStyles: ['generated'] });
+    expect(screen.getByTestId('setting-gui-style')).toHaveTextContent('N/A');
+    expect(screen.getByTestId('setting-gui-style')).toHaveTextContent('not supported by this campaign');
 
-    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
-
-    const { rerender } = render(
-      <SettingsModal
-        gameState={state}
-        setGameState={setGameState}
-        onClose={() => {}}
-      />
-    );
-
-    expect(screen.getByText('HUD Layout Style')).toBeInTheDocument();
-    expect(screen.getByText('AUTO')).toBeInTheDocument();
-
-    const hudLayoutItem = screen.getByTestId('setting-hud-layout');
-    fireEvent.click(hudLayoutItem);
-
-    expect(setGameState).toHaveBeenCalled();
-    expect(state.rules.hudLayout).toBe('top');
-    expect(setItemSpy).toHaveBeenCalledWith('fastlane_hud_layout', 'top');
-
-    rerender(
-      <SettingsModal
-        gameState={state}
-        setGameState={setGameState}
-        onClose={() => {}}
-      />
-    );
-    expect(screen.getByText('TOP')).toBeInTheDocument();
-
-    fireEvent.click(hudLayoutItem);
-    expect(state.rules.hudLayout).toBe('side');
-    expect(setItemSpy).toHaveBeenCalledWith('fastlane_hud_layout', 'side');
-
-    rerender(
-      <SettingsModal
-        gameState={state}
-        setGameState={setGameState}
-        onClose={() => {}}
-      />
-    );
-    expect(screen.getByText('SIDE')).toBeInTheDocument();
-
-    fireEvent.click(hudLayoutItem);
-    expect(state.rules.hudLayout).toBe('auto');
-    expect(setItemSpy).toHaveBeenCalledWith('fastlane_hud_layout', 'auto');
-
-    setItemSpy.mockRestore();
+    click('setting-gui-style');
+    expect(live.display.guiStyle).toBe('generated');
+    expect(localStorage.getItem('fastlane_gui_style')).toBeNull();
   });
 
   it.each([
@@ -196,340 +158,85 @@ describe('SettingsModal', () => {
     ['setting-dynamic-skill-caps', 'dynamicSkillCaps'],
     ['setting-wage-scaled-employability', 'wageScaledEmployability'],
     ['setting-location-probation', 'locationProbation'],
-  ] as const)('records %s in the replay because it changes gameplay', (testId, rule) => {
-    const state = { ...dummyGameState, rules: { ...dummyGameState.rules, [rule]: false } };
-    const onRecord = vi.fn();
-    render(<SettingsModal gameState={state} setGameState={vi.fn()} onRecordDebugAction={onRecord} onClose={() => {}} />);
-    fireEvent.click(screen.getByTestId(testId));
-    expect(onRecord).toHaveBeenCalledWith({ type: 'debug_set_rule', rule, value: true });
+  ] as const)('%s is an engine action because it changes gameplay', (testId, rule) => {
+    const { live, onAction } = openSettings({ rules: { [rule]: false } });
+    expect(isChecked(testId)).toBe(false);
+
+    click(testId);
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'debug_set_rule', rule, value: true });
+    expect(live.state.rules[rule]).toBe(true);
+    expect(isChecked(testId)).toBe(true);
+
+    click(testId);
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'debug_set_rule', rule, value: false });
+    expect(live.state.rules[rule]).toBe(false);
   });
 
-  it('toggles Management & Technical Skills rule', () => {
-    let state = { ...dummyGameState, rules: { ...dummyGameState.rules, useSkills: false } };
-    const setGameState = vi.fn().mockImplementation((updater) => {
-      state = updater(state);
-    });
+  it('folds and expands categories when clicking category headers', () => {
+    openSettings();
+    expect(screen.getByText('Helpful Interface')).toBeInTheDocument();
+    click('category-header-interface');
+    expect(screen.queryByText('Helpful Interface')).not.toBeInTheDocument();
+    click('category-header-interface');
+    expect(screen.getByText('Helpful Interface')).toBeInTheDocument();
 
-    const { rerender } = render(
-      <SettingsModal
-        gameState={state}
-        setGameState={setGameState}
-        onClose={() => {}}
-      />
-    );
-
-    const skillsToggle = screen.getByTestId('setting-use-skills');
-    expect(skillsToggle).toBeInTheDocument();
-
-    fireEvent.click(skillsToggle);
-    expect(setGameState).toHaveBeenCalled();
-    expect(state.rules.useSkills).toBe(true);
-
-    rerender(
-      <SettingsModal
-        gameState={state}
-        setGameState={setGameState}
-        onClose={() => {}}
-      />
-    );
-
-    fireEvent.click(skillsToggle);
-    expect(state.rules.useSkills).toBe(false);
+    expect(screen.getByText('Crisp Pixel Art')).toBeInTheDocument();
+    click('category-header-graphics');
+    expect(screen.queryByText('Crisp Pixel Art')).not.toBeInTheDocument();
   });
 
-  it('toggles Authentic Curved Board and stores in localStorage', () => {
-    let state = { ...dummyGameState, rules: { ...dummyGameState.rules, authenticCurvedPaths: true } };
-    const setGameState = vi.fn().mockImplementation((updater) => {
-      state = updater(state);
-    });
+  it('un-folds a category when navigating to it with its pill', () => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    openSettings({ logCount: 2, onOpenLog: () => {} });
+    expect(screen.getByTestId('pill-goto-interface')).toBeInTheDocument();
+    expect(screen.getByTestId('pill-goto-developer')).toBeInTheDocument();
 
-    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
-
-    render(
-      <SettingsModal
-        gameState={state}
-        setGameState={setGameState}
-        onClose={() => {}}
-      />
-    );
-
-    expect(screen.getByText('Authentic Curved Board')).toBeInTheDocument();
-    const curvedToggle = screen.getByTestId('setting-authentic-curved-paths');
-    fireEvent.click(curvedToggle);
-
-    expect(setGameState).toHaveBeenCalled();
-    expect(state.rules.authenticCurvedPaths).toBe(false);
-    expect(setItemSpy).toHaveBeenCalledWith('fastlane_curved_board', 'false');
-
-    fireEvent.click(curvedToggle);
-    expect(state.rules.authenticCurvedPaths).toBe(true);
-    expect(setItemSpy).toHaveBeenCalledWith('fastlane_curved_board', 'true');
-
-    setItemSpy.mockRestore();
+    click('category-header-graphics');
+    expect(screen.queryByText('Crisp Pixel Art')).not.toBeInTheDocument();
+    click('pill-goto-graphics');
+    expect(screen.getByText('Crisp Pixel Art')).toBeInTheDocument();
   });
 
   it('switches language when language buttons are clicked', () => {
-    render(
-      <SettingsModal
-        gameState={dummyGameState}
-        setGameState={() => {}}
-        onClose={() => {}}
-      />
-    );
-
-    const heBtn = screen.getByTestId('btn-lang-he');
-    fireEvent.click(heBtn);
+    openSettings();
+    click('btn-lang-he');
     expect(mockChangeLanguage).toHaveBeenCalledWith('he');
-
-    const enBtn = screen.getByTestId('btn-lang-en');
-    fireEvent.click(enBtn);
+    click('btn-lang-en');
     expect(mockChangeLanguage).toHaveBeenCalledWith('en');
   });
 
   it('triggers onOpenLog when View Game Log item is clicked in Developer category', () => {
     const onOpenLog = vi.fn();
-    render(
-      <SettingsModal
-        gameState={dummyGameState}
-        setGameState={() => {}}
-        onClose={() => {}}
-        onOpenLog={onOpenLog}
-        logCount={5}
-      />
-    );
-
-    const logBtn = screen.getByTestId('btn-open-game-log');
-    expect(logBtn).toBeInTheDocument();
-    expect(screen.getByText('5')).toBeInTheDocument();
-    fireEvent.click(logBtn);
+    openSettings({ onOpenLog, logCount: 5 });
+    expect(screen.getByTestId('btn-open-game-log')).toHaveTextContent('5');
+    click('btn-open-game-log');
     expect(onOpenLog).toHaveBeenCalled();
   });
 
-  it('shows Quit button when onQuitGame is provided, opens confirmation dialog, and triggers onQuitGame on confirmation', () => {
+  it('asks for confirmation before quitting', () => {
     const onQuitGame = vi.fn();
     const onClose = vi.fn();
-    render(
-      <SettingsModal
-        gameState={dummyGameState}
-        setGameState={() => {}}
-        onClose={onClose}
-        onQuitGame={onQuitGame}
-      />
-    );
+    openSettings({ onClose, onQuitGame });
 
-    const quitBtn = screen.getByTestId('btn-quit-game');
-    expect(quitBtn).toBeInTheDocument();
-
-    // Clicking quit button opens confirmation dialog
-    fireEvent.click(quitBtn);
+    click('btn-quit-game');
     expect(screen.getByTestId('quit-confirm-dialog')).toBeInTheDocument();
-    expect(onQuitGame).not.toHaveBeenCalled();
-
-    // Clicking cancel closes confirmation dialog without quitting
-    const cancelBtn = screen.getByTestId('btn-cancel-quit');
-    fireEvent.click(cancelBtn);
+    click('btn-cancel-quit');
     expect(screen.queryByTestId('quit-confirm-dialog')).not.toBeInTheDocument();
     expect(onQuitGame).not.toHaveBeenCalled();
 
-    // Clicking confirm executes onQuitGame and onClose
-    fireEvent.click(quitBtn);
-    const confirmBtn = screen.getByTestId('btn-confirm-quit');
-    fireEvent.click(confirmBtn);
+    click('btn-quit-game');
+    click('btn-confirm-quit');
     expect(onQuitGame).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('supports toggling full screen layout via header fullscreen button', () => {
-    render(
-      <SettingsModal
-        gameState={dummyGameState}
-        setGameState={() => {}}
-        onClose={() => {}}
-      />
-    );
-
+    openSettings();
     const modalContent = screen.getByTestId('settings-modal-content');
     expect(modalContent).not.toHaveClass('settings-modal-content--fullscreen');
-
-    const fullscreenBtn = screen.getByTestId('btn-settings-fullscreen');
-    expect(fullscreenBtn).toBeInTheDocument();
-
-    // Toggle fullscreen on
-    fireEvent.click(fullscreenBtn);
+    click('btn-settings-fullscreen');
     expect(modalContent).toHaveClass('settings-modal-content--fullscreen');
-
-    // Toggle fullscreen off
-    fireEvent.click(fullscreenBtn);
+    click('btn-settings-fullscreen');
     expect(modalContent).not.toHaveClass('settings-modal-content--fullscreen');
   });
-
-  it('cycles Work Console Style setting between popup and flanking', () => {
-    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
-    let state = { ...dummyGameState, rules: { ...dummyGameState.rules, workConsoleStyle: 'popup' as const } };
-    const setGameState = vi.fn().mockImplementation((updater) => {
-      state = updater(state);
-    });
-
-    const { rerender } = render(
-      <SettingsModal
-        gameState={state}
-        setGameState={setGameState}
-        onClose={() => {}}
-      />
-    );
-
-    const workConsoleItem = screen.getByTestId('setting-work-console-style');
-    expect(workConsoleItem).toBeInTheDocument();
-    expect(screen.getByText('POPUP')).toBeInTheDocument();
-
-    fireEvent.click(workConsoleItem);
-    expect(setGameState).toHaveBeenCalled();
-    expect(state.rules.workConsoleStyle).toBe('flanking');
-    expect(setItemSpy).toHaveBeenCalledWith('fastlane_work_console_style', 'flanking');
-
-    rerender(
-      <SettingsModal
-        gameState={state}
-        setGameState={setGameState}
-        onClose={() => {}}
-      />
-    );
-    expect(screen.getByText('FLANKING')).toBeInTheDocument();
-
-    fireEvent.click(workConsoleItem);
-    expect(state.rules.workConsoleStyle).toBe('popup');
-    expect(setItemSpy).toHaveBeenCalledWith('fastlane_work_console_style', 'popup');
-
-    setItemSpy.mockRestore();
-  });
-
-  it('cycles GUI Presentation Mode setting between generated and authentic when supported', () => {
-    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
-    const mockCampaign = {
-      config: { name: '1990_classic_floppy', supportedGuiStyles: ['generated', 'authentic'] }
-    } as any;
-    let state = { ...dummyGameState, rules: { ...dummyGameState.rules, guiStyle: 'generated' as const } };
-    const setGameState = vi.fn().mockImplementation((updater) => {
-      state = updater(state);
-    });
-
-    const { rerender } = render(
-      <SettingsModal
-        gameState={state}
-        setGameState={setGameState}
-        campaign={mockCampaign}
-        onClose={() => {}}
-      />
-    );
-
-    const guiStyleItem = screen.getByTestId('setting-gui-style');
-    expect(guiStyleItem).toBeInTheDocument();
-    expect(screen.getByText('GENERATED')).toBeInTheDocument();
-
-    fireEvent.click(guiStyleItem);
-    expect(setGameState).toHaveBeenCalled();
-    expect(state.rules.guiStyle).toBe('authentic');
-    expect(setItemSpy).toHaveBeenCalledWith('fastlane_gui_style', 'authentic');
-
-    rerender(
-      <SettingsModal
-        gameState={state}
-        setGameState={setGameState}
-        campaign={mockCampaign}
-        onClose={() => {}}
-      />
-    );
-    expect(screen.getByText('AUTHENTIC')).toBeInTheDocument();
-
-    fireEvent.click(guiStyleItem);
-    expect(state.rules.guiStyle).toBe('generated');
-    expect(setItemSpy).toHaveBeenCalledWith('fastlane_gui_style', 'generated');
-
-    setItemSpy.mockRestore();
-  });
-
-  it('disables GUI Presentation Mode toggle when campaign does not support authentic style', () => {
-    const mockCampaign = {
-      config: { name: 'advanced', supportedGuiStyles: ['generated'] }
-    } as any;
-    let state = { ...dummyGameState, rules: { ...dummyGameState.rules, guiStyle: 'generated' as const } };
-    const setGameState = vi.fn();
-
-    render(
-      <SettingsModal
-        gameState={state}
-        setGameState={setGameState}
-        campaign={mockCampaign}
-        onClose={() => {}}
-      />
-    );
-
-    const guiStyleItem = screen.getByTestId('setting-gui-style');
-    expect(guiStyleItem).toBeInTheDocument();
-    expect(screen.getByText('N/A')).toBeInTheDocument();
-
-    fireEvent.click(guiStyleItem);
-    expect(setGameState).not.toHaveBeenCalled();
-  });
-
-  it('renders category navigation pills and un-folds category when navigating to it', () => {
-    // Mock scrollIntoView
-    const scrollIntoViewMock = vi.fn();
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
-
-    render(
-      <SettingsModal
-        gameState={dummyGameState}
-        setGameState={() => {}}
-        onClose={() => {}}
-        logCount={2}
-        onOpenLog={() => {}}
-      />
-    );
-
-    // Verify navigation pills are present
-    const interfacePill = screen.getByTestId('pill-goto-interface');
-    const graphicsPill = screen.getByTestId('pill-goto-graphics');
-    const developerPill = screen.getByTestId('pill-goto-developer');
-    expect(interfacePill).toBeInTheDocument();
-    expect(graphicsPill).toBeInTheDocument();
-    expect(developerPill).toBeInTheDocument();
-
-    // Fold Graphics category
-    const graphicsHeader = screen.getByTestId('category-header-graphics');
-    fireEvent.click(graphicsHeader);
-    expect(screen.queryByText('Crisp Pixel Art')).not.toBeInTheDocument();
-
-    // Click graphics pill -> should unfold Graphics and call scrollIntoView
-    fireEvent.click(graphicsPill);
-    expect(screen.getByText('Crisp Pixel Art')).toBeInTheDocument();
-  });
-
-  it('renders accessible mobile switch toggles reflecting rules state', () => {
-    render(
-      <SettingsModal
-        gameState={{
-          ...dummyGameState,
-          rules: {
-            ...dummyGameState.rules,
-            helpfulUI: true,
-            enableAnimations: false,
-          }
-        }}
-        setGameState={() => {}}
-        onClose={() => {}}
-      />
-    );
-
-    const helpfulItem = screen.getByTestId('setting-helpful-ui');
-    const helpfulInput = helpfulItem.querySelector('input[type="checkbox"]') as HTMLInputElement;
-    expect(helpfulInput).toBeInTheDocument();
-    expect(helpfulInput.checked).toBe(true);
-
-    const animItem = screen.getByTestId('setting-enable-animations');
-    const animInput = animItem.querySelector('input[type="checkbox"]') as HTMLInputElement;
-    expect(animInput).toBeInTheDocument();
-    expect(animInput.checked).toBe(false);
-  });
 });
-
