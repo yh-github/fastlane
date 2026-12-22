@@ -19,8 +19,6 @@ export interface MapRendererConfig {
   mapData: MapData;
   /** Building definitions for sprite loading */
   buildings: BuildingDef[];
-  /** Base path for campaign assets (e.g., "/campaigns/classic_1990") */
-  assetBasePath: string;
   /** Callback fired when a node is clicked */
   onNodeClick: (nodeId: string) => void;
   /** If true, renders authentic curved sidewalks and proportionate waypoint positions */

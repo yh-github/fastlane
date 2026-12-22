@@ -28,7 +28,7 @@ export const AuthenticMonolithBurgers: React.FC<AuthenticMonolithBurgersProps> =
   economicIndex = 0,
   rules: _rules
 }) => {
-  const isCdrom = campaign.config.name === '1990_classic_cdrom';
+  const isCdrom = campaign.id === '1990_classic_cdrom';
   const basePath = '/assets/authentic/buildings/monolith_burgers';
 
   // Check if player works here

@@ -69,10 +69,7 @@ const mockCampaignFloppy: any = {
 
 const mockCampaignCdrom: any = {
   ...mockCampaignFloppy,
-  config: {
-    ...mockCampaignFloppy.config,
-    name: '1990_classic_cdrom'
-  }
+  id: '1990_classic_cdrom'
 };
 
 const basePlayer: any = {

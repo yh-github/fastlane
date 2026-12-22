@@ -160,7 +160,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
       return;
     }
     if (gameState.phase === 'playing' || gameState.phase === 'weekend') {
-      const resolvedId = resolveCampaignId(campaignId || gameState.campaignId || campaign.config.name);
+      const resolvedId = resolveCampaignId(campaignId || gameState.campaignId || campaign.id);
       saveAutoSave({
         version: 1,
         campaignId: resolvedId,
@@ -181,7 +181,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
         const snap = autoSaveSnapshotRef.current;
         if (!snap.gameState || snap.gameState.phase === 'game-over' || snap.gameState.winnerId) return;
         if (snap.gameState.phase === 'playing' || snap.gameState.phase === 'weekend') {
-          const resolvedId = resolveCampaignId(snap.campaignId || snap.gameState.campaignId || snap.campaign.config.name);
+          const resolvedId = resolveCampaignId(snap.campaignId || snap.gameState.campaignId || snap.campaign.id);
           saveAutoSave({
             version: 1,
             campaignId: resolvedId,
@@ -209,7 +209,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
     if (gameState?.phase === 'game-over') {
       clearAutoSave();
       onGameOver({
-        playerName: gameState.winnerId || 'Player 1',
+        playerName: gameState.players.find(p => p.id === gameState.winnerId)?.name ?? '',
         turn: gameState.turn,
         replayData,
       });

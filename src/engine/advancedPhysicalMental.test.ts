@@ -16,6 +16,7 @@ describe('Advanced Physical & Mental Condition Overhaul', () => {
 
   beforeEach(() => {
     campaign = {
+      id: 'advanced',
       config: {
         ...TEST_ADVANCED_CAMPAIGN_CONFIG,
         name: 'Advanced Physical Mental',

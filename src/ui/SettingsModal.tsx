@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { type GameState } from '../engine/gameState';
 import { type CampaignBundle } from '../engine/dataLoader';
 import type { ReplayData } from '../engine/replayTypes';
-import type { DebugAction } from '../engine/debugActions';
+import { applyDebugAction, type DebugAction, type ToggleableRule } from '../engine/debugActions';
 import { DebugEventsModal } from './DebugEventsModal';
 import { exportReplayToFile, exportSaveToFile } from '../utils/saveManager';
 import { usePwaUpdate } from '../hooks/usePwaUpdate';
@@ -73,18 +73,14 @@ export function SettingsModal({ gameState, setGameState, campaign, replayData, o
     }, 50);
   };
 
-  const handleToggleHelpfulUI = () => {
-    setGameState(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        rules: {
-          ...prev.rules,
-          helpfulUI: !prev.rules.helpfulUI
-        }
-      };
-    });
+  /** Gameplay rules change outcomes, so toggling one is an engine action that replays record. */
+  const toggleGameplayRule = (rule: ToggleableRule) => {
+    const action: DebugAction = { type: 'debug_set_rule', rule, value: !gameState.rules[rule] };
+    setGameState(prev => (prev ? applyDebugAction(prev, action, campaign) : prev));
+    onRecordDebugAction?.(action);
   };
+
+  const handleToggleHelpfulUI = () => toggleGameplayRule('helpfulUI');
 
   const handleToggleAnimations = () => {
     setGameState(prev => {
@@ -176,57 +172,13 @@ export function SettingsModal({ gameState, setGameState, campaign, replayData, o
     });
   };
 
-  const handleToggleUseSkills = () => {
-    setGameState(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        rules: {
-          ...prev.rules,
-          useSkills: !prev.rules.useSkills
-        }
-      };
-    });
-  };
+  const handleToggleUseSkills = () => toggleGameplayRule('useSkills');
 
-  const handleToggleDynamicSkillCaps = () => {
-    setGameState(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        rules: {
-          ...prev.rules,
-          dynamicSkillCaps: !prev.rules.dynamicSkillCaps
-        }
-      };
-    });
-  };
+  const handleToggleDynamicSkillCaps = () => toggleGameplayRule('dynamicSkillCaps');
 
-  const handleToggleWageScaledEmployability = () => {
-    setGameState(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        rules: {
-          ...prev.rules,
-          wageScaledEmployability: !prev.rules.wageScaledEmployability
-        }
-      };
-    });
-  };
+  const handleToggleWageScaledEmployability = () => toggleGameplayRule('wageScaledEmployability');
 
-  const handleToggleLocationProbation = () => {
-    setGameState(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        rules: {
-          ...prev.rules,
-          locationProbation: !prev.rules.locationProbation
-        }
-      };
-    });
-  };
+  const handleToggleLocationProbation = () => toggleGameplayRule('locationProbation');
 
   const handleTogglePixelatedSprites = () => {
     setGameState(prev => {
@@ -310,7 +262,7 @@ export function SettingsModal({ gameState, setGameState, campaign, replayData, o
   const handleExportSave = () => {
     exportSaveToFile({
       version: 1,
-      campaignId: campaign?.config.name || gameState.campaignId || 'qol_improved',
+      campaignId: campaign?.id || gameState.campaignId,
       gameState,
       replayData,
       timestamp: Date.now()

@@ -1,6 +1,7 @@
 import type { PlayerState, GameRules } from '../gameState';
 import type { JobDef, EducationDef, CampaignBundle } from '../dataLoader';
 import { getBusyWeekModifiers } from './jobBusyWeek';
+import { calcShiftPay } from './jobWages';
 import { isAdvancedVersion, isAdvancedStatRules, requireAdvancedStatRules, type StatRules, type AdvancedStatRules } from '../rules';
 import { roundToResolution, calcMaxSkillCap, formatHours, calcCaffeineBuffer } from '../statMath';
 import {
@@ -162,7 +163,7 @@ export function calcWorkShiftSummary(
       physCost: isAdvanced ? Math.max(0, roundToResolution((basePhys * 1.0 + physTagMod + busyMods.workPhysicalBonus) * workRatio, physRes)) : 0,
       mentalCost: isAdvanced ? Math.max(0, roundToResolution((baseMental * 1.0 + mentalTagMod + fatigueMental) * workRatio, conditionRes) + soulCrushingPenalty) : 0,
       soulCrushingPenalty,
-      wage: Math.floor(Math.floor(effectiveHourlyWage * 8 * 1.0 * busyWageMultiplier) * (hoursToWork / shiftCost)),
+      wage: calcShiftPay(effectiveHourlyWage, hoursToWork, shiftCost, busyWageMultiplier),
       rewardDep: workWorkDepGain,
       rewardExp: workWorkExpGain,
       rewardSocial: socialMod,
@@ -176,7 +177,7 @@ export function calcWorkShiftSummary(
       physCost: isAdvanced ? Math.max(0, roundToResolution((basePhys * 0.5 + lbPhysTagMod) * workRatio, physRes)) : 0,
       mentalCost: isAdvanced ? Math.max(0, roundToResolution((baseMental * 0.5 + halfFatigueMental) * workRatio, conditionRes) + soulCrushingPenalty) : 0,
       soulCrushingPenalty,
-      wage: Math.floor(Math.floor(effectiveHourlyWage * 8 * 1.0 * busyWageMultiplier) * (hoursToWork / shiftCost)),
+      wage: calcShiftPay(effectiveHourlyWage, hoursToWork, shiftCost, busyWageMultiplier),
       rewardDep: lbDepPenalty > 0 ? -lbDepPenalty : 0,
       rewardExp: 0,
       rewardSocial: lbSocialPenalty > 0 ? -lbSocialPenalty : 0,
@@ -216,7 +217,7 @@ export function calcWorkShiftSummary(
             ? Math.max(0, roundToResolution(baseMental * 1.5 + 2.0 + mentalTagMod + fatigueMental, conditionRes))
             : Math.max(0, roundToResolution((baseMental * 1.5 + 2.0 + fatigueMental) * workRatio, conditionRes)))
         : 0,
-      wage: Math.floor(Math.floor(effectiveHourlyWage * 8 * 0.4 * busyWageMultiplier) * (hoursToWork / shiftCost)),
+      wage: calcShiftPay(effectiveHourlyWage, hoursToWork, shiftCost, 0.4 * busyWageMultiplier),
       rewardDep: rules?.enableInitiativeRevamp
         ? roundToResolution((isExecMgmt ? 2 : (isMiddleMgmt ? 1.5 : 1)) * workRatio, 0.5)
         : (isExecMgmt ? 2 : (isMiddleMgmt ? 1.5 : 1)),

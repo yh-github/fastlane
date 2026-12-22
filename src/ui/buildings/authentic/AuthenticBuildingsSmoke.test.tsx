@@ -12,10 +12,10 @@ import { AuthenticQtClothing } from './AuthenticQtClothing';
 import { AuthenticSocketCity } from './AuthenticSocketCity';
 import { AuthenticZMart } from './AuthenticZMart';
 
-function buildAuthenticCampaign(overrides: { name?: string } = {}) {
+function buildAuthenticCampaign(overrides: { id?: string } = {}) {
   const base = createMockCampaign({
+    id: overrides.id ?? '1990_classic_floppy',
     config: {
-      name: overrides.name ?? '1990_classic_floppy',
       economyRules: {
         pawnPayoutRate: 0.4,
         pawnRedeemRate: 0.5,
@@ -222,7 +222,7 @@ describe('Authentic building smoke & keyboard tests', () => {
   });
 
   it('AuthenticUniversity uses cdrom talker folder, enrolls/studies via keyboard, and captures Escape', async () => {
-    const campaign = buildAuthenticCampaign({ name: '1990_classic_cdrom' });
+    const campaign = buildAuthenticCampaign({ id: '1990_classic_cdrom' });
     const player = createTestPlayer({ money: 200, hoursRemaining: 10, enrolledClasses: {}, enrolledCredits: 0 });
     const onAction = vi.fn();
     const onClose = vi.fn();

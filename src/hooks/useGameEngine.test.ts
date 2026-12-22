@@ -17,7 +17,8 @@ vi.mock('../graphics/mapRenderer', () => ({
   animateDoorOpen: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('../engine/aiEngine', () => ({
+vi.mock('../engine/aiEngine', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../engine/aiEngine')>()),
   executeAITurn: vi.fn(),
 }));
 
@@ -237,5 +238,45 @@ describe('useGameEngine', () => {
 
     expect(aiEngine.executeAITurn).not.toHaveBeenCalled();
     expect(aiTranslator.simulateActionVisuals).not.toHaveBeenCalled();
+  });
+
+  it('ends the AI turn even when the planner never runs out of ideas', async () => {
+    const campaign = buildTwoNodeCampaign();
+    const initialState = makeState(campaign, { hoursRemaining: 20, money: 0 }, {}, true);
+    // Refused every time: costs no hours, so only the action cap can stop it
+    vi.mocked(aiEngine.executeAITurn).mockReturnValue([{ type: 'buy', itemId: 'color_tv' } as any]);
+
+    const { result, unmount } = renderHook(() =>
+      useGameEngine(campaign, initialState, vi.fn(), vi.fn(), false, vi.fn(), vi.fn())
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(aiEngine.MAX_AI_ACTIONS_PER_TURN * 700 + 2000);
+    });
+
+    expect(result.current.gameState.turn).toBeGreaterThan(1);
+    unmount();
+  });
+
+  it('walking does not change the state it started from', async () => {
+    const campaign = buildTwoNodeCampaign();
+    const initialState = makeState(
+      campaign,
+      { hoursRemaining: 20, turnFlags: { hasSeenWeekend: true, enteredBuildingThisTurn: 'home' } as any },
+      { autoEquipBestClothes: true }
+    );
+    initialState.players[0].inventory = {
+      ...initialState.players[0].inventory, selectedClothes: 'casual', casualClothesWeeks: 5, dressClothesWeeks: 5,
+    };
+    const before = structuredClone(initialState);
+
+    const { result } = renderHook(() =>
+      useGameEngine(campaign, initialState, vi.fn(), vi.fn(), false, vi.fn(), vi.fn())
+    );
+    await act(async () => {
+      await result.current.handleAction({ type: 'move', nodeId: 'node_bank' });
+    });
+
+    expect(result.current.gameState.players[0].inventory.selectedClothes).toBe('dress');
+    expect(initialState).toEqual(before);
   });
 });

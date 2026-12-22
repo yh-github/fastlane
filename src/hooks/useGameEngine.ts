@@ -7,7 +7,8 @@ import { buildAdjacencyMap, findShortestPath, buildEdgeWaypointMap, getEdgeKey }
 import { animatePlayerPath, pulsePlayer, showMapClick, animateRobberInterception, animateDoorOpen } from '../graphics/mapRenderer';
 import { AUTHENTIC_BUILDINGS } from '../graphics/authenticData';
 import { processStreetRobbery } from '../engine/eventEngine';
-import { executeAITurn } from '../engine/aiEngine';
+import { AiTurnMemory, executeAITurn, MAX_AI_ACTIONS_PER_TURN } from '../engine/aiEngine';
+import { bestAvailableClothes } from '../engine/clothes';
 import { simulateActionVisuals } from '../engine/aiTranslator';
 import { gameReducer, type GameAction } from '../engine/gameReducer';
 import type { GameEvent } from '../engine/gameState';
@@ -54,7 +55,7 @@ export function useGameEngine(
     initialReplayData || {
       version: '1.0.0',
       commitHash: 'unknown',
-      campaignId: campaign.config.name,
+      campaignId: campaign.id,
       rules: initialGameState.rules,
       startingState: initialGameState,
       steps: [],
@@ -150,8 +151,6 @@ export function useGameEngine(
         triggerAnim('text', `${hapDiff} 😊`, { targetId: 'stat-happiness', customClass: 'anim-negative' });
       }
     }
-    robbedPlayer.newspaperHeadline = { key: 'newspaper.robbery' };
-
     await animateRobberInterception(activePlayerIndex);
 
     if (!robbedPlayer.isAi) {
@@ -445,7 +444,10 @@ export function useGameEngine(
             player = { ...player, newspaperHeadline: { key: 'newspaper.robbery' } };
           }
 
-          delete player.turnFlags?.enteredBuildingThisTurn;
+          if (player.turnFlags) {
+            const { enteredBuildingThisTurn: _e, ...restFlags } = player.turnFlags;
+            player = { ...player, turnFlags: restFlags };
+          }
           
           if (replayDataRef.current) {
             if (!replayDataRef.current.steps) replayDataRef.current.steps = [];
@@ -556,14 +558,7 @@ export function useGameEngine(
         player = { ...pRef };
 
         if (currentState.rules.autoEquipBestClothes) {
-          const hasCasual = player.inventory.casualClothesWeeks > 0;
-          const hasDress = player.inventory.dressClothesWeeks > 0;
-          const hasBusiness = player.inventory.businessClothesWeeks > 0;
-          
-          if (hasBusiness) player.inventory.selectedClothes = 'business';
-          else if (hasDress) player.inventory.selectedClothes = 'dress';
-          else if (hasCasual) player.inventory.selectedClothes = 'casual';
-          else player.inventory.selectedClothes = 'none';
+          player.inventory = { ...player.inventory, selectedClothes: bestAvailableClothes(player.inventory) };
         }
         
         player = recalculatePlayerEffects(player, campaign);
@@ -785,11 +780,12 @@ export function useGameEngine(
         await pulsePlayer(activePlayerIndex);
         if (cancelled) return;
         
-        let maxLoops = 20;
+        let actionsLeft = MAX_AI_ACTIONS_PER_TURN;
+        const memory = new AiTurnMemory();
         const initialTurn = gameStateRef.current!.turn;
         const aiPlayerId = gameStateRef.current!.players[activePlayerIndex]?.id;
         
-        while (maxLoops > 0 && !cancelled) {
+        while (!cancelled) {
           let stateSnapshot = gameStateRef.current!;
           
           if (stateSnapshot.turn !== initialTurn) break; // Turn advanced, break out
@@ -802,8 +798,8 @@ export function useGameEngine(
             break;
           }
 
-          const actions = executeAITurn(player, stateSnapshot, campaign!);
-          if (actions.length === 0) {
+          const actions = executeAITurn(player, stateSnapshot, campaign!, memory);
+          if (actions.length === 0 || actionsLeft <= 0) {
             await handleAction({ type: 'end-turn' });
             break;
           }
@@ -843,8 +839,9 @@ export function useGameEngine(
             if (currentSnapshot.phase === 'playing') await handleAction({ type: 'end-turn' });
             break;
           }
-          
-          maxLoops--;
+
+          memory.recordOutcome(actions[0], player, currentSnapshot.players[activePlayerIndex]);
+          actionsLeft--;
         }
         
         if (!cancelled) {

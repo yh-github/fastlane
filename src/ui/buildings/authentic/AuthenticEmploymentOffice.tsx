@@ -22,7 +22,7 @@ export const AuthenticEmploymentOffice: React.FC<AuthenticEmploymentOfficeProps>
   economicIndex = 0,
   rules: _rules,
 }) => {
-  const isCdrom = campaign.config.name === '1990_classic_cdrom';
+  const isCdrom = campaign.id === '1990_classic_cdrom';
   const basePath = '/assets/authentic/buildings/employment_office';
 
   const {

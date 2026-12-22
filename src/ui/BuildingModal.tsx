@@ -27,6 +27,7 @@ import { BurglaryDetailsModal } from './buildingModal/BurglaryDetailsModal';
 import { BuildingWindowBar, BuildingModalHeader } from './buildingModal/BuildingModalHeader';
 import { useDraggableModal } from './hooks/useDraggableModal';
 import { formatHours } from '../engine/statMath';
+import { calcShiftPay, getBusyWeekModifiers } from '../engine/jobEngine';
 import { isRentOfficeOpen as isRentOfficeOpenRule, playerLivesAt } from '../engine/buildingRules';
 
 interface BuildingModalProps {
@@ -674,9 +675,13 @@ export function BuildingModal({
             const allowPartial = rules?.allowPartialHours ?? true;
             const isWorkDisabled = hasPendingMiniGame || (allowPartial ? player.hoursRemaining <= 0 : player.hoursRemaining < shiftCost);
             const actualHoursWorked = allowPartial && player.hoursRemaining < shiftCost ? player.hoursRemaining : shiftCost;
-            const isBusyHere = Boolean(rules?.enableBusyWeeks && playerJobHere.locationId && busyLocations?.[playerJobHere.locationId]);
-            const busyWageMultiplier = isBusyHere ? 1.15 : 1.0;
-            const wageEarned = Math.floor((player.currentWage || playerJobHere.baseWage) * actualHoursWorked * busyWageMultiplier);
+            const isBusyHere = Boolean(playerJobHere.locationId && busyLocations?.[playerJobHere.locationId]);
+            const wageEarned = calcShiftPay(
+              player.currentWage || playerJobHere.baseWage,
+              actualHoursWorked,
+              shiftCost,
+              getBusyWeekModifiers(rules, isBusyHere).wageMultiplier
+            );
 
             return (
               <div

@@ -27,7 +27,7 @@ export const AuthenticZMart: React.FC<AuthenticZMartProps> = ({
   turn = 1,
   gameSeed,
 }) => {
-  const isCdrom = campaign.config.name === '1990_classic_cdrom';
+  const isCdrom = campaign.id === '1990_classic_cdrom';
   const basePath = '/assets/authentic/buildings/z_mart';
 
   const {

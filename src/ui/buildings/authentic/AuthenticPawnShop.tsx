@@ -27,7 +27,7 @@ export const AuthenticPawnShop: React.FC<AuthenticPawnShopProps> = ({
   rules,
   pawnShopItemsForSale = [],
 }) => {
-  const isCdrom = campaign.config.name === '1990_classic_cdrom';
+  const isCdrom = campaign.id === '1990_classic_cdrom';
   const basePath = '/assets/authentic/buildings/pawn_shop';
 
   const [mode, setMode] = useState<PawnShopMode>('menu');

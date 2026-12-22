@@ -189,15 +189,50 @@ function getOrBuildActions(campaign: CampaignBundle, economicIndex: number): Goa
   return actions;
 }
 
-export function executeAITurn(player: PlayerState, gameState: GameState, campaign: CampaignBundle): GameAction[] {
+/** Upper bound on AI actions in one turn, so a planning loop can never stall the game. */
+export const MAX_AI_ACTIONS_PER_TURN = 40;
+
+/**
+ * Remembers which actions the engine refused this turn, so the planner moves on
+ * to its next priority instead of proposing the same action forever.
+ */
+export class AiTurnMemory {
+  private readonly rejected = new Set<string>();
+
+  recordOutcome(action: GameAction, before: PlayerState, after: PlayerState): void {
+    // Everything the AI does costs time or money, so an action that used neither was refused
+    if (before.hoursRemaining === after.hoursRemaining && before.money === after.money) {
+      this.rejected.add(JSON.stringify(action));
+    } else if (action.type === 'relax') {
+      // Rest restores condition, so work or study refused for exhaustion is worth retrying
+      this.rejected.clear();
+    }
+  }
+
+  isRejected(action: GameAction): boolean {
+    return this.rejected.has(JSON.stringify(action));
+  }
+}
+
+export function executeAITurn(
+  player: PlayerState,
+  gameState: GameState,
+  campaign: CampaignBundle,
+  memory: AiTurnMemory = new AiTurnMemory()
+): GameAction[] {
   if (player.hoursRemaining <= 0) return [];
 
   const s = extractState(player, gameState.turn);
   const actions = getOrBuildActions(campaign, gameState.economicIndex);
 
+  function isRejected(name: string): boolean {
+    const action = actions.find(x => x.name === name)?.createGameAction(s, campaign);
+    return action ? memory.isRejected(action) : false;
+  }
+
   function tryAction(name: string): GameAction | null {
     const a = actions.find(x => x.name === name);
-    if (a && a.precondition(s)) return a.createGameAction(s, campaign);
+    if (a && a.precondition(s) && !isRejected(name)) return a.createGameAction(s, campaign);
     return null;
   }
 
@@ -207,6 +242,15 @@ export function executeAITurn(player: PlayerState, gameState: GameState, campaig
       return { type: 'move', nodeId: bId };
     }
     return null;
+  };
+
+  /** Perform an action, or travel to where it is possible. Skips goals already refused this turn. */
+  const pursue = (name: string, destination: string): GameAction | null =>
+    isRejected(name) ? null : tryAction(name) ?? moveTo(destination);
+
+  const pursueWork = (): GameAction | null => {
+    const job = s.hours >= 6 ? campaign.jobs.find(j => j.id === s.jobId) : undefined;
+    return job ? pursue(`Work_${job.id}`, job.locationId) : null;
   };
 
   // Pre-calculate targets based on Goal Allotments
@@ -264,10 +308,8 @@ export function executeAITurn(player: PlayerState, gameState: GameState, campaig
       }
       if (s.money >= calcItemPrice(affordableClothes, gameState.economicIndex)) {
          const storeNode = getStoreForItem(campaign, affordableClothes.id) || '';
-         const buyClothes = tryAction(`BuyClothes_${affordableClothes.id}`);
+         const buyClothes = pursue(`BuyClothes_${affordableClothes.id}`, storeNode);
          if (buyClothes) return [buyClothes];
-         const move = moveTo(storeNode);
-         if (move) return [move];
       }
     }
   }
@@ -281,21 +323,15 @@ export function executeAITurn(player: PlayerState, gameState: GameState, campaig
   const needsFood = s.hasFridge ? s.food <= 2 : !s.hasFastFood;
   if (needsFood && affordableFoodItems.length > 0 && s.money >= calcItemPrice(affordableFoodItems[0], gameState.economicIndex)) {
     const bestFoodToBuy = affordableFoodItems.filter(i => s.money >= calcItemPrice(i, gameState.economicIndex)).pop() || affordableFoodItems[0];
-    const buyFood = tryAction(`BuyFood_${bestFoodToBuy.id}`);
+    const buyFood = pursue(`BuyFood_${bestFoodToBuy.id}`, getStoreForItem(campaign, bestFoodToBuy.id) || '');
     if (buyFood) return [buyFood];
-    const move = moveTo(getStoreForItem(campaign, bestFoodToBuy.id) || '');
-    if (move) return [move];
   }
 
   // 2. Rent (If due and we have money)
   if (!s.rentPaid && s.money >= s.rentPrice) {
-    const payRent = tryAction('PayRent');
+    const payRent = pursue('PayRent', 'housing');
     if (payRent) return [payRent];
-    const move = moveTo('housing');
-    if (move) return [move];
   }
-
-
 
   // 4. Critical Work
   // If rent is not paid and we DON'T have money, we MUST WORK! Or if we critically need money for food.
@@ -303,27 +339,16 @@ export function executeAITurn(player: PlayerState, gameState: GameState, campaig
   const minimumComfortableMoney = rentBuffer + minFoodCost + clothesBuffer;
   const criticallyNeedsMoney = s.money < minimumComfortableMoney;
   if (criticallyNeedsMoney) {
-     if (s.jobId && s.hours >= 6) {
-        const work = tryAction(`Work_${s.jobId}`);
-        if (work) return [work];
-        const jobDef = campaign.jobs.find(j => j.id === s.jobId);
-        if (jobDef) {
-           const move = moveTo(jobDef.locationId);
-           if (move) return [move];
-        }
-     }
+     const work = pursueWork();
+     if (work) return [work];
   }
 
   // 5. Buy Needed Items (Refrigerator)
   const fridgeItemRef = campaign.items.find(i => i.id === 'refrigerator' && i.store === 'socket_city') || campaign.items.find(i => i.id === 'refrigerator');
   const fridgeCost = fridgeItemRef ? calcItemPrice(fridgeItemRef, gameState.economicIndex) : 650;
-  if (!s.hasFridge && s.money >= fridgeCost + minimumComfortableMoney) {
-    const buyFridge = tryAction('BuyFridge');
+  if (fridgeItemRef && !s.hasFridge && s.money >= fridgeCost + minimumComfortableMoney) {
+    const buyFridge = pursue('BuyFridge', getStoreForItem(campaign, fridgeItemRef.id) || '');
     if (buyFridge) return [buyFridge];
-    if (fridgeItemRef) {
-       const move = moveTo(getStoreForItem(campaign, fridgeItemRef.id) || '');
-       if (move) return [move];
-    }
   }
 
   // 6. Education (Prioritize education to advance career)
@@ -333,16 +358,12 @@ export function executeAITurn(player: PlayerState, gameState: GameState, campaig
     
     if (enrolledDegree) {
        if (s.hours >= 4) {
-           const studyAction = tryAction(`Study_${enrolledDegree}`);
+           const studyAction = pursue(`Study_${enrolledDegree}`, 'education');
            if (studyAction) return [studyAction];
-           const move = moveTo('education');
-           if (move) return [move];
        }
     } else if (nextDegree && s.hours >= 2) {
-       const enrollAction = tryAction(`Enroll_${nextDegree.id}`);
+       const enrollAction = pursue(`Enroll_${nextDegree.id}`, 'education');
        if (enrollAction) return [enrollAction];
-       const move = moveTo('education');
-       if (move) return [move];
     }
   }
 
@@ -415,10 +436,8 @@ export function executeAITurn(player: PlayerState, gameState: GameState, campaig
     }
     
     if (bestJob && bestScore > currentScore) {
-      const applyAction = tryAction(`Apply_${bestJob.id}`);
+      const applyAction = pursue(`Apply_${bestJob.id}`, 'employment');
       if (applyAction) return [applyAction];
-      const move = moveTo('employment');
-      if (move) return [move];
     }
   }
 
@@ -433,10 +452,8 @@ export function executeAITurn(player: PlayerState, gameState: GameState, campaig
     
     if (!hasTargetClothes && s.money >= requiredMoney) {
       const storeNode = getStoreForItem(campaign, targetClothes.id) || '';
-      const buyClothes = tryAction(`BuyClothes_${targetClothes.id}`);
+      const buyClothes = pursue(`BuyClothes_${targetClothes.id}`, storeNode);
       if (buyClothes) return [buyClothes];
-      const move = moveTo(storeNode);
-      if (move) return [move];
     }
   }
 
@@ -455,24 +472,17 @@ export function executeAITurn(player: PlayerState, gameState: GameState, campaig
   const needsCareer = gameState.rules.tieredCareerGoal
     ? currentCareerProgress < player.goalAllotment.career && s.dep < (campaign.config.statRules?.careerPerformanceDepTarget ?? 80)
     : s.dep < targetCareer;
-  if ((needsMoney || needsCareer) && s.jobId && s.hours >= 6) {
-     const work = tryAction(`Work_${s.jobId}`);
+  if (needsMoney || needsCareer) {
+     const work = pursueWork();
      if (work) return [work];
-     const jobDef = campaign.jobs.find(j => j.id === s.jobId);
-     if (jobDef) {
-        const move = moveTo(jobDef.locationId);
-        if (move) return [move];
-     }
   }
 
   // 11. Stockpile Food if rich
   if (s.money > 200 + rentBuffer && s.food < 10) {
     if (affordableFoodItems.length > 0) {
         const bestFoodToBuy = affordableFoodItems.filter(i => s.money >= calcItemPrice(i, gameState.economicIndex)).pop() || affordableFoodItems[0];
-        const buyFood = tryAction(`BuyFood_${bestFoodToBuy.id}`);
+        const buyFood = pursue(`BuyFood_${bestFoodToBuy.id}`, getStoreForItem(campaign, bestFoodToBuy.id) || '');
         if (buyFood) return [buyFood];
-        const move = moveTo(getStoreForItem(campaign, bestFoodToBuy.id) || '');
-        if (move) return [move];
     }
   }
 
@@ -481,19 +491,8 @@ export function executeAITurn(player: PlayerState, gameState: GameState, campaig
   if (relaxAction) return [relaxAction];
 
   // 13. Fallback Work
-  if (s.jobId && s.hours >= 6) {
-    const work = tryAction(`Work_${s.jobId}`);
-    if (work) return [work];
-    const jobDef = campaign.jobs.find(j => j.id === s.jobId);
-    if (jobDef) {
-       const move = moveTo(jobDef.locationId);
-       if (move) return [move];
-    }
-  }
-
-
-
-  return [];
+  const work = pursueWork();
+  return work ? [work] : [];
 }
 
 /**

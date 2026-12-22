@@ -5,6 +5,7 @@ import type { CampaignBundle } from './dataLoader';
 
 describe('buildingRules', () => {
   const dummyCampaign: CampaignBundle = {
+    id: 'dummy',
     config: { timeRules: { buildingEntryCost: 2 } } as any,
     buildings: [
       { id: 'low_cost_housing', name: 'Low-Cost Housing', archetype: 'home', spritePath: '', description: '' },

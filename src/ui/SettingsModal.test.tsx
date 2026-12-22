@@ -190,6 +190,20 @@ describe('SettingsModal', () => {
     setItemSpy.mockRestore();
   });
 
+  it.each([
+    ['setting-helpful-ui', 'helpfulUI'],
+    ['setting-use-skills', 'useSkills'],
+    ['setting-dynamic-skill-caps', 'dynamicSkillCaps'],
+    ['setting-wage-scaled-employability', 'wageScaledEmployability'],
+    ['setting-location-probation', 'locationProbation'],
+  ] as const)('records %s in the replay because it changes gameplay', (testId, rule) => {
+    const state = { ...dummyGameState, rules: { ...dummyGameState.rules, [rule]: false } };
+    const onRecord = vi.fn();
+    render(<SettingsModal gameState={state} setGameState={vi.fn()} onRecordDebugAction={onRecord} onClose={() => {}} />);
+    fireEvent.click(screen.getByTestId(testId));
+    expect(onRecord).toHaveBeenCalledWith({ type: 'debug_set_rule', rule, value: true });
+  });
+
   it('toggles Management & Technical Skills rule', () => {
     let state = { ...dummyGameState, rules: { ...dummyGameState.rules, useSkills: false } };
     const setGameState = vi.fn().mockImplementation((updater) => {

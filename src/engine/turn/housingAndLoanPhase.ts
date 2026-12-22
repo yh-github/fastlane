@@ -1,3 +1,4 @@
+import { bestAvailableClothes } from '../clothes';
 import type { PlayerState, GameState } from '../gameState';
 import type { CampaignBundle } from '../dataLoader';
 import { calcEconomyPrice } from '../economyEngine';
@@ -144,10 +145,7 @@ export function processHousingAndLoanPhase(
   let activeClothes: 'casual' | 'dress' | 'business' | 'none' = (p.inventory.selectedClothes as any) || 'none';
 
   if (state.rules.autoEquipBestClothes) {
-    if (hasBusiness) activeClothes = 'business';
-    else if (hasDress) activeClothes = 'dress';
-    else if (hasCasual) activeClothes = 'casual';
-    else activeClothes = 'none';
+    activeClothes = bestAvailableClothes(p.inventory);
   } else {
     if (activeClothes === 'business' && !hasBusiness) activeClothes = hasDress ? 'dress' : (hasCasual ? 'casual' : 'none');
     if (activeClothes === 'dress' && !hasDress) activeClothes = hasBusiness ? 'business' : (hasCasual ? 'casual' : 'none');

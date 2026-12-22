@@ -216,7 +216,7 @@ export default function App() {
     if (campaign) {
       screenContent = (
         <SetupScreen
-          key={campaign.config.name || selectedCampaignId || 'setup'}
+          key={campaign.id}
           winConditions={campaign.config.winConditions}
           onConfirm={handleSetupConfirm}
         />
@@ -242,7 +242,7 @@ export default function App() {
       <GameSession
         key={gameSessionKey}
         campaign={campaign}
-        campaignId={selectedCampaignId || campaign.config.name}
+        campaignId={selectedCampaignId || campaign.id}
         initialGameState={initialGameState}
         initialLogs={initialLogs}
         initialReplayData={initialReplayData}

@@ -1,4 +1,5 @@
 import { getBusyWeekModifiers } from './jobBusyWeek';
+import { calcShiftPay } from './jobWages';
 import { 
   type PlayerState, 
   type GameRules, 
@@ -119,8 +120,7 @@ export function workShiftBase(
     }
   }
 
-  const fullShiftWage = Math.floor(updated.currentWage * 8);
-  const rawWagesEarned = Math.floor(fullShiftWage * ratio);
+  const rawWagesEarned = calcShiftPay(updated.currentWage, hoursToWork, shiftCost);
 
   let wagesEarned = rawWagesEarned;
   let totalGarnished = 0;
@@ -389,10 +389,8 @@ export function workShift(
     }
   }
 
-  // Prorate wage: shiftCost hours = 8 hours of base wage (full shift)
-  const busyWageMultiplier = (rules?.enableBusyWeeks && isBusyLocation) ? 1.15 : 1.0;
-  const fullShiftWage = Math.floor(updated.currentWage * 8 * wageMultiplier * busyWageMultiplier);
-  const rawWagesEarned = Math.floor(fullShiftWage * ratio);
+  const busyWageMultiplier = getBusyWeekModifiers(rules, isBusyLocation).wageMultiplier;
+  const rawWagesEarned = calcShiftPay(updated.currentWage, hoursToWork, shiftCost, wageMultiplier * busyWageMultiplier);
 
   let wagesEarned = rawWagesEarned;
   let totalGarnished = 0;

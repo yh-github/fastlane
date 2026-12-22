@@ -51,7 +51,6 @@ export const GameMap: React.FC<GameMapProps> = ({
       container: containerRef.current,
       mapData: campaign.map,
       buildings: translatedBuildings,
-      assetBasePath: `/campaigns/${campaign.config.name}`,
       authenticCurvedPaths,
       guiStyle,
       onNodeClick: (nodeId) => {

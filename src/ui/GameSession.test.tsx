@@ -228,4 +228,23 @@ describe('GameSession global Escape precedence', () => {
     expect(screen.getByTestId('mock-building-modal')).toBeInTheDocument();
     expect(mockHandleAction).not.toHaveBeenCalled();
   });
+
+  it('reports the winner by name when the game ends', () => {
+    const campaign = createMockCampaign();
+    const base = createTestGameState(campaign, [{ name: 'Alice', isAi: false }], 'node_bank', campaign.config.gameRules);
+    const gameState = { ...base, phase: 'game-over' as const, winnerId: base.players[0].id };
+    mockEngineOverrides = { gameState, streetRobberyNotice: null };
+    const onGameOver = vi.fn();
+    render(
+      <GameSession
+        campaign={campaign}
+        campaignId="test"
+        initialGameState={gameState}
+        onGameOver={onGameOver}
+        onQuitToTitle={vi.fn()}
+        isResumed={true}
+      />
+    );
+    expect(onGameOver).toHaveBeenCalledWith(expect.objectContaining({ playerName: 'Alice' }));
+  });
 });

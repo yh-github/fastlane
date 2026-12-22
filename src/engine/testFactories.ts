@@ -280,6 +280,7 @@ export function createMockCampaign(overrides: MockCampaignOverrides = {}): Campa
   mergedGameRules.versionClass = versionClass;
 
   const defaultCampaign: CampaignBundle = {
+    id: 'test_mock_campaign',
     config: {
       versionClass,
       name: 'test_mock_campaign',

@@ -22,7 +22,7 @@ export const AuthenticBlacksMarket: React.FC<AuthenticBlacksMarketProps> = ({
   economicIndex,
   rules: _rules,
 }) => {
-  const isCdrom = campaign.config.name === '1990_classic_cdrom';
+  const isCdrom = campaign.id === '1990_classic_cdrom';
   const basePath = '/assets/authentic/buildings/blacks_market';
 
   const {

@@ -128,14 +128,12 @@ describe('mapRenderer', () => {
       container,
       mapData: baseMapData as any,
       buildings: [],
-      assetBasePath: '',
       onNodeClick: vi.fn(),
     });
     const p2 = initMapRenderer({
       container,
       mapData: baseMapData as any,
       buildings: [],
-      assetBasePath: '',
       onNodeClick: vi.fn(),
     });
 
@@ -178,7 +176,6 @@ describe('mapRenderer', () => {
       container,
       mapData: baseMapData as any,
       buildings: [],
-      assetBasePath: '',
       onNodeClick: vi.fn(),
     });
 
@@ -211,7 +208,6 @@ describe('mapRenderer', () => {
       container,
       mapData: baseMapData as any,
       buildings: [],
-      assetBasePath: '',
       onNodeClick: vi.fn(),
       guiStyle: 'generated',
     });

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle, JobDef } from '../../../engine/dataLoader';
-import { calcWorkShiftSummary, getWorkShiftModifiers, type WorkShiftOption, type WorkMode } from '../../../engine/jobEngine';
+import { calcShiftPay, calcWorkShiftSummary, getBusyWeekModifiers, getWorkShiftModifiers, type WorkShiftOption, type WorkMode } from '../../../engine/jobEngine';
 import { formatHours } from '../../../engine/statMath';
 import { hasJobTag } from '../../../engine/jobTags';
 import { WorkCardHelpModal } from './WorkCardHelpModal';
@@ -99,8 +99,13 @@ export const WorkShiftCards: React.FC<WorkShiftCardsProps> = ({
   // Classic Mode (Non-Advanced): streamlined visual card
   if (!isAdvanced) {
     const canWork = player.hoursRemaining > 0;
-    const busyWageMultiplier = isBusyLocation ? 1.15 : 1.0;
-    const wageEarned = Math.floor((player.currentWage || job.baseWage) * 8 * busyWageMultiplier);
+    const hoursWorked = canWork ? Math.min(shiftCost, player.hoursRemaining) : shiftCost;
+    const wageEarned = calcShiftPay(
+      player.currentWage || job.baseWage,
+      hoursWorked,
+      shiftCost,
+      getBusyWeekModifiers(effectiveRules, isBusyLocation).wageMultiplier
+    );
 
     const classicCard = (
       <div

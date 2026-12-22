@@ -1,3 +1,4 @@
+import { bestAvailableClothes } from './clothes';
 import { type PlayerState, type GameRules, type GameEvent } from './gameState';
 import type { ItemDef, CampaignBundle } from './dataLoader';
 import { applyMentalChange, applyMoraleEffect } from './statEffects';
@@ -302,13 +303,7 @@ export function buyItem(
       if (item.subcategory === 'business') updated.inventory.businessClothesWeeks += (item.weeks || 4);
       
       if (rules?.autoEquipBestClothes) {
-        const hasCasual = updated.inventory.casualClothesWeeks > 0;
-        const hasDress = updated.inventory.dressClothesWeeks > 0;
-        const hasBusiness = updated.inventory.businessClothesWeeks > 0;
-        
-        if (hasBusiness) updated.inventory.selectedClothes = 'business';
-        else if (hasDress) updated.inventory.selectedClothes = 'dress';
-        else if (hasCasual) updated.inventory.selectedClothes = 'casual';
+        updated.inventory.selectedClothes = bestAvailableClothes(updated.inventory);
       }
       break;
     case 'appliance': {

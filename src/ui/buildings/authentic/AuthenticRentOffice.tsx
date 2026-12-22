@@ -25,7 +25,7 @@ export const AuthenticRentOffice: React.FC<AuthenticRentOfficeProps> = ({
   turn = 4,
   economicIndex = 0,
 }) => {
-  const isCdrom = campaign.config.name === '1990_classic_cdrom';
+  const isCdrom = campaign.id === '1990_classic_cdrom';
   const basePath = '/assets/authentic/buildings/rent_office';
 
   const isOpen = isRentOfficeOpen(player, turn, campaign, rules);

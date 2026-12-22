@@ -314,7 +314,7 @@ describe('BuildingModal Component', () => {
         currentBuildingId="z_mart"
         turn={1}
         economicIndex={0}
-        rules={{ ...mockRules, usePhysicalMentalConditions: false, advancedWorkGUI: false }}
+        rules={{ ...mockRules, usePhysicalMentalConditions: false, advancedWorkGUI: false, helpfulUI: true }}
         onAction={mockOnAction}
         onClose={vi.fn()}
       />
@@ -333,6 +333,8 @@ describe('BuildingModal Component', () => {
     const workBtn = screen.getByTestId('btn-work');
     expect(workBtn.textContent).toBe('WORK');
     expect(workBtn).not.toBeDisabled();
+    // A full shift pays 8 hours of wage, exactly as the engine does
+    expect(workBtn.title).toContain('+$96');
 
     fireEvent.click(workBtn);
     expect(mockOnAction).toHaveBeenCalledWith({ type: 'work', jobId: 'job_burger_cook' });

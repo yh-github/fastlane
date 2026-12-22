@@ -2,7 +2,16 @@ import type { CampaignBundle } from './dataLoader';
 import { type GameState, type OwnedAppliance, recalculatePlayerEffects } from './gameState';
 import type { DebugEventType, DebugQueuedEvent } from './debugEvents';
 
+/** Gameplay rules the player may switch on or off in the middle of a game. */
+export type ToggleableRule =
+  | 'helpfulUI'
+  | 'useSkills'
+  | 'dynamicSkillCaps'
+  | 'wageScaledEmployability'
+  | 'locationProbation';
+
 export type DebugAction =
+  | { type: 'debug_set_rule'; rule: ToggleableRule; value: boolean }
   | { type: 'debug_update_cash'; playerId: string; delta: number }
   | { type: 'debug_set_cash'; playerId: string; value: number }
   | { type: 'debug_set_mess'; playerId: string; value: number }
@@ -45,6 +54,9 @@ export function applyDebugAction(
   campaign?: CampaignBundle
 ): GameState {
   switch (action.type) {
+    case 'debug_set_rule':
+      return { ...state, rules: { ...state.rules, [action.rule]: action.value } };
+
     case 'debug_update_cash':
       return {
         ...state,

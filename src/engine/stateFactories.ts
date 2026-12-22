@@ -192,7 +192,7 @@ export function createInitialGameState(
     ),
     phase: 'setup',
     winnerId: null,
-    campaignId: campaign.config.name,
+    campaignId: campaign.id,
     rules: finalRules,
   };
 }

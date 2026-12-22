@@ -31,7 +31,7 @@ export const AuthenticBank: React.FC<AuthenticBankProps> = ({
   rules,
   onSeeBroker
 }) => {
-  const isCdrom = campaign.config.name === '1990_classic_cdrom';
+  const isCdrom = campaign.id === '1990_classic_cdrom';
   const basePath = '/assets/authentic/buildings/bank';
 
   // Check if player works as bank teller / employee here

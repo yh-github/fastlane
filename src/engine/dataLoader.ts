@@ -295,6 +295,8 @@ export interface SynergyDef {
 // ─── Campaign Bundle ────────────────────────────────────────────
 
 export interface CampaignBundle {
+  /** Folder name under /campaigns (e.g. `1990_classic_cdrom`). `config.name` is only a display title. */
+  id: string;
   config: CampaignConfig;
   buildings: BuildingDef[];
   jobs: JobDef[];
@@ -607,6 +609,7 @@ export async function loadCampaign(campaignId: string, visited: Set<string> = ne
     }
   } else {
     finalBundle = {
+      id: campaignId,
       config,
       buildings: buildings || [],
       jobs: jobs || [],
@@ -630,6 +633,9 @@ export async function loadCampaign(campaignId: string, visited: Set<string> = ne
     finalBundle.minBaseWage = Math.min(...bundleJobs.map(j => j.baseWage));
     finalBundle.maxBaseWage = Math.max(...bundleJobs.map(j => j.baseWage));
   }
+
+  // Identity always comes from the folder that was requested, never from the display name
+  finalBundle.id = campaignId;
 
   validateBundle(finalBundle);
 
