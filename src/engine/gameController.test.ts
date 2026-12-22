@@ -244,6 +244,72 @@ describe('processControllerAction', () => {
   })
 })
 
+describe('turn flow', () => {
+  function createTwoPlayerState(): GameState {
+    const goals = createDefaultGoalAllotment()
+    const players = [{ name: 'Ann', isAi: false, goals }, { name: 'Bo', isAi: false, goals }]
+    return { ...createInitialGameState(campaign, players, campaign.housing[0].homeNodeId, {}, 1), phase: 'playing' }
+  }
+
+  const nodeOf = (buildingId: string) => campaign.map.nodes.find(n => n.buildingId === buildingId)!.id
+
+  it('passes play to the next player and starts a new week only after the last one', () => {
+    const start = createTwoPlayerState()
+    const away = processControllerAction(start, campaign, 0, false, { type: 'move', nodeId: nodeOf('bank') }).state
+
+    const first = processControllerAction(away, campaign, 0, false, { type: 'end_turn' })
+    expect(first).toMatchObject({ turnAdvanced: false, nextPlayerIndex: 1 })
+    expect(first.state.turn).toBe(start.turn)
+    expect(first.state.players[0]).toMatchObject({ position: campaign.housing[0].homeNodeId, hoursRemaining: 0 })
+    expect(first.state.players[1]).toBe(away.players[1])
+
+    const second = processControllerAction(first.state, campaign, 1, false, { type: 'end_turn' })
+    expect(second).toMatchObject({ turnAdvanced: true, nextPlayerIndex: 0 })
+    expect(second.state.turn).toBe(start.turn + 1)
+  })
+
+  it('finish_day gives up the remaining hours without moving the player', () => {
+    const state = createTestState()
+    const result = processControllerAction(state, campaign, 0, false, { type: 'finish_day' })
+    expect(result.state.players[0]).toEqual({ ...state.players[0], hoursRemaining: 0 })
+    expect(processControllerAction(result.state, campaign, 0, false, { type: 'finish_day' }).state).toBe(result.state)
+  })
+
+  it('reports what was lost when the player is mugged on the way out', () => {
+    const state = createTestState()
+    state.turn = 8
+    state.players[0].money = 500
+    state.debugQueue = [{ id: 'mugging', type: 'street_robbery' }]
+    const inBank = processControllerAction(state, campaign, 0, false, { type: 'move', nodeId: nodeOf('bank') })
+
+    const { state: after, robbery } = processControllerAction(inBank.state, campaign, 0, true, { type: 'exit_building' })
+    expect(robbery).toMatchObject({ location: 'bank', lostAmount: 500 })
+    expect(robbery!.modifications).toContainEqual({ stat: 'money', diff: -500 })
+    expect(after.players[0]).toMatchObject({ money: 0, newspaperHeadline: { key: 'newspaper.robbery' } })
+    expect(after.debugQueue).toEqual([])
+  })
+
+  it('walking hop by hop costs exactly the same as walking in one go', () => {
+    const state = createTestState()
+    const target = nodeOf('factory')
+    const direct = processControllerAction(state, campaign, 0, false, { type: 'move', nodeId: target }).state
+
+    let hopping = state
+    const stops = ['node_rent', target]
+    for (const nodeId of stops) {
+      hopping = processControllerAction(hopping, campaign, 0, false, { type: 'move', nodeId, passThrough: nodeId !== target }).state
+    }
+    expect(hopping).toEqual(direct)
+  })
+
+  it('stores that events and the weekend were seen', () => {
+    const state = createTestState()
+    const read = processControllerAction(state, campaign, 0, false, { type: 'acknowledge_events' }).state
+    const started = processControllerAction(read, campaign, 0, false, { type: 'start_week' }).state
+    expect(started.players[0].turnFlags).toMatchObject({ hasSeenEvents: true, hasSeenWeekend: true })
+  })
+})
+
 // ─── getGameSummary ──────────────────────────────────────────
 
 describe('getGameSummary', () => {

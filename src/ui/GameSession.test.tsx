@@ -10,8 +10,6 @@ let mockEngineOverrides: Record<string, any> = {};
 
 vi.mock('../hooks/useGameEngine', () => ({
   useGameEngine: (_campaign: any, initialGameState: any) => ({
-    status: 'ready',
-    campaign: _campaign,
     gameState: mockEngineOverrides.gameState ?? initialGameState,
     setGameState: mockSetGameState,
     logs: [],
@@ -209,13 +207,13 @@ describe('GameSession global Escape precedence', () => {
     expect(mockHandleAction).toHaveBeenCalledWith({ type: 'exit_building' });
   });
 
-  it('closes building modal and dispatches end-turn when hoursRemaining <= 0', () => {
+  it('closes building modal and dispatches end_turn when hoursRemaining <= 0', () => {
     setupSession({ hoursRemaining: 0, reenterCurrentLocationCost: true });
 
     fireEvent.keyDown(window, { key: 'Escape' });
 
     expect(screen.queryByTestId('mock-building-modal')).not.toBeInTheDocument();
-    expect(mockHandleAction).toHaveBeenCalledWith({ type: 'end-turn' });
+    expect(mockHandleAction).toHaveBeenCalledWith({ type: 'end_turn' });
   });
 
   it('does not close building modal on Escape when a pending mini-game/dilemma is active', () => {

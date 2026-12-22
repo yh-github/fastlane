@@ -199,8 +199,8 @@ describe('useGameEngine', () => {
     let firstPromise!: Promise<any>;
     let secondPromise!: Promise<any>;
     await act(async () => {
-      firstPromise = result.current.handleAction({ type: 'end-turn' });
-      secondPromise = result.current.handleAction({ type: 'end-turn' });
+      firstPromise = result.current.handleAction({ type: 'end_turn' });
+      secondPromise = result.current.handleAction({ type: 'end_turn' });
       await vi.advanceTimersByTimeAsync(200);
       await Promise.all([firstPromise, secondPromise]);
     });

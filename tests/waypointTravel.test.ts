@@ -96,7 +96,7 @@ describe('Waypoint Travel & Distance Model', () => {
       expect(initialHours - result.nextPlayer.hoursRemaining).toBeCloseTo(expectedDeduction, 4);
     });
 
-    it('initiates move regardless if player has hoursRemaining > 0 and exhausts hours to 0', () => {
+    it('starts a walk with any time left and stops where the hours run out', () => {
       player.position = 'node_low_cost';
       player.hoursRemaining = 0.5; // Less than walk cost (4.57h) or entry cost (2.0h)
 
@@ -110,7 +110,8 @@ describe('Waypoint Travel & Distance Model', () => {
       const replayContext = { playerDecisions: [] };
 
       const result = handleMoveAction(player, { type: 'move', nodeId: 'node_factory' }, context as any, replayContext as any);
-      expect(result.nextPlayer.position).toBe('node_factory');
+      expect(result.nextPlayer.position).toBe('node_rent'); // The first stop on the way
+      expect(result.nextPlayer.turnFlags.enteredBuildingThisTurn).toBeUndefined();
       expect(result.nextPlayer.hoursRemaining).toBe(0);
       expect(result.actionLog).toBeUndefined();
     });

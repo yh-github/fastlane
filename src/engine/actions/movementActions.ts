@@ -1,88 +1,103 @@
-import type { PlayerState } from '../gameState';
+import type { GameEvent, PlayerState } from '../gameState';
 import type { ReducerContext, ActionHandlerResult } from './types';
 import type { ReplayContext } from '../replayTypes';
 import { requireConfig } from '../rules';
 import { spendHours } from '../timeManager';
-import { buildAdjacencyMap, findShortestPath, buildEdgeWaypointMap, calculateTravelHours } from '../../graphics/pathfinding';
-import { processStreetRobbery } from '../eventEngine';
-import { canEnterBuilding } from '../buildingRules';
+import { buildAdjacencyMap, findShortestPath, buildEdgeWaypointMap, calculateTravelHours, getEdgeKey } from '../../graphics/pathfinding';
+import { getBuildingAt, isInsideBuilding, leaveBuilding } from '../buildingExit';
+import { canEnterBuilding, type BuildingEntryCheck } from '../buildingRules';
+import { bestAvailableClothes } from '../clothes';
 
+function entryDeniedLog(check: BuildingEntryCheck): GameEvent {
+  return check.reason === 'rent_office_closed'
+    ? { key: 'rentOffice.closed', params: { week: check.nextOpenWeek ?? 4 } }
+    : { key: 'buildingModal.dontLiveHere' };
+}
+
+/** Go inside the building at the player's position, if there is one and they are allowed in. */
+function enterBuilding(
+  player: PlayerState,
+  context: ReducerContext,
+  charge: boolean
+): { player: PlayerState; denied?: GameEvent } {
+  const { campaign, turn, rules } = context;
+  const buildingId = getBuildingAt(campaign, player.position);
+  if (!buildingId) return { player };
+
+  const check = canEnterBuilding(buildingId, player, turn, campaign, rules);
+  if (!check.canEnter) return { player, denied: entryDeniedLog(check) };
+
+  const cost = charge ? requireConfig(campaign.config.timeRules?.buildingEntryCost, 'timeRules.buildingEntryCost') : 0;
+  const next = spendHours(player, cost);
+  return { player: { ...next, turnFlags: { ...next.turnFlags, enteredBuildingThisTurn: buildingId } } };
+}
+
+/**
+ * Walk to a node and go inside. The walk stops wherever the player runs out of
+ * time. With `passThrough` the player only walks to the node, so a long walk can
+ * be played one hop at a time with the same result.
+ */
 export function handleMoveAction(
   player: PlayerState,
-  action: { type: 'move'; nodeId: string },
+  action: { type: 'move'; nodeId: string; passThrough?: boolean },
   context: ReducerContext,
   replayContext: ReplayContext
 ): ActionHandlerResult {
-  let nextPlayer = structuredClone(player);
-  let actionLog;
+  const { campaign, rules } = context;
 
-  const nodeId = action.nodeId;
-  if (nextPlayer.position === nodeId) {
-    const destNode = context.campaign.map?.nodes?.find(n => n.id === nodeId);
-    if (destNode && destNode.buildingId && context.rules?.reenterCurrentLocationCost) {
-      const canEnter = canEnterBuilding(destNode.buildingId, nextPlayer, context.turn, context.campaign, context.rules).canEnter;
-      if (canEnter) {
-        const buildingEntryCost = requireConfig(context.campaign.config.timeRules?.buildingEntryCost, 'timeRules.buildingEntryCost');
-        if (nextPlayer.hoursRemaining > 0) {
-          nextPlayer = spendHours(nextPlayer, buildingEntryCost);
-        } else {
-          actionLog = { key: 'action.error.notEnoughTime' };
-        }
-      }
+  if (player.position === action.nodeId) {
+    const charge = Boolean(rules?.reenterCurrentLocationCost);
+    if (charge && player.hoursRemaining <= 0) {
+      return { nextPlayer: player, actionLog: { key: 'action.error.notEnoughTime' } };
     }
-    return { nextPlayer, actionLog };
+    const entry = enterBuilding(player, context, charge);
+    return { nextPlayer: entry.player, actionLog: entry.denied };
   }
 
-  const adjacencyMap = context.campaign.map?.nodes ? buildAdjacencyMap(context.campaign.map.nodes) : new Map<string, string[]>();
-  const edgeWeights = context.campaign.map?.edges ? buildEdgeWaypointMap(context.campaign.map.edges) : undefined;
-  const pathResult = context.campaign.map?.nodes
-    ? findShortestPath(adjacencyMap, nextPlayer.position, nodeId, edgeWeights)
-    : { found: true, steps: 1, totalWaypoints: 1, path: [] };
-
-  let updatedDebugQueue = context.state.debugQueue;
-  if (pathResult.found) {
-    const walkHours = calculateTravelHours(pathResult, context.campaign.config.mapRules);
-    let requiredHours = walkHours;
-
-    const destNode = context.campaign.map?.nodes?.find(n => n.id === nodeId);
-    let canEnter = false;
-    if (destNode && destNode.buildingId) {
-      canEnter = canEnterBuilding(destNode.buildingId, nextPlayer, context.turn, context.campaign, context.rules).canEnter;
-      if (canEnter) {
-        const buildingEntryCost = requireConfig(context.campaign.config.timeRules?.buildingEntryCost, 'timeRules.buildingEntryCost');
-        requiredHours += buildingEntryCost;
-      }
-    }
-
-    if (nextPlayer.hoursRemaining > 0) {
-      const currentBuilding = context.campaign.map?.nodes?.find(n => n.id === nextPlayer.position)?.buildingId;
-      const wasInside = nextPlayer.turnFlags?.enteredBuildingThisTurn === currentBuilding && currentBuilding != null;
-      if (wasInside && (currentBuilding === 'bank' || currentBuilding === 'blacks_market')) {
-        const preRobberyMoney = nextPlayer.money;
-        const isForced = !!context.state.debugQueue?.some(e => e.type === 'street_robbery' && (e.playerId === nextPlayer.id || !e.playerId));
-        nextPlayer = processStreetRobbery(nextPlayer, currentBuilding, context.turn, context.rng, context.campaign, replayContext, isForced);
-        if (isForced && context.state.debugQueue) {
-          updatedDebugQueue = context.state.debugQueue.filter(e => !(e.type === 'street_robbery' && (e.playerId === nextPlayer.id || !e.playerId)));
-        }
-        if (nextPlayer.money < preRobberyMoney) {
-          actionLog = { key: 'log.robbery' };
-        }
-        delete nextPlayer.turnFlags?.enteredBuildingThisTurn;
-      }
-
-      nextPlayer.position = nodeId;
-      nextPlayer = spendHours(nextPlayer, requiredHours);
-      if (nextPlayer.turnFlags) {
-        if (destNode?.buildingId && canEnter) {
-          nextPlayer.turnFlags.enteredBuildingThisTurn = destNode.buildingId;
-        } else {
-          delete nextPlayer.turnFlags.enteredBuildingThisTurn;
-        }
-      }
-    } else {
-      actionLog = { key: 'action.error.notEnoughTime' };
-    }
+  const edgeWeights = buildEdgeWaypointMap(campaign.map.edges);
+  const route = findShortestPath(buildAdjacencyMap(campaign.map.nodes), player.position, action.nodeId, edgeWeights);
+  if (!route.found) return { nextPlayer: player };
+  if (player.hoursRemaining <= 0) {
+    return { nextPlayer: player, actionLog: { key: 'action.error.notEnoughTime' } };
   }
 
-  return { nextPlayer, actionLog, ...(updatedDebugQueue !== context.state.debugQueue ? { updatedDebugQueue } : {}) };
+  const logs: GameEvent[] = [];
+  let nextPlayer = player;
+  let updatedDebugQueue: ActionHandlerResult['updatedDebugQueue'];
+
+  if (isInsideBuilding(player, campaign)) {
+    const exit = leaveBuilding(player, context, replayContext);
+    nextPlayer = exit.player;
+    if (exit.robbery) logs.push({ key: 'log.robbery' });
+    if (exit.debugQueue !== context.state.debugQueue) updatedDebugQueue = exit.debugQueue;
+  }
+
+  for (let i = 1; i < route.path.length && nextPlayer.hoursRemaining > 0; i++) {
+    const hop = route.path.slice(i - 1, i + 1);
+    const totalWaypoints = edgeWeights.get(getEdgeKey(hop[0], hop[1])) ?? 1;
+    const hours = calculateTravelHours({ path: hop, steps: 1, totalWaypoints, found: true }, campaign.config.mapRules);
+    nextPlayer = {
+      ...spendHours(nextPlayer, hours),
+      position: route.path[i],
+    };
+  }
+
+  if (rules?.autoEquipBestClothes) {
+    nextPlayer = {
+      ...nextPlayer,
+      inventory: { ...nextPlayer.inventory, selectedClothes: bestAvailableClothes(nextPlayer.inventory) },
+    };
+  }
+
+  if (!action.passThrough && nextPlayer.position === action.nodeId && nextPlayer.hoursRemaining > 0) {
+    const entry = enterBuilding(nextPlayer, context, true);
+    nextPlayer = entry.player;
+    if (entry.denied) logs.push(entry.denied);
+  }
+
+  return {
+    nextPlayer,
+    actionLog: logs.length > 1 ? logs : logs[0],
+    ...(updatedDebugQueue ? { updatedDebugQueue } : {}),
+  };
 }

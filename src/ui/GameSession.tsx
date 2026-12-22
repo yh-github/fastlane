@@ -255,7 +255,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
           }
           closeModal();
           if (activeP && activeP.hoursRemaining <= 0) {
-            handleAction({ type: 'end-turn' });
+            handleAction({ type: 'end_turn' });
           } else if (activeP && gameState?.rules?.reenterCurrentLocationCost) {
             handleAction({ type: 'exit_building' });
           }
@@ -399,14 +399,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
       <TurnEventsQueue 
         events={activePlayer.turnEvents}
         rules={gameState.rules}
-        onComplete={() => {
-          const newPlayers = [...gameState.players];
-          newPlayers[activePlayerIndex] = {
-            ...activePlayer,
-            turnFlags: { ...activePlayer.turnFlags, hasSeenEvents: true },
-          };
-          setGameState({ ...gameState, players: newPlayers });
-        }}
+        onComplete={() => handleAction({ type: 'acknowledge_events' })}
       />
     );
   }
@@ -475,14 +468,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
             onSelectCard={(cardId: string) => {
               handleAction({ type: 'resolve_weekend', cardId });
             }}
-            onStartWeek={() => {
-              const newPlayers = [...gameState.players];
-              newPlayers[activePlayerIndex] = {
-                ...activePlayer,
-                turnFlags: { ...activePlayer.turnFlags, hasSeenWeekend: true },
-              };
-              setGameState({ ...gameState, players: newPlayers });
-            }}
+            onStartWeek={() => handleAction({ type: 'start_week' })}
           />
         )}
         <AnimationLayer 
@@ -622,7 +608,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
               closeModal();
               const p = gameState.players[activePlayerIndex];
               if (p && p.hoursRemaining <= 0) {
-                handleAction({ type: 'end-turn' });
+                handleAction({ type: 'end_turn' });
               } else if (p && gameState.rules.reenterCurrentLocationCost) {
                 handleAction({ type: 'exit_building' });
               }

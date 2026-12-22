@@ -20,6 +20,8 @@ export interface ReplayValidation {
 
 export interface ReplayStep {
   turn: number;
+  /** Who acted. Absent in replays recorded before multiplayer support, which had one player. */
+  playerIndex?: number;
   action: ControllerAction;
   engineDecisions: EngineDecision[];
   validation?: ReplayValidation;

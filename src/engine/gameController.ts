@@ -1,13 +1,10 @@
 /**
  * gameController.ts — View-agnostic game controller layer.
  *
- * Encapsulates the orchestration logic currently duplicated between
- * the GUI (useGameEngine.ts) and CLI (cli/index.ts). Both views
- * call engine functions directly — this controller sits between them.
- *
- * The controller does NOT manage React state or animations — those
- * are GUI concerns. It DOES manage: action dispatch with RNG sync,
- * building entry/exit state, and turn transitions.
+ * The GUI (useGameEngine.ts), the CLI (cli/index.ts) and replays all play the
+ * game through processControllerAction, so the same actions always give the
+ * same result. Views decide how to show a result (animations, modals); they
+ * never work out game outcomes themselves.
  *
  * All functions are pure or return new state (immutable pattern
  * matching the engine).
@@ -16,16 +13,16 @@
 import type { GameState, PlayerState, GameEvent } from './gameState'
 import type { CampaignBundle } from './dataLoader'
 import { gameReducer, type GameAction, type ReducerContext } from './gameReducer'
-import { processTurnStart } from './turnProcessor'
+import { getHomeNodeId, processTurnStart } from './turnProcessor'
 import { getAvailableActions, type ActionChoice } from './actionProvider'
-import type { EngineDecision, ReplayContext } from './replayTypes'
+import type { EngineDecision } from './replayTypes'
 import { Random } from '../utils/rng'
 import { calcWealthProgress, calcEducationProgress, calcCareerProgress } from './statMath'
 import { calcLiquidAssets } from './economyEngine'
 import { spendHours } from './timeManager'
 import { canEnterBuilding } from './buildingRules'
 import { calcRequiredLessons } from './educationEngine'
-import { processStreetRobbery } from './eventEngine'
+import { getBuildingAt, isInsideBuilding, leaveBuilding, type StreetRobbery } from './buildingExit'
 import { type DebugAction, isDebugAction, applyDebugAction } from './debugActions'
 
 // ─── Controller Types ───────────────────────────────────────────
@@ -35,15 +32,28 @@ export type ControllerAction =
   | GameAction
   | DebugAction
   | { type: 'enter_building' }
+  /** Step out onto the street, where Wild Willy may be waiting. */
   | { type: 'exit_building' }
+  /** Give up the hours left today, without going home yet. */
+  | { type: 'finish_day' }
+  /** Go home and pass play to the next player, or start the next week after the last one. */
   | { type: 'end_turn' }
+  /** The player has read this week's events. */
+  | { type: 'acknowledge_events' }
+  /** The player has seen their weekend and starts the week. */
+  | { type: 'start_week' }
 
 /** Result of processing an action through the controller */
 export interface ActionResult {
   state: GameState
   insideBuilding: boolean
   actionLog?: GameEvent | GameEvent[]
+  /** True when a new week started (every player has ended their turn). */
   turnAdvanced: boolean
+  /** Whose turn it is after this action. */
+  nextPlayerIndex: number
+  /** Set when the player was mugged on the way out of a building. */
+  robbery?: StreetRobbery
   outEngineDecisions?: EngineDecision[]
 }
 
@@ -104,8 +114,8 @@ export interface GameSummary {
 /**
  * Process a controller-level action and return the full updated state.
  *
- * Handles enter_building, exit_building, end_turn, move (auto-enters),
- * and all game reducer actions with proper RNG synchronization.
+ * This is the only way any view changes a game in progress. The input state is
+ * never modified.
  */
 export function processControllerAction(
   state: GameState,
@@ -116,17 +126,17 @@ export function processControllerAction(
   inEngineDecisions?: EngineDecision[]
 ): ActionResult {
   const player = state.players[playerIndex]
+  const unchanged: ActionResult = { state, insideBuilding, turnAdvanced: false, nextPlayerIndex: playerIndex }
 
   switch (action.type) {
     case 'enter_building': {
-      const currentBuilding = campaign.map?.nodes?.find(n => n.id === player.position)?.buildingId
+      const currentBuilding = getBuildingAt(campaign, player.position)
       if (currentBuilding) {
         const check = canEnterBuilding(currentBuilding, player, state.turn, campaign, state.rules)
         if (!check.canEnter) {
           return {
-            state,
+            ...unchanged,
             insideBuilding: false,
-            turnAdvanced: false,
             actionLog: check.reason === 'rent_office_closed'
               ? { key: 'rentOffice.closed', params: { week: check.nextOpenWeek ?? 4 } }
               : { key: 'buildingModal.dontLiveHere' }
@@ -144,105 +154,65 @@ export function processControllerAction(
           }
         }
       }
-      const newState = updatePlayerInState(state, playerIndex, updatedPlayer)
-      return {
-        state: newState,
-        insideBuilding: true,
-        turnAdvanced: false,
-      }
+      return { ...unchanged, state: updatePlayerInState(state, playerIndex, updatedPlayer), insideBuilding: true }
     }
 
     case 'exit_building': {
-      const currentBuilding = campaign.map?.nodes?.find(n => n.id === player.position)?.buildingId
-      let updatedPlayer = player
-      let outDecisions: EngineDecision[] = []
-      const replayContext: ReplayContext = { inDecisions: inEngineDecisions, outDecisions }
-
-      // In Classic mode (reenterCurrentLocationCost: true), exiting the building triggers the street mugging check outside Bank/Market
-      if (
-        state.rules.reenterCurrentLocationCost &&
-        (currentBuilding === 'bank' || currentBuilding === 'blacks_market') &&
-        (insideBuilding || player.turnFlags?.enteredBuildingThisTurn === currentBuilding)
-      ) {
-        const streetRobberyOnTurnEnd = state.rules.streetRobberyOnTurnEnd ?? true
-        const canBeRobbed = player.hoursRemaining > 0 || (player.hoursRemaining <= 0 && streetRobberyOnTurnEnd)
-        if (canBeRobbed) {
-          const rng = new Random(state.rngState)
-          const isForced = !!state.debugQueue?.some(e => e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId))
-          updatedPlayer = processStreetRobbery(player, currentBuilding, state.turn, rng, campaign, replayContext, isForced)
-          let nextDebugQueue = state.debugQueue
-          if (isForced && nextDebugQueue) {
-            nextDebugQueue = nextDebugQueue.filter(e => !(e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId)))
-          }
-          if (updatedPlayer.turnFlags?.enteredBuildingThisTurn) {
-            const { enteredBuildingThisTurn: _e, ...restFlags } = updatedPlayer.turnFlags
-            updatedPlayer = {
-              ...updatedPlayer,
-              turnFlags: restFlags
-            }
-          }
-          return {
-            state: {
-              ...state,
-              rngState: rng.getState(),
-              debugQueue: nextDebugQueue,
-              players: state.players.map((p, i) => i === playerIndex ? updatedPlayer : p)
-            },
-            insideBuilding: false,
-            turnAdvanced: false,
-            outEngineDecisions: outDecisions
-          }
-        }
-      }
-
-      if (state.rules.reenterCurrentLocationCost && updatedPlayer.turnFlags?.enteredBuildingThisTurn) {
-        const { enteredBuildingThisTurn: _e, ...restFlags } = updatedPlayer.turnFlags
-        updatedPlayer = {
-          ...updatedPlayer,
-          turnFlags: restFlags
-        }
-      }
-
-      return {
-        state: updatedPlayer === player ? state : updatePlayerInState(state, playerIndex, updatedPlayer),
-        insideBuilding: false,
-        turnAdvanced: false,
-      }
+      if (!insideBuilding && !isInsideBuilding(player, campaign)) return unchanged
+      return { ...unchanged, ...stepOutside(state, campaign, playerIndex, inEngineDecisions), insideBuilding: false }
     }
+
+    case 'finish_day':
+      if (player.hoursRemaining === 0) return unchanged
+      return { ...unchanged, state: updatePlayerInState(state, playerIndex, { ...player, hoursRemaining: 0 }) }
 
     case 'end_turn': {
-      let outDecisions: EngineDecision[] = []
-      const replayContext: ReplayContext = { inDecisions: inEngineDecisions, outDecisions }
-      let currentState = state
-      const streetRobberyOnTurnEnd = state.rules.streetRobberyOnTurnEnd ?? true
-      const currentBuilding = campaign.map?.nodes?.find(n => n.id === player.position)?.buildingId
-      const wasInside = insideBuilding || (player.turnFlags?.enteredBuildingThisTurn === currentBuilding && currentBuilding != null)
-
-      if (streetRobberyOnTurnEnd && wasInside && (currentBuilding === 'bank' || currentBuilding === 'blacks_market')) {
-        const rng = new Random(state.rngState)
-        const isForced = !!state.debugQueue?.some(e => e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId))
-        const updatedPlayer = processStreetRobbery(player, currentBuilding, state.turn, rng, campaign, replayContext, isForced)
-        let nextDebugQueue = state.debugQueue
-        if (isForced && nextDebugQueue) {
-          nextDebugQueue = nextDebugQueue.filter(e => !(e.type === 'street_robbery' && (e.playerId === player.id || !e.playerId)))
-        }
-        currentState = {
-          ...state,
-          rngState: rng.getState(),
-          debugQueue: nextDebugQueue,
-          players: state.players.map((p, i) => i === playerIndex ? updatedPlayer : p)
-        }
+      let current = updatePlayerInState(state, playerIndex, { ...player, hoursRemaining: 0 })
+      let outEngineDecisions: EngineDecision[] = []
+      let robbery: StreetRobbery | undefined
+      if (insideBuilding || isInsideBuilding(player, campaign)) {
+        const exit = stepOutside(current, campaign, playerIndex, inEngineDecisions)
+        current = exit.state
+        robbery = exit.robbery
+        outEngineDecisions = exit.outEngineDecisions
       }
-      const newState = processTurnStart(currentState, campaign, replayContext)
+
+      const endingPlayer = current.players[playerIndex]
+      current = updatePlayerInState(current, playerIndex, {
+        ...endingPlayer,
+        position: getHomeNodeId(endingPlayer, campaign)
+      })
+
+      const isLastPlayer = playerIndex === state.players.length - 1
+      if (isLastPlayer) {
+        current = processTurnStart(current, campaign, {
+          inDecisions: inEngineDecisions,
+          outDecisions: outEngineDecisions
+        })
+      }
       return {
-        state: newState,
+        state: current,
         insideBuilding: false,
-        turnAdvanced: true,
-        outEngineDecisions: outDecisions
+        turnAdvanced: isLastPlayer,
+        nextPlayerIndex: isLastPlayer ? 0 : playerIndex + 1,
+        robbery,
+        outEngineDecisions
       }
     }
 
-    case 'move': {
+    case 'acknowledge_events':
+    case 'start_week': {
+      const seen = action.type === 'start_week' ? { hasSeenWeekend: true } : { hasSeenEvents: true }
+      return {
+        ...unchanged,
+        state: updatePlayerInState(state, playerIndex, { ...player, turnFlags: { ...player.turnFlags, ...seen } })
+      }
+    }
+
+    default: {
+      if (isDebugAction(action)) {
+        return { ...unchanged, state: applyDebugAction(state, action, campaign) }
+      }
       const rng = new Random(state.rngState)
       const context: ReducerContext = {
         campaign,
@@ -254,64 +224,42 @@ export function processControllerAction(
         engineDecisions: inEngineDecisions
       }
       const result = gameReducer(player, action, context)
-      let newState = updatePlayerInState(state, playerIndex, result.updatedPlayer)
-      newState = { ...newState, rngState: rng.getState() }
-      if (result.updatedPawnShopItemsForSale) {
-        newState = { ...newState, pawnShopItemsForSale: result.updatedPawnShopItemsForSale }
+      const newState: GameState = {
+        ...updatePlayerInState(state, playerIndex, result.updatedPlayer),
+        rngState: rng.getState(),
+        ...(result.updatedPawnShopItemsForSale ? { pawnShopItemsForSale: result.updatedPawnShopItemsForSale } : {}),
+        ...(result.updatedDebugQueue !== undefined ? { debugQueue: result.updatedDebugQueue } : {})
       }
-      if (result.updatedDebugQueue !== undefined) {
-        newState = { ...newState, debugQueue: result.updatedDebugQueue }
-      }
-      const destNode = campaign.map?.nodes?.find(n => n.id === result.updatedPlayer.position)
-      const enteredDest = Boolean(
-        destNode?.buildingId && result.updatedPlayer.turnFlags?.enteredBuildingThisTurn === destNode.buildingId
-      )
-      const moveFailed =
-        Array.isArray(result.actionLog)
-          ? result.actionLog.some(e => e.key?.includes('.error.'))
-          : Boolean(result.actionLog?.key?.includes('.error.'))
+      const moved = result.updatedPlayer.position !== player.position
       return {
+        ...unchanged,
         state: newState,
-        insideBuilding: moveFailed ? insideBuilding : enteredDest,
+        insideBuilding: moved ? isInsideBuilding(result.updatedPlayer, campaign) : insideBuilding,
         actionLog: result.actionLog,
-        turnAdvanced: false,
         outEngineDecisions: result.outEngineDecisions
       }
     }
+  }
+}
 
-    default: {
-      if (isDebugAction(action)) {
-        return {
-          state: applyDebugAction(state, action, campaign),
-          insideBuilding,
-          turnAdvanced: false,
-        }
-      }
-      // All other GameAction types — dispatch through gameReducer
-      const rng = new Random(state.rngState)
-      const context: ReducerContext = {
-        campaign,
-        rules: state.rules,
-        turn: state.turn,
-        economicIndex: state.economicIndex,
-        rng,
-        state,
-        engineDecisions: inEngineDecisions
-      }
-      const result = gameReducer(player, action as GameAction, context)
-      let newState = updatePlayerInState(state, playerIndex, result.updatedPlayer)
-      newState = { ...newState, rngState: rng.getState() }
-      if (result.updatedPawnShopItemsForSale) {
-        newState = { ...newState, pawnShopItemsForSale: result.updatedPawnShopItemsForSale }
-      }
-      return {
-        state: newState,
-        insideBuilding,
-        actionLog: result.actionLog,
-        turnAdvanced: false,
-        outEngineDecisions: result.outEngineDecisions
-      }
-    }
+function stepOutside(
+  state: GameState,
+  campaign: CampaignBundle,
+  playerIndex: number,
+  inDecisions: EngineDecision[] | undefined
+): { state: GameState; robbery?: StreetRobbery; outEngineDecisions: EngineDecision[] } {
+  const rng = new Random(state.rngState)
+  const outDecisions: EngineDecision[] = []
+  const { player, debugQueue, robbery } = leaveBuilding(
+    state.players[playerIndex],
+    { state, campaign, turn: state.turn, rng, rules: state.rules },
+    { inDecisions, outDecisions }
+  )
+  if (player === state.players[playerIndex]) return { state, outEngineDecisions: outDecisions }
+  return {
+    state: { ...updatePlayerInState(state, playerIndex, player), rngState: rng.getState(), debugQueue },
+    robbery,
+    outEngineDecisions: outDecisions
   }
 }
 

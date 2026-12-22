@@ -60,6 +60,12 @@ function resetCommonTurnState(player: PlayerState, state: GameState, campaign: C
   return p;
 }
 
+/** The map node where the player's home is. */
+export function getHomeNodeId(player: PlayerState, campaign: CampaignBundle): string {
+  const housing = campaign.housing.find(h => h.id === player.currentHousingId);
+  return housing?.homeNodeId || (player.currentHousingId === 'security' || player.currentHousingId === 'penthouse' ? 'node_security' : 'node_low_cost');
+}
+
 function finalizePlayerControlAndPosition(
   p: PlayerState,
   campaign: CampaignBundle,
@@ -82,8 +88,7 @@ function finalizePlayerControlAndPosition(
     p.newspaperHeadline.stockTip = econResult.currentHeadline.stockTip;
   }
 
-  const housing = campaign.housing.find(h => h.id === p.currentHousingId);
-  p.position = housing?.homeNodeId || (p.currentHousingId === 'security' || p.currentHousingId === 'penthouse' ? 'node_security' : 'node_low_cost');
+  p.position = getHomeNodeId(p, campaign);
 
   // Clear any unhandled mini-game or appraisal dilemma so it never bleeds into or locks the next turn
   if (p.pendingMiniGame) {
