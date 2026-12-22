@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import type { ControllerAction } from '../../../engine/gameController';
 import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
 import { calcItemPrice } from '../../../engine/economyEngine';
@@ -13,7 +14,7 @@ import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticMonolithBurgersProps {
   player: PlayerState;
-  onAction: (action: any) => void;
+  onAction: (action: ControllerAction) => void;
   onClose: () => void;
   campaign: CampaignBundle;
   economicIndex?: number;

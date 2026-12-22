@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
+import type { ControllerAction } from '../../../engine/gameController';
 import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
-import { calcEconomyPrice } from '../../../engine/economyEngine';
+import { quoteWage } from '../../../engine/quotes';
 import { EMPLOYMENT_OFFICE_DIALOGUE } from './employmentOfficeData';
 import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticEmploymentOfficeProps {
   player: PlayerState;
-  onAction: (action: any) => Promise<any> | any;
+  onAction: (action: ControllerAction) => Promise<any> | any;
   onClose: () => void;
   campaign: CampaignBundle;
   economicIndex?: number;
@@ -20,7 +21,7 @@ export const AuthenticEmploymentOffice: React.FC<AuthenticEmploymentOfficeProps>
   onClose,
   campaign,
   economicIndex = 0,
-  rules: _rules,
+  rules,
 }) => {
   const isCdrom = campaign.id === '1990_classic_cdrom';
   const basePath = '/assets/authentic/buildings/employment_office';
@@ -64,8 +65,7 @@ export const AuthenticEmploymentOffice: React.FC<AuthenticEmploymentOfficeProps>
       return;
     }
 
-    const offeredWage = calcEconomyPrice(job.baseWage, economicIndex);
-    const actionResult: any = await onAction({ type: 'apply', jobId: job.id, offeredWage });
+    const actionResult: any = await onAction({ type: 'apply', jobId: job.id });
 
     const actionLog = actionResult?.actionLog ?? actionResult;
     const logKey = actionLog?.key;
@@ -322,7 +322,7 @@ export const AuthenticEmploymentOffice: React.FC<AuthenticEmploymentOfficeProps>
               {jobsForBld.map((job) => {
                 const isCurrent = player.currentJobId === job.id;
                 const isHovered = hoveredJobId === job.id;
-                const wage = calcEconomyPrice(job.baseWage, economicIndex);
+                const wage = quoteWage(job, { campaign, rules, economicIndex });
 
                 return (
                   <div

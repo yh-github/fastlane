@@ -84,37 +84,37 @@ describe('financeActions', () => {
         campaign
       );
 
-      // Buy guards
-      expect(handleBuyStockAction(player, { type: 'buy_stock', stockId: 'acme', quantity: 0, cost: 10 }).actionLog).toMatchObject({
-        key: 'action.error.notEnoughMoneyStock',
-      });
-      expect(handleBuyStockAction(player, { type: 'buy_stock', stockId: 'acme', quantity: -3, cost: 10 }).actionLog).toMatchObject({
-        key: 'action.error.notEnoughMoneyStock',
-      });
-      const negCost = handleBuyStockAction(player, { type: 'buy_stock', stockId: 'acme', quantity: 1, cost: -50 });
-      expect(negCost.actionLog).toMatchObject({ key: 'action.error.notEnoughMoneyStock' });
-      expect(negCost.nextPlayer.money).toBe(500);
-      expect(negCost.nextPlayer.inventory.stocks.holdings.acme).toBe(5);
+      campaign.stocks = [
+        { id: 'tbills', name: 'T-Bills', type: 'fixed', basePrice: 100, sellFeePercent: 3 },
+        { id: 'acme', name: 'ACME', type: 'fixed', basePrice: 10 },
+      ];
+      const ctx = makeContext({ campaign });
 
+      // Unknown stocks, zero, negative and fractional amounts are refused
+      expect(handleBuyStockAction(player, { type: 'buy_stock', stockId: 'nope', quantity: 1 }, ctx).actionLog).toMatchObject({
+        key: 'action.error.actionUnavailable',
+      });
+      expect(handleBuyStockAction(player, { type: 'buy_stock', stockId: 'acme', quantity: 0.5 }, ctx).nextPlayer.money).toBe(500);
+      expect(handleBuyStockAction(player, { type: 'buy_stock', stockId: 'acme', quantity: 0 }, ctx).actionLog).toMatchObject({
+        key: 'action.error.notEnoughMoneyStock',
+      });
+      expect(handleBuyStockAction(player, { type: 'buy_stock', stockId: 'acme', quantity: -3 }, ctx).actionLog).toMatchObject({
+        key: 'action.error.notEnoughMoneyStock',
+      });
       // Sell guards
-      expect(handleSellStockAction(player, { type: 'sell_stock', stockId: 'acme', quantity: 0, revenue: 10 }).actionLog).toMatchObject({
+      expect(handleSellStockAction(player, { type: 'sell_stock', stockId: 'acme', quantity: 0 }, ctx).actionLog).toMatchObject({
         key: 'action.error.notEnoughShares',
       });
-      expect(handleSellStockAction(player, { type: 'sell_stock', stockId: 'acme', quantity: -2, revenue: 10 }).actionLog).toMatchObject({
+      expect(handleSellStockAction(player, { type: 'sell_stock', stockId: 'acme', quantity: -2 }, ctx).actionLog).toMatchObject({
         key: 'action.error.notEnoughShares',
       });
-      const negRev = handleSellStockAction(player, { type: 'sell_stock', stockId: 'acme', quantity: 1, revenue: -100 });
-      expect(negRev.actionLog).toMatchObject({ key: 'action.error.notEnoughShares' });
-      expect(negRev.nextPlayer.money).toBe(500);
-      expect(negRev.nextPlayer.inventory.stocks.holdings.acme).toBe(5);
-
       // Valid T-Bill buy & sell
-      const buyTb = handleBuyStockAction(player, { type: 'buy_stock', stockId: 'tbills', quantity: 1, cost: 200 });
-      expect(buyTb.nextPlayer.money).toBe(300);
+      const buyTb = handleBuyStockAction(player, { type: 'buy_stock', stockId: 'tbills', quantity: 1 }, ctx);
+      expect(buyTb.nextPlayer.money).toBe(400);
       expect(buyTb.nextPlayer.inventory.stocks.tBills).toBe(3);
 
-      const sellTb = handleSellStockAction(buyTb.nextPlayer, { type: 'sell_stock', stockId: 'tbills', quantity: 2, revenue: 220 });
-      expect(sellTb.nextPlayer.money).toBe(520);
+      const sellTb = handleSellStockAction(buyTb.nextPlayer, { type: 'sell_stock', stockId: 'tbills', quantity: 2 }, ctx);
+      expect(sellTb.nextPlayer.money).toBe(594) // $3 fee per T-Bill;
       expect(sellTb.nextPlayer.inventory.stocks.tBills).toBe(1);
       expect(sellTb.nextPlayer.hasEarnedIncome).toBe(true);
     });

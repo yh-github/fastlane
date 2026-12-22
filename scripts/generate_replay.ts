@@ -87,7 +87,7 @@ const sequence: Step[] = [
   { type: 'work', jobId: 'burger_cook' },
   { type: 'take_loan' },
   { type: 'open_broker' },
-  { type: 'buy_stock', stockId: 'tbills', quantity: 2, cost: 100 },
+  { type: 'buy_stock', stockId: 'tbills', quantity: 2 },
   { type: 'buy', itemId: 'refrigerator' },
   'END_TURN',
   
@@ -95,23 +95,23 @@ const sequence: Step[] = [
   { type: 'buy', itemId: 'groceries' },
   { type: 'work', jobId: 'burger_cook' },
   { type: 'work', jobId: 'burger_cook' },
-  { type: 'pawn_item', item: { id: 'refrigerator', purchasePrice: 400, purchaseSource: 'socket_city' }, value: 200 },
+  { type: 'pawn_item', item: { id: 'refrigerator', purchasePrice: 400, purchaseSource: 'socket_city' } },
   { type: 'pay_loan' },
   { type: 'buy', itemId: 'casual_clothes' },
   'END_TURN',
   
   // Turn 4
-  { type: 'rent_transaction', amount: 300 },
+  { type: 'rent_transaction' },
   { type: 'enroll', degreeId: 'business_admin' },
   { type: 'study', degreeId: 'business_admin' },
-  { type: 'sell_stock', stockId: 'tbills', quantity: 1, revenue: 50 },
+  { type: 'sell_stock', stockId: 'tbills', quantity: 1 },
   { type: 'work', jobId: 'burger_cook' },
   'END_TURN',
   
   // Turn 5
   { type: 'ask_rent_extension' },
-  { type: 'move_apartment', housingId: 'security', cost: 800 },
-  { type: 'redeem_item', item: { itemId: 'refrigerator', originalPrice: 400, redeemCost: 200, weekPawned: 3, ownerId: 'player_1' }, cost: 200 },
+  { type: 'move_apartment', housingId: 'security' },
+  { type: 'redeem_item', item: { itemId: 'refrigerator', originalPrice: 400, redeemCost: 200, weekPawned: 3, ownerId: 'player_1' } },
   { type: 'work', jobId: 'burger_cook' },
   'END_TURN',
 ];

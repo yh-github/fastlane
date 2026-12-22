@@ -364,8 +364,8 @@ describe('GUI Parity: Authentic vs Generated Views are Pure Presentation', () =>
     });
     unmountAuth();
 
-    expect(capturedGeneratedAction).toEqual({ type: 'rent_transaction', amount: 325 });
-    expect(capturedAuthenticAction).toEqual({ type: 'rent_transaction', amount: 325 });
+    expect(capturedGeneratedAction).toEqual({ type: 'rent_transaction' });
+    expect(capturedAuthenticAction).toEqual({ type: 'rent_transaction' });
   });
 
   it('both GUI modes dispatch the exact same burger purchase action', async () => {

@@ -391,7 +391,7 @@ describe('BuildingModal Component', () => {
     expect(raiseBtn).toBeInTheDocument();
 
     fireEvent.click(raiseBtn);
-    expect(mockOnAction).toHaveBeenCalledWith({ type: 'apply', jobId: 'job_burger_cook', offeredWage: 12 });
+    expect(mockOnAction).toHaveBeenCalledWith({ type: 'apply', jobId: 'job_burger_cook' });
 
     await waitFor(() => {
       expect(screen.getByText(/Raise denied/i)).toBeInTheDocument();

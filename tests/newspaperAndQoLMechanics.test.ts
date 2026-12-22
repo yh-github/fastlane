@@ -8,7 +8,8 @@ import { createPlayerState, createInitialGameState, createDefaultGoalAllotment }
 import { createMockCampaign } from '../src/engine/testFactories';
 import { Random } from '../src/utils/rng';
 import type { PlayerState, GameState } from '../src/engine/gameState';
-import { computeClerkResponse, getAvailableItemsForBuilding, getPawnShopWeeklyStock } from '../src/ui/buildingModal/clerkDialogue';
+import { computeClerkResponse } from '../src/ui/buildingModal/clerkDialogue';
+import { getAvailableItemsForBuilding, getPawnShopWeeklyStock } from '../src/engine/shopStock';
 import { buyItem } from '../src/engine/shoppingEngine';
 import type { BuildingDef, ItemDef } from '../src/engine/dataLoader';
 

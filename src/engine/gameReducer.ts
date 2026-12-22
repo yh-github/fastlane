@@ -2,7 +2,6 @@ import type { PlayerState, GameEvent, PawnedItem } from './gameState';
 import { recalculatePlayerEffects } from './gameState';
 import type { EngineDecision, ReplayContext } from './replayTypes';
 import type { DebugQueuedEvent } from './debugEvents';
-import { calcEconomyPrice } from './economyEngine';
 import type { GameAction, ReducerContext, ReducerResult } from './actions';
 import {
   handleApplyAction,
@@ -133,10 +132,10 @@ export function gameReducer(
       res = handleOpenBrokerAction(nextPlayer, action, context);
       break;
     case 'buy_stock':
-      res = handleBuyStockAction(nextPlayer, action);
+      res = handleBuyStockAction(nextPlayer, action, context);
       break;
     case 'sell_stock':
-      res = handleSellStockAction(nextPlayer, action);
+      res = handleSellStockAction(nextPlayer, action, context);
       break;
     case 'take_loan':
       res = handleTakeLoanAction(nextPlayer, action, context);
@@ -157,55 +156,17 @@ export function gameReducer(
       res = handleAskRentExtensionAction(nextPlayer, action, context, replayContext);
       break;
     case 'pawn':
-    case 'pawn_item': {
-      let item = (action as any).item;
-      let val = (action as any).value;
-      if (!item && (action as any).itemId) {
-        const id = (action as any).itemId;
-        item = nextPlayer.inventory?.appliances?.find(a => a.id === id)
-          || (nextPlayer.inventory?.books?.includes(id)
-            ? { id, purchasePrice: context.campaign?.items?.find(i => i.id === id)?.basePrice ?? 50, isBook: true }
-            : undefined);
-      }
-      if (!item) {
-        res = { nextPlayer, actionLog: { key: 'action.error.itemNotOwned' } };
-        break;
-      }
-      if (val === undefined && item) {
-        const itemDef = context.campaign?.items?.find(i => i.id === item.id);
-        const basePrice = itemDef?.basePrice ?? item.purchasePrice ?? 50;
-        const payoutRate = context.campaign?.config?.economyRules?.pawnPayoutRate ?? 0.4;
-        const econIndex = context.economicIndex ?? context.state?.economicIndex ?? 0;
-        const standardVal = Math.floor(calcEconomyPrice(basePrice, econIndex, false, context.campaign?.config?.economyRules) * payoutRate);
-        val = item.isBroken ? Math.floor(standardVal * 0.25) : standardVal;
-      }
-      res = handlePawnItemAction(nextPlayer, { type: 'pawn_item', item, value: val }, context);
+      res = handlePawnItemAction(nextPlayer, { type: 'pawn_item', item: { id: action.itemId } }, context);
       break;
-    }
+    case 'pawn_item':
+      res = handlePawnItemAction(nextPlayer, action, context);
+      break;
     case 'redeem':
-    case 'redeem_item': {
-      let item = (action as any).item;
-      let cost = (action as any).cost;
-      if (!item && (action as any).itemId) {
-        const id = (action as any).itemId;
-        item = nextPlayer.inventory?.pawnedItems?.find(p => p.itemId === id);
-      }
-      if (cost === undefined && item) {
-        const itemDef = context.campaign?.items?.find(i => i.id === item.itemId);
-        const basePrice = itemDef?.basePrice ?? item.originalPrice;
-        const redeemRate = context.campaign?.config?.economyRules?.pawnRedeemRate ?? 0.5;
-        const econIndex = context.economicIndex ?? context.state?.economicIndex ?? 0;
-        cost = context.rules?.preventPawnArbitrage
-          ? Math.floor(calcEconomyPrice(basePrice, econIndex, false, context.campaign?.config?.economyRules) * redeemRate)
-          : item.redeemCost;
-      }
-      if (item) {
-        res = handleRedeemItemAction(nextPlayer, { type: 'redeem_item', item, cost }, context);
-      } else {
-        res = { nextPlayer, actionLog: { key: 'action.error.noItemToRedeem' } };
-      }
+      res = handleRedeemItemAction(nextPlayer, { type: 'redeem_item', item: { itemId: action.itemId } }, context);
       break;
-    }
+    case 'redeem_item':
+      res = handleRedeemItemAction(nextPlayer, action, context);
+      break;
     case 'buy_pawn_item':
       res = handleBuyPawnItemAction(nextPlayer, action, context);
       break;

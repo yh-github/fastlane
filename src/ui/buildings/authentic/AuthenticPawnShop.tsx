@@ -2,13 +2,15 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import type { PlayerState, GameRules, PawnedItem } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
 import type { PawnableItem } from '../../../engine/actions/types';
-import { calcEconomyPrice, calcItemPrice } from '../../../engine/economyEngine';
+import { calcItemPrice } from '../../../engine/economyEngine';
+import { listPawnableItems, quoteForfeitedItem, quotePawnValue, quoteRedeem } from '../../../engine/quotes';
+import type { ControllerAction } from '../../../engine/gameController';
 import { PAWN_SHOP_DIALOGUE } from './pawnShopData';
 import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticPawnShopProps {
   player: PlayerState;
-  onAction: (action: any) => Promise<any> | void;
+  onAction: (action: ControllerAction) => Promise<any> | void;
   onClose: () => void;
   campaign: CampaignBundle;
   economicIndex: number;
@@ -46,18 +48,8 @@ export const AuthenticPawnShop: React.FC<AuthenticPawnShopProps> = ({
   const [isPunchingCard, setIsPunchingCard] = useState<boolean>(false);
   const [punchCel, setPunchCel] = useState<number>(0);
 
-  const pawnableAppliances = useMemo(() => player.inventory?.appliances || [], [player.inventory?.appliances]);
-  const pawnableBooks = useMemo(() => (player.inventory?.books || []).map(bId => {
-    const bookDef = campaign?.items?.find(i => i.id === bId);
-    return {
-      id: bId,
-      purchasePrice: bookDef?.basePrice || 100,
-      purchaseSource: 'z_mart' as const
-    };
-  }), [player.inventory?.books, campaign?.items]);
-  const pawnableItems: PawnableItem[] = useMemo(() => {
-    return [...pawnableAppliances, ...pawnableBooks];
-  }, [pawnableAppliances, pawnableBooks]);
+  const priceContext = useMemo(() => ({ campaign, rules, economicIndex }), [campaign, rules, economicIndex]);
+  const pawnableItems = useMemo(() => listPawnableItems(player, campaign), [player, campaign]);
 
   const pawnedItems: PawnedItem[] = useMemo(() => {
     return player.inventory?.pawnedItems ?? [];
@@ -75,26 +67,14 @@ export const AuthenticPawnShop: React.FC<AuthenticPawnShopProps> = ({
 
     const forfeited = (pawnShopItemsForSale ?? []).map(p => {
       const def = campaign.items?.find(i => i.id === p.itemId);
-      const basePrice = def?.basePrice ?? p.originalPrice;
-      const redeemRate = campaign?.config?.economyRules?.pawnRedeemRate ?? 0.5;
-      const buyCost = rules?.preventPawnArbitrage
-        ? Math.floor(calcEconomyPrice(basePrice, economicIndex) * redeemRate)
-        : Math.floor(p.originalPrice * 0.5);
-      return { def, price: buyCost, itemId: p.itemId, isForfeited: true, pawnedItem: p };
+      return { def, price: quoteForfeitedItem(p, priceContext), itemId: p.itemId, isForfeited: true, pawnedItem: p };
     });
 
     return [...storeItems, ...forfeited];
-  }, [campaign.buildings, campaign.items, campaign.config?.economyRules?.pawnRedeemRate, economicIndex, pawnShopItemsForSale, rules]);
+  }, [campaign.buildings, campaign.items, economicIndex, pawnShopItemsForSale, priceContext]);
 
   const handlePawnItem = async (item: PawnableItem) => {
-    const itemDef = campaign?.items?.find(i => i.id === item.id);
-    const basePrice = itemDef?.basePrice ?? item.purchasePrice;
-    const payoutRate = campaign?.config?.economyRules?.pawnPayoutRate ?? 0.4;
-    const standardPawnValue = Math.floor(calcEconomyPrice(basePrice, economicIndex) * payoutRate);
-    const isBroken = (item as any).isBroken;
-    const pawnValue = isBroken ? Math.floor(standardPawnValue * 0.25) : standardPawnValue;
-
-    const res: any = await onAction({ type: 'pawn_item', item, value: pawnValue });
+    const res: any = await onAction({ type: 'pawn_item', item });
     const log = Array.isArray(res) ? res[0] : res;
     if (log?.key === 'action.error.pawnShopFull') {
       triggerSpeech("Sorry, my shelves are full! I can't take any more items right now.", 3000);
@@ -107,14 +87,7 @@ export const AuthenticPawnShop: React.FC<AuthenticPawnShopProps> = ({
   };
 
   const handleRedeemItem = async (pawned: PawnedItem) => {
-    const itemDef = campaign?.items?.find(i => i.id === pawned.itemId);
-    const basePrice = itemDef?.basePrice ?? pawned.originalPrice;
-    const redeemRate = campaign?.config?.economyRules?.pawnRedeemRate ?? 0.5;
-    const redeemCost = rules?.preventPawnArbitrage
-      ? Math.floor(calcEconomyPrice(basePrice, economicIndex) * redeemRate)
-      : pawned.redeemCost;
-
-    const res: any = await onAction({ type: 'redeem_item', item: pawned, cost: redeemCost });
+    const res: any = await onAction({ type: 'redeem_item', item: pawned });
     const log = Array.isArray(res) ? res[0] : res;
     if (log?.key === 'action.error.notEnoughMoney') {
       triggerSpeech(PAWN_SHOP_DIALOGUE.notEnoughCash, 2800);
@@ -129,7 +102,7 @@ export const AuthenticPawnShop: React.FC<AuthenticPawnShopProps> = ({
   const handleBuyItem = async (entry: any) => {
     let res: any;
     if (entry.isForfeited && entry.pawnedItem) {
-      res = await onAction({ type: 'buy_pawn_item', item: entry.pawnedItem, cost: entry.price });
+      res = await onAction({ type: 'buy_pawn_item', item: entry.pawnedItem });
     } else {
       res = await onAction({ type: 'buy', itemId: entry.itemId });
     }
@@ -408,11 +381,7 @@ export const AuthenticPawnShop: React.FC<AuthenticPawnShopProps> = ({
           <div style={{ maxHeight: '55px', overflowY: 'auto' }}>
             {mode === 'pawn' && pawnableItems.map(item => {
               const itemDef = campaign?.items?.find(i => i.id === item.id);
-              const basePrice = itemDef?.basePrice ?? item.purchasePrice;
-              const payoutRate = campaign?.config?.economyRules?.pawnPayoutRate ?? 0.4;
-              const standardPawnValue = Math.floor(calcEconomyPrice(basePrice, economicIndex) * payoutRate);
-              const isBroken = (item as any).isBroken;
-              const pawnValue = isBroken ? Math.floor(standardPawnValue * 0.25) : standardPawnValue;
+              const pawnValue = quotePawnValue(item, priceContext);
               const itemName = itemDef?.name ?? item.id;
 
               return (
@@ -437,11 +406,7 @@ export const AuthenticPawnShop: React.FC<AuthenticPawnShopProps> = ({
 
             {mode === 'redeem' && pawnedItems.map(p => {
               const itemDef = campaign?.items?.find(i => i.id === p.itemId);
-              const basePrice = itemDef?.basePrice ?? p.originalPrice;
-              const redeemRate = campaign?.config?.economyRules?.pawnRedeemRate ?? 0.5;
-              const redeemCost = rules?.preventPawnArbitrage
-                ? Math.floor(calcEconomyPrice(basePrice, economicIndex) * redeemRate)
-                : p.redeemCost;
+              const redeemCost = quoteRedeem(p, priceContext);
               const itemName = itemDef?.name ?? p.itemId;
 
               return (

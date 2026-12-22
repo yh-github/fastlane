@@ -115,7 +115,6 @@ describe("PawnShop", () => {
     expect(mockOnAction).toHaveBeenCalledWith({
       type: 'pawn_knick_knacks',
       curioId: 'curio_1',
-      valuePerItem: expect.any(Number)
     });
   });
 
@@ -236,7 +235,6 @@ describe("PawnShop", () => {
     expect(mockOnAction).toHaveBeenCalledWith(expect.objectContaining({
       type: 'buy_pawn_item',
       slotKey,
-      cost: 50
     }));
 
     unmount();

@@ -8,7 +8,7 @@ describe("BankInterface", () => {
     const mockOnAction = vi.fn();
 
     render(
-      <StockTradeRow stock={stockDef} price={100} owned={0} playerMoney={20} onAction={mockOnAction} />
+      <StockTradeRow stock={stockDef} quote={{ price: 100, sellFeePerShare: 0, netSellPrice: 100 }} owned={0} playerMoney={20} onAction={mockOnAction} />
     );
 
     // Click softly disabled Buy button - ensure no raw {{cost}} template string!
@@ -35,7 +35,7 @@ describe("BankInterface", () => {
     const mockOnAction = vi.fn();
 
     render(
-      <StockTradeRow stock={stockDef} price={50} owned={5} playerMoney={500} onAction={mockOnAction} />
+      <StockTradeRow stock={stockDef} quote={{ price: 50, sellFeePerShare: 0, netSellPrice: 50 }} owned={5} playerMoney={500} onAction={mockOnAction} />
     );
 
     // Open Buy Dialog
@@ -46,7 +46,7 @@ describe("BankInterface", () => {
 
     // Confirm Buy
     fireEvent.click(screen.getByText(/Confirm Buy/i));
-    expect(mockOnAction).toHaveBeenCalledWith({ type: 'buy_stock', stockId: 'acme', quantity: 1, cost: 50 });
+    expect(mockOnAction).toHaveBeenCalledWith({ type: 'buy_stock', stockId: 'acme', quantity: 1 });
   });
 
   it('BankInterface handles deposit/withdraw dialogs and softly disabled states', () => {
@@ -214,7 +214,7 @@ describe("BankInterface", () => {
     const mockOnAction = vi.fn();
 
     render(
-      <StockTradeRow stock={stockDef} price={40} owned={7} playerMoney={250} onAction={mockOnAction} />
+      <StockTradeRow stock={stockDef} quote={{ price: 40, sellFeePerShare: 0, netSellPrice: 40 }} owned={7} playerMoney={250} onAction={mockOnAction} />
     );
 
     // 1. Buy Max: floor(250 / 40) = 6 shares ($240)
@@ -223,7 +223,7 @@ describe("BankInterface", () => {
     expect(buyMaxBtn).toHaveTextContent('Max (6)');
     fireEvent.click(buyMaxBtn);
     fireEvent.click(screen.getByText(/Confirm Buy \(\$240\)/i));
-    expect(mockOnAction).toHaveBeenCalledWith({ type: 'buy_stock', stockId: 'acme', quantity: 6, cost: 240 });
+    expect(mockOnAction).toHaveBeenCalledWith({ type: 'buy_stock', stockId: 'acme', quantity: 6 });
 
     // 2. Sell Max: 7 owned shares ($280)
     fireEvent.click(screen.getByRole('button', { name: /^Sell$/i }));
@@ -231,7 +231,7 @@ describe("BankInterface", () => {
     expect(sellMaxBtn).toHaveTextContent('Max (7)');
     fireEvent.click(sellMaxBtn);
     fireEvent.click(screen.getByText(/Confirm Sell \(\+\$280\)/i));
-    expect(mockOnAction).toHaveBeenCalledWith({ type: 'sell_stock', stockId: 'acme', quantity: 7, revenue: 280 });
+    expect(mockOnAction).toHaveBeenCalledWith({ type: 'sell_stock', stockId: 'acme', quantity: 7 });
   });
 
   it('helpfulUI Loans tab shows computed Advanced minimum payment and Custom / Pay Full dialog', () => {

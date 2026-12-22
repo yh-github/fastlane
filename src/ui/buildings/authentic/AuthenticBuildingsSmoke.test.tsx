@@ -241,7 +241,7 @@ describe('Authentic building smoke & keyboard tests', () => {
     await act(async () => {
       fireEvent.keyDown(window, { key: 'e' });
     });
-    expect(onAction).toHaveBeenCalledWith({ type: 'buy_education_credit', baseFee: 50 });
+    expect(onAction).toHaveBeenCalledWith({ type: 'buy_education_credit' });
 
     // Rerender as enrolled to verify keydown handler reads fresh state without stale closure
     rerender(
@@ -274,7 +274,6 @@ describe('Authentic building smoke & keyboard tests', () => {
         onClose={onClose}
         campaign={campaign}
         turn={4}
-        economicIndex={0}
       />
     );
 
@@ -285,7 +284,7 @@ describe('Authentic building smoke & keyboard tests', () => {
     await act(async () => {
       fireEvent.keyDown(window, { key: '1' });
     });
-    expect(onAction).toHaveBeenCalledWith({ type: 'rent_transaction', amount: 325 });
+    expect(onAction).toHaveBeenCalledWith({ type: 'rent_transaction' });
 
     expectEscapeCaptured(onClose, true);
   });

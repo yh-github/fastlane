@@ -370,7 +370,7 @@ describe('Translation Interpolation & Template Verification', () => {
       const { container } = render(
         <StockTradeRow 
           stock={stockDef} 
-          price={50} 
+          quote={{ price: 50, sellFeePerShare: 0, netSellPrice: 50 }}
           owned={5} 
           playerMoney={500} 
           onAction={vi.fn()} 

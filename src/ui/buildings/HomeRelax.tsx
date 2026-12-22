@@ -5,7 +5,7 @@ import type { CampaignBundle } from '../../engine/dataLoader';
 import { type GameRules, collectItemEffects, type OwnedAppliance, isPlayerFed } from '../../engine/gameState';
 import { calcKitchenMealParameters } from '../../engine/actions/homeActions';
 import { isAdvancedStatRules } from '../../engine/rules';
-import { calcEconomyPrice } from '../../engine/economyEngine';
+import { quoteCleaningService } from '../../engine/quotes';
 import { calcMaxMess, roundToResolution, calcUsedSpace, calcHousingSpaceCap, calcSocializeParameters, formatHours } from '../../engine/statMath';
 import { HomeApartmentView } from './home/HomeApartmentView';
 import { useHomeModalLayout } from './home/useHomeModalLayout';
@@ -118,10 +118,7 @@ export function HomeRelax({ player, onAction, onOpenInventory, campaign, rules, 
   const cleaningServiceCost = (campaign?.config.timeRules && 'cleaningServiceCost' in campaign.config.timeRules)
     ? campaign.config.timeRules.cleaningServiceCost
     : 1;
-  const cleaningServiceBasePrice = (campaign?.config.economyRules && 'cleaningServiceBasePrice' in campaign.config.economyRules)
-    ? campaign.config.economyRules.cleaningServiceBasePrice
-    : 100;
-  const cleaningServicePrice = calcEconomyPrice(cleaningServiceBasePrice, economicIndex);
+  const cleaningServicePrice = quoteCleaningService({ campaign, rules, economicIndex });
   const canAffordCleaning = player.money >= cleaningServicePrice;
 
   const isPenthouse = player.currentHousingId === 'penthouse';

@@ -2,6 +2,7 @@ import type { PlayerState, MiniGameState } from '../gameState';
 import type { ReducerContext, ActionHandlerResult } from './types';
 import type { ReplayContext } from '../replayTypes';
 import { requireConfig } from '../rules';
+import { quoteWage } from '../quotes';
 import { applyForJob, workShift } from '../jobEngine';
 import { spendHours } from '../timeManager';
 import { calcUsedSpace, calcHousingSpaceCap, calcMaxSkillCap } from '../statMath';
@@ -10,7 +11,7 @@ import { applyParkCardEffects } from './parkActions';
 
 export function handleApplyAction(
   player: PlayerState,
-  action: { type: 'apply'; jobId: string; offeredWage?: number },
+  action: { type: 'apply'; jobId: string },
   context: ReducerContext,
   replayContext: ReplayContext
 ): ActionHandlerResult {
@@ -24,7 +25,7 @@ export function handleApplyAction(
       jobDef,
       jobApplicationCost,
       context.campaign.messages,
-      action.offeredWage,
+      quoteWage(jobDef, context),
       context.rng,
       context.rules,
       context.turn,

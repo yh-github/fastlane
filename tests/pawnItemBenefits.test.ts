@@ -286,6 +286,7 @@ describe('Pawned Appliances Benefits & Invariants', () => {
       rules: mockCampaign.config.gameRules!,
       campaign: mockCampaign,
       turn: 1,
+      economicIndex: 0,
       rng: new Random(12345)
     };
 
@@ -322,13 +323,11 @@ describe('Pawned Appliances Benefits & Invariants', () => {
     pawnedPlayer = gameReducer(pawnedPlayer, {
       type: 'pawn_item',
       item: pawnedPlayer.inventory.appliances[0], // Stove
-      value: 200
     }, equippedContext).updatedPlayer;
 
     pawnedPlayer = gameReducer(pawnedPlayer, {
       type: 'pawn_item',
       item: pawnedPlayer.inventory.appliances[0], // Hot Tub
-      value: 500
     }, equippedContext).updatedPlayer;
 
     expect(pawnedPlayer.inventory.appliances.length).toBe(0);
@@ -357,7 +356,6 @@ describe('Pawned Appliances Benefits & Invariants', () => {
     const redeemedPlayer = gameReducer(pawnedPlayer, {
       type: 'redeem_item',
       item: stovePawnedItem,
-      cost: stovePawnedItem.redeemCost
     }, redeemContext).updatedPlayer;
 
     expect(redeemedPlayer.inventory.appliances.length).toBe(1);
@@ -380,6 +378,7 @@ describe('Pawned Appliances Benefits & Invariants', () => {
       rules: mockCampaign.config.gameRules!,
       campaign: mockCampaign,
       turn: 1,
+      economicIndex: 0,
       rng: new Random(12345)
     };
 
@@ -406,8 +405,8 @@ describe('Pawned Appliances Benefits & Invariants', () => {
 
     // Pawn both appliances:
     let pawnedPlayer = equippedPlayer;
-    pawnedPlayer = gameReducer(pawnedPlayer, { type: 'pawn_item', item: pawnedPlayer.inventory.appliances[0], value: 200 }, equippedContext).updatedPlayer;
-    pawnedPlayer = gameReducer(pawnedPlayer, { type: 'pawn_item', item: pawnedPlayer.inventory.appliances[0], value: 200 }, equippedContext).updatedPlayer;
+    pawnedPlayer = gameReducer(pawnedPlayer, { type: 'pawn_item', item: pawnedPlayer.inventory.appliances[0] }, equippedContext).updatedPlayer;
+    pawnedPlayer = gameReducer(pawnedPlayer, { type: 'pawn_item', item: pawnedPlayer.inventory.appliances[0] }, equippedContext).updatedPlayer;
 
     const pawnedSocialResult = gameReducer(pawnedPlayer, { type: 'socialize_guests' }, { ...context, state: { ...context.state, players: [pawnedPlayer] } });
     const pawnedActionLog = Array.isArray(pawnedSocialResult.actionLog) ? pawnedSocialResult.actionLog[0] : pawnedSocialResult.actionLog;
@@ -447,13 +446,13 @@ describe('Pawned Appliances Benefits & Invariants', () => {
       rules: mockCampaign.config.gameRules!,
       campaign: mockCampaign,
       turn: 1,
+      economicIndex: 0,
       rng: new Random(12345)
     };
 
     const pawnedPlayer = gameReducer(fridgePlayer, {
       type: 'pawn_item',
       item: fridgePlayer.inventory.appliances[0],
-      value: 250
     }, context).updatedPlayer;
 
     expect(pawnedPlayer.inventory.appliances.length).toBe(0);
@@ -656,13 +655,14 @@ describe('Pawned Appliances Benefits & Invariants', () => {
       rules: mockCampaign.config.gameRules!,
       campaign: mockCampaign,
       turn: 1,
+      economicIndex: 0,
       rng: new Random(12345)
     };
 
     // 1. Pawn the dictionary
     const pawnRes = gameReducer(
       bookPlayer,
-      { type: 'pawn_item', item: { id: 'dictionary', purchasePrice: 70 }, value: 28 },
+      { type: 'pawn_item', item: { id: 'dictionary' } },
       context
     );
     expect(pawnRes.updatedPlayer.inventory.books).not.toContain('dictionary');
@@ -677,7 +677,7 @@ describe('Pawned Appliances Benefits & Invariants', () => {
     // 2. Redeem the dictionary
     const redeemRes = gameReducer(
       pawnRes.updatedPlayer,
-      { type: 'redeem_item', item: pawnRes.updatedPlayer.inventory.pawnedItems[0], cost: 35 },
+      { type: 'redeem_item', item: pawnRes.updatedPlayer.inventory.pawnedItems[0] },
       { ...context, state: { ...context.state, players: [pawnRes.updatedPlayer] } }
     );
     expect(redeemRes.updatedPlayer.inventory.books).toContain('dictionary');
@@ -704,13 +704,14 @@ describe('Pawned Appliances Benefits & Invariants', () => {
       rules: mockCampaign.config.gameRules!,
       campaign: mockCampaign,
       turn: 1,
+      economicIndex: 0,
       rng: new Random(12345)
     };
 
-    // 1. Pawn the broken refrigerator (25% payout = 125)
+    // 1. Pawn the broken refrigerator (25% of the $260 a working one fetches = $65)
     const pawnRes = gameReducer(
       brokenPlayer,
-      { type: 'pawn_item', item: { id: 'refrigerator', purchasePrice: 500, condition: 'used', isBroken: true }, value: 125 },
+      { type: 'pawn_item', item: { id: 'refrigerator', isBroken: true } },
       context
     );
 
@@ -718,12 +719,12 @@ describe('Pawned Appliances Benefits & Invariants', () => {
     expect(pawnRes.updatedPlayer.inventory.pawnedItems).toHaveLength(1);
     expect(pawnRes.updatedPlayer.inventory.pawnedItems[0].itemId).toBe('refrigerator');
     expect(pawnRes.updatedPlayer.inventory.pawnedItems[0].isBroken).toBe(true);
-    expect(pawnRes.updatedPlayer.money).toBe(425);
+    expect(pawnRes.updatedPlayer.money).toBe(365);
 
     // 2. Redeem the broken refrigerator
     const redeemRes = gameReducer(
       pawnRes.updatedPlayer,
-      { type: 'redeem_item', item: pawnRes.updatedPlayer.inventory.pawnedItems[0], cost: 250 },
+      { type: 'redeem_item', item: pawnRes.updatedPlayer.inventory.pawnedItems[0] },
       { ...context, state: { ...context.state, players: [pawnRes.updatedPlayer] } }
     );
 

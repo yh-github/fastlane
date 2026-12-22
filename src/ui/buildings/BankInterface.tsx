@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import type { ControllerAction } from '../../engine/gameController';
 import type { StockDef, CampaignBundle } from '../../engine/dataLoader';
 import type { GameRules, EconomySimulationState } from '../../engine/gameState';
-import { calcStockPrice } from '../../engine/economyEngine';
+import { quoteStock, type StockQuote } from '../../engine/quotes';
 import { formatHours, calcLoanAssessment } from '../../engine/statMath';
 import { calcLoanPaymentDetails, calcLoanPaymentBreakdown } from '../../engine/actions/financeActions';
 import { ActionReasonModal } from './ActionReasonModal';
@@ -11,7 +12,7 @@ import type { InteractionProps } from './types';
 
 export function StockTradeDialog({ 
   stock, 
-  price, 
+  quote, 
   owned, 
   playerMoney, 
   mode, 
@@ -19,20 +20,19 @@ export function StockTradeDialog({
   onClose 
 }: { 
   stock: StockDef;
-  price: number;
+  quote: StockQuote;
   owned: number;
   playerMoney: number;
   mode: 'buy' | 'sell';
-  onConfirm: (quantity: number, amount: number) => void;
+  onConfirm: (quantity: number) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const [sharesInput, setSharesInput] = useState<string>('1');
+  const { price, sellFeePerShare, netSellPrice } = quote;
   const [cashInput, setCashInput] = useState<string>(String(price));
 
   const sellFeePercent = stock.sellFeePercent || 0;
-  const sellFeePerShare = Math.floor(price * (sellFeePercent / 100));
-  const netSellPricePerShare = Math.max(0, price - sellFeePerShare);
 
   const numShares = Math.max(0, parseInt(sharesInput, 10) || 0);
 
@@ -40,7 +40,7 @@ export function StockTradeDialog({
     setSharesInput(valStr);
     const parsed = parseInt(valStr, 10);
     if (!isNaN(parsed) && parsed >= 0) {
-      const calculatedCash = mode === 'buy' ? parsed * price : parsed * netSellPricePerShare;
+      const calculatedCash = mode === 'buy' ? parsed * price : parsed * netSellPrice;
       setCashInput(String(calculatedCash));
     } else {
       setCashInput('');
@@ -51,7 +51,7 @@ export function StockTradeDialog({
     setCashInput(valStr);
     const parsedCash = parseFloat(valStr);
     if (!isNaN(parsedCash) && parsedCash >= 0) {
-      const targetPrice = mode === 'buy' ? price : netSellPricePerShare;
+      const targetPrice = mode === 'buy' ? price : netSellPrice;
       const calculatedShares = targetPrice > 0 ? Math.floor(parsedCash / targetPrice) : 0;
       setSharesInput(String(calculatedShares));
     } else {
@@ -64,7 +64,7 @@ export function StockTradeDialog({
   const totalCost = numShares * price;
   const grossRevenue = numShares * price;
   const totalSellFee = numShares * sellFeePerShare;
-  const netRevenue = numShares * netSellPricePerShare;
+  const netRevenue = numShares * netSellPrice;
 
   const canConfirm = isBuy 
     ? (numShares > 0 && playerMoney >= totalCost)
@@ -169,7 +169,7 @@ export function StockTradeDialog({
 
       <div style={{ display: 'flex', gap: '10px' }}>
         <button 
-          onClick={() => onConfirm(numShares, isBuy ? totalCost : netRevenue)}
+          onClick={() => onConfirm(numShares)}
           disabled={!canConfirm}
           style={{ flex: 1, padding: '10px', background: canConfirm ? (isBuy ? '#2ecc71' : '#e74c3c') : '#555', color: canConfirm ? (isBuy ? '#000' : '#fff') : '#888', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: canConfirm ? 'pointer' : 'not-allowed' }}
         >
@@ -494,8 +494,9 @@ export function LoanPaymentDialog({
   );
 }
 
-export function StockTradeRow({ stock, price, owned, playerMoney, onAction }: { stock: StockDef, price: number, owned: number, playerMoney: number, onAction: (payload: any) => void }) {
+export function StockTradeRow({ stock, quote, owned, playerMoney, onAction }: { stock: StockDef, quote: StockQuote, owned: number, playerMoney: number, onAction: (action: ControllerAction) => void }) {
   const { t } = useTranslation();
+  const { price } = quote;
   const [tradeMode, setTradeMode] = useState<'buy' | 'sell' | null>(null);
   const [reasonMsg, setReasonMsg] = useState<string | null>(null);
 
@@ -576,15 +577,15 @@ export function StockTradeRow({ stock, price, owned, playerMoney, onAction }: { 
       {tradeMode && (
         <StockTradeDialog
           stock={stock}
-          price={price}
+          quote={quote}
           owned={owned}
           playerMoney={playerMoney}
           mode={tradeMode}
-          onConfirm={(quantity, amount) => {
+          onConfirm={(quantity) => {
             if (tradeMode === 'buy') {
-              onAction({ type: 'buy_stock', stockId: stock.id, quantity, cost: amount });
+              onAction({ type: 'buy_stock', stockId: stock.id, quantity });
             } else {
-              onAction({ type: 'sell_stock', stockId: stock.id, quantity, revenue: amount });
+              onAction({ type: 'sell_stock', stockId: stock.id, quantity });
             }
             setTradeMode(null);
           }}
@@ -783,21 +784,13 @@ export function BankInterface({
 
       {tab === 'stocks' && (
         <div style={{ display: 'grid', gridTemplateColumns: compact ? 'repeat(auto-fit, minmax(180px, 1fr))' : 'repeat(auto-fit, minmax(220px, 1fr))', gap: compact ? '6px' : '10px' }}>
-          {(campaign?.stocks || [
-            { id: 'tbills', name: 'Treasury Bills', type: 'fixed', basePrice: 100 },
-            { id: 'blue_chip', name: 'Blue Chip Stocks', type: 'fluctuating', basePrice: 49 },
-            { id: 'penny_stocks', name: 'Penny Stocks', type: 'fluctuating', basePrice: 7 }
-          ]).map(stock => {
-            let price = stock.basePrice;
-            if (stock.type === 'fluctuating') {
-              const seed = turn * 997 + stock.id.charCodeAt(0) * 31;
-              price = calcStockPrice(stock.basePrice, economicIndex, seed, economySimulation, stock.id, campaign?.config?.economyRules);
-            }
+          {(campaign?.stocks ?? []).map(stock => {
+            const quote = quoteStock(stock, { campaign, rules, economicIndex, turn, economySimulation });
             const owned = stock.id === 'tbills' 
               ? (player.inventory?.stocks?.tBills || 0)
               : (player.inventory?.stocks?.holdings?.[stock.id] || 0);
 
-            return <StockTradeRow key={stock.id} stock={stock as any} price={price} owned={owned} playerMoney={player.money} onAction={onAction} />;
+            return <StockTradeRow key={stock.id} stock={stock} quote={quote} owned={owned} playerMoney={player.money} onAction={onAction} />;
           })}
         </div>
       )}

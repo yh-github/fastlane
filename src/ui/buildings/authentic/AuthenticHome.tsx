@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import type { ControllerAction } from '../../../engine/gameController';
 import type { PlayerState } from '../../../engine/gameState';
 import type { CampaignBundle, BuildingDef } from '../../../engine/dataLoader';
 import { HOME_DIALOGUE } from './homeData';
@@ -6,7 +7,7 @@ import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticHomeProps {
   player: PlayerState;
-  onAction: (action: any) => void;
+  onAction: (action: ControllerAction) => void;
   onClose: () => void;
   campaign: CampaignBundle;
   building?: BuildingDef;

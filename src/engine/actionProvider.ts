@@ -3,6 +3,9 @@ import type { GameState, PlayerState } from './gameState';
 import type { CampaignBundle } from './dataLoader';
 import { buildAdjacencyMap, findShortestPath, buildEdgeWaypointMap, calculateTravelHours } from '../graphics/pathfinding';
 import { calcEconomyPrice, calcItemPrice } from './economyEngine';
+import {
+  listPawnableItems, quoteApartmentMove, quoteForfeitedItem, quotePawnValue, quoteRedeem, quoteRentPayment, quoteWage
+} from './quotes';
 import { calcLoanAssessment } from './statMath';
 import { calcLoanPaymentDetails } from './actions/financeActions';
 import { canEnterBuilding, isRentOfficeOpen, playerLivesAt } from './buildingRules';
@@ -27,6 +30,7 @@ export function getAvailableActions(
   }
 
   const options: ActionChoice[] = [];
+  const priceContext = { campaign, rules: state.rules, economicIndex: state.economicIndex };
   const helpful = state.rules.helpfulUI;
   const currentNode = campaign.map.nodes.find(n => n.id === player.position);
 
@@ -49,17 +53,17 @@ export function getAvailableActions(
     
     // Housing / Rent Office
     if (bDef?.archetype === 'housing' && isRentOfficeOpen(player, state.turn, campaign, state.rules)) {
-      const rentCost = player.rentDebt > 0 ? player.rentDebt : player.currentRentPrice;
+      const rentCost = quoteRentPayment(player);
       const rentLabel = helpful ? `Pay Rent (-$${rentCost})` : `Pay Rent`;
-      options.push({ label: rentLabel, action: { type: 'rent_transaction', amount: rentCost } });
+      options.push({ label: rentLabel, action: { type: 'rent_transaction' } });
       
       options.push({ label: "Ask for Rent Extension", action: { type: 'ask_rent_extension' } });
       
       campaign.housing.forEach(h => {
         if (h.id !== player.currentHousingId) {
-          const adjustedRent = calcEconomyPrice(h.baseRent, state.economicIndex);
-          const moveLabel = helpful ? `Move to ${h.name} (-$${adjustedRent})` : `Move to ${h.name}`;
-          options.push({ label: moveLabel, action: { type: 'move_apartment', housingId: h.id, cost: adjustedRent } });
+          const moveCost = quoteApartmentMove(player, h, priceContext).total;
+          const moveLabel = helpful ? `Move to ${h.name} (-$${moveCost})` : `Move to ${h.name}`;
+          options.push({ label: moveLabel, action: { type: 'move_apartment', housingId: h.id } });
         }
       });
     }
@@ -91,43 +95,19 @@ export function getAvailableActions(
 
     // Pawn Shop & Discount and Pawn
     if (bDef?.archetype === 'pawnshop' || bDef?.archetype === 'discount_and_pawn') {
-      const payoutRate = campaign.config.economyRules.pawnPayoutRate;
-      const redeemRate = campaign.config.economyRules.pawnRedeemRate;
-
-      player.inventory.appliances.forEach(app => {
-        const itemDef = campaign.items.find(i => i.id === app.id);
-        const basePrice = itemDef?.basePrice ?? app.purchasePrice;
-        const value = Math.floor(calcEconomyPrice(basePrice, state.economicIndex) * payoutRate);
-        const pawnLabel = helpful ? `Pawn ${app.id} (+$${value})` : `Pawn ${app.id}`;
-        options.push({ label: pawnLabel, action: { type: 'pawn_item', item: app, value } });
+      listPawnableItems(player, campaign).forEach(item => {
+        const pawnLabel = helpful ? `Pawn ${item.id} (+$${quotePawnValue(item, priceContext)})` : `Pawn ${item.id}`;
+        options.push({ label: pawnLabel, action: { type: 'pawn_item', item } });
       });
 
-      player.inventory.books?.forEach(bookId => {
-        const bookDef = campaign.items.find(i => i.id === bookId);
-        const price = bookDef?.basePrice || 100;
-        const value = Math.floor(calcEconomyPrice(price, state.economicIndex) * payoutRate);
-        const pawnLabel = helpful ? `Pawn ${bookId} (+$${value})` : `Pawn ${bookId}`;
-        options.push({ label: pawnLabel, action: { type: 'pawn_item', item: { id: bookId, purchasePrice: price, purchaseSource: 'z_mart' }, value } });
-      });
-      
       player.inventory.pawnedItems?.forEach(pawned => {
-        const itemDef = campaign.items.find(i => i.id === pawned.itemId);
-        const basePrice = itemDef?.basePrice ?? pawned.originalPrice;
-        const cost = state.rules?.preventPawnArbitrage
-          ? Math.floor(calcEconomyPrice(basePrice, state.economicIndex) * redeemRate)
-          : pawned.redeemCost;
-        const redeemLabel = helpful ? `Redeem ${pawned.itemId} (-$${cost})` : `Redeem ${pawned.itemId}`;
-        options.push({ label: redeemLabel, action: { type: 'redeem_item', item: pawned, cost } });
+        const redeemLabel = helpful ? `Redeem ${pawned.itemId} (-$${quoteRedeem(pawned, priceContext)})` : `Redeem ${pawned.itemId}`;
+        options.push({ label: redeemLabel, action: { type: 'redeem_item', item: pawned } });
       });
 
       state.pawnShopItemsForSale?.forEach(pawned => {
-        const itemDef = campaign.items.find(i => i.id === pawned.itemId);
-        const basePrice = itemDef?.basePrice ?? pawned.originalPrice;
-        const cost = state.rules?.preventPawnArbitrage
-          ? Math.floor(calcEconomyPrice(basePrice, state.economicIndex) * redeemRate)
-          : Math.floor(pawned.originalPrice * 0.5);
-        const buyLabel = helpful ? `Buy ${pawned.itemId} from Pawn Shop (-$${cost})` : `Buy ${pawned.itemId}`;
-        options.push({ label: buyLabel, action: { type: 'buy_pawn_item', item: pawned, cost } });
+        const buyLabel = helpful ? `Buy ${pawned.itemId} from Pawn Shop (-$${quoteForfeitedItem(pawned, priceContext)})` : `Buy ${pawned.itemId}`;
+        options.push({ label: buyLabel, action: { type: 'buy_pawn_item', item: pawned } });
       });
     }
 
@@ -152,7 +132,7 @@ export function getAvailableActions(
           const jobLocationDef = campaign.buildings.find(b => b.id === job.locationId);
           const locationName = jobLocationDef ? jobLocationDef.name : job.locationId;
           
-          const offeredWage = calcEconomyPrice(job.baseWage, state.economicIndex);
+          const offeredWage = quoteWage(job, priceContext);
           const applyLabel = helpful 
             ? `Apply for ${job.title} @ ${locationName} (-${appCost}h, Wage: $${offeredWage}/h, Min Exp: ${job.requirements.experience}, Min Dep: ${job.requirements.dependability})` 
             : `Apply for ${job.title} @ ${locationName}`;

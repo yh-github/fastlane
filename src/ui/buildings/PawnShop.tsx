@@ -2,7 +2,10 @@ import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ItemDef, CampaignBundle } from '../../engine/dataLoader';
 import { type GameRules, type PawnedItem, calcCurioScaledLifestyle } from '../../engine/gameState';
-import { calcEconomyPrice } from '../../engine/economyEngine';
+import {
+  listPawnableItems, quoteForfeitedItem, quoteKnickKnack, quotePawnDisplayItem, quotePawnValue, quoteRedeem
+} from '../../engine/quotes';
+import { getPawnStockSlotKey, isBrokenStock } from '../../engine/shopStock';
 import { calcUsedSpace, calcHousingSpaceCap } from '../../engine/statMath';
 import { ensurePlayerCurios, getCurioDef } from '../../engine/curioCatalog';
 import { StoreFront } from './StoreFront';
@@ -88,17 +91,8 @@ export function PawnShop({
     return () => clearTimeout(timer);
   }, [player.pendingPawnRummage]);
 
-  const pawnableAppliances = player.inventory.appliances || [];
-  const pawnableBooks = (player.inventory.books || []).map(bId => {
-    const bookDef = campaign?.items.find(i => i.id === bId);
-    return {
-      id: bId,
-      purchasePrice: bookDef?.basePrice || 100,
-      purchaseSource: 'z_mart' as const,
-      isBook: true,
-    };
-  });
-  const pawnableItems = [...pawnableAppliances, ...pawnableBooks];
+  const pawnableItems = listPawnableItems(player, campaign);
+  const priceContext = { campaign, rules, economicIndex };
   const redeemableItems = player.inventory.pawnedItems || [];
   const currentSpace = calcUsedSpace(player, campaign, true);
   const maxSpace = calcHousingSpaceCap(player, campaign);
@@ -195,7 +189,7 @@ export function PawnShop({
                     const isTrinket = !!item.tags?.includes('rare_trinket');
                     const isBroken = item.tags?.includes('broken') || (item as any).isBroken;
                     const isSpareParts = item.id === 'spare_parts';
-                    const price = calcEconomyPrice(item.basePrice || 0, economicIndex);
+                    const price = quotePawnDisplayItem(item, priceContext);
                     const canAfford = player.money >= price;
                     const itemSpace = isTrinket ? 0 : item.space ?? (isSpareParts ? 2 : item.category === 'junk' ? 2 : 3);
                     const hasSpace = isTrinket || !rules?.spaceCapping || itemSpace === 0 || (currentSpace + itemSpace <= maxSpace);
@@ -463,10 +457,10 @@ export function PawnShop({
               </h4>
               <div style={{ display: 'grid', gridTemplateColumns: isEffectiveCompact ? 'repeat(auto-fit, minmax(180px, 1fr))' : 'repeat(2, minmax(0, 1fr))', gap: isEffectiveCompact ? '6px' : '8px' }}>
                 {availableItems.map((item, idx) => {
-                  const slotKey = `${item.id}_${item.name}_${idx}`;
-                  const isBroken = item.tags?.includes('broken') || (item as any).isBroken;
+                  const slotKey = getPawnStockSlotKey(item, idx);
+                  const isBroken = isBrokenStock(item);
                   const isSpareParts = item.id === 'spare_parts';
-                  const price = calcEconomyPrice(item.basePrice || 0, economicIndex);
+                  const price = quotePawnDisplayItem(item, priceContext);
                   const isSoldOut = isBroken && purchasedItemKeys.includes(slotKey);
                   const canAfford = player.money >= price;
                   const itemSpace = item.space ?? (isSpareParts ? 2 : item.category === 'junk' ? 2 : 3);
@@ -489,21 +483,7 @@ export function PawnShop({
                   const handleBuy = async () => {
                     if (!canBuy) return;
                     if (isBroken) {
-                      await onAction({
-                        type: 'buy_pawn_item',
-                        slotKey,
-                        item: {
-                          itemId: item.id,
-                          originalPrice: item.basePrice || 100,
-                          redeemCost: price,
-                          weekPawned: 0,
-                          ownerId: 'pawnshop',
-                          purchaseSource: 'pawnshop',
-                          condition: 'used',
-                          isBroken: true
-                        },
-                        cost: price
-                      });
+                      await onAction({ type: 'buy_pawn_item', slotKey, item: { itemId: item.id } });
                     } else {
                       await onAction({ type: 'buy', itemId: item.id });
                     }
@@ -569,11 +549,7 @@ export function PawnShop({
               <div style={{ display: 'grid', gridTemplateColumns: compact ? 'repeat(auto-fill, minmax(170px, 1fr))' : 'repeat(auto-fill, minmax(220px, 1fr))', gap: compact ? '6px' : '8px' }}>
                 {pawnShopItemsForSale.map((app, idx) => {
                   const itemDef = campaign?.items.find(i => i.id === app.itemId);
-                  const basePrice = itemDef?.basePrice ?? app.originalPrice;
-                  const redeemRate = campaign?.config?.economyRules?.pawnRedeemRate ?? 0.5;
-                  const buyCost = rules?.preventPawnArbitrage
-                    ? Math.floor(calcEconomyPrice(basePrice, economicIndex) * redeemRate)
-                    : Math.floor(app.originalPrice * 0.5);
+                  const buyCost = quoteForfeitedItem(app, priceContext);
                   const canAfford = player.money >= buyCost;
                   let itemSpace = itemDef?.space ?? (itemDef?.category === 'book' ? 10 : 3);
                   if (itemDef?.category === 'book' && itemSpace === 0) {
@@ -586,7 +562,7 @@ export function PawnShop({
                     <div
                       key={idx}
                       className={`interaction-item store-item interaction-item--clickable ${!canBuy ? 'interaction-item--disabled' : ''}`}
-                      onClick={() => canBuy && onAction({ type: 'buy_pawn_item', item: app, cost: buyCost })}
+                      onClick={() => canBuy && onAction({ type: 'buy_pawn_item', item: app })}
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
@@ -642,8 +618,7 @@ export function PawnShop({
             const knickKnacksOnDisplay = player.inventory.knickKnacks || 0;
             const uninspectedCount = player.inventory.uninspectedKnickKnacks || 0;
             const knickKnacksCount = knickKnacksOnDisplay + uninspectedCount;
-            const payoutRate = campaign?.config?.economyRules?.pawnPayoutRate ?? 0.4;
-            const knickKnackVal = Math.max(1, Math.floor(calcEconomyPrice(10, economicIndex) * payoutRate));
+            const knickKnackVal = quoteKnickKnack(priceContext);
             const curios = ensurePlayerCurios(
               { ...player, inventory: { ...player.inventory, curios: [...(player.inventory.curios || [])] } },
               1
@@ -758,7 +733,7 @@ export function PawnShop({
                 <div style={{ display: 'flex', gap: compact ? '6px' : '8px', flexWrap: 'wrap' }}>
                   <button
                     data-action-target="pawn-knick-knack-1"
-                    onClick={() => onAction({ type: 'pawn_knick_knacks', count: 1, valuePerItem: knickKnackVal })}
+                    onClick={() => onAction({ type: 'pawn_knick_knacks', count: 1 })}
                     style={{
                       flex: 1,
                       minWidth: compact ? '75px' : '90px',
@@ -778,7 +753,7 @@ export function PawnShop({
                   {knickKnacksCount >= 5 && (
                     <button
                       data-action-target="pawn-knick-knack-5"
-                      onClick={() => onAction({ type: 'pawn_knick_knacks', count: 5, valuePerItem: knickKnackVal })}
+                      onClick={() => onAction({ type: 'pawn_knick_knacks', count: 5 })}
                       style={{
                         flex: 1,
                         minWidth: compact ? '75px' : '90px',
@@ -798,7 +773,7 @@ export function PawnShop({
                   )}
                   <button
                     data-action-target="pawn-knick-knack-all"
-                    onClick={() => onAction({ type: 'pawn_knick_knacks', count: knickKnacksCount, valuePerItem: knickKnackVal })}
+                    onClick={() => onAction({ type: 'pawn_knick_knacks', count: knickKnacksCount })}
                     style={{
                       flex: 1,
                       minWidth: compact ? '75px' : '90px',
@@ -868,7 +843,7 @@ export function PawnShop({
                             </div>
                             <button
                               data-testid={`btn-sell-curio-${c.id}`}
-                              onClick={() => onAction({ type: 'pawn_knick_knacks', curioId: c.id, valuePerItem: knickKnackVal })}
+                              onClick={() => onAction({ type: 'pawn_knick_knacks', curioId: c.id })}
                               style={{
                                 background: 'rgba(234, 179, 8, 0.2)',
                                 border: '1px solid #facc15',
@@ -906,18 +881,15 @@ export function PawnShop({
             <div style={{ display: 'grid', gridTemplateColumns: compact ? 'repeat(auto-fill, minmax(170px, 1fr))' : 'repeat(auto-fill, minmax(220px, 1fr))', gap: compact ? '4px' : '8px' }}>
               {pawnableItems.map((item, idx) => {
                 const itemDef = campaign?.items.find(i => i.id === item.id);
-                const basePrice = itemDef?.basePrice ?? item.purchasePrice;
-                const payoutRate = campaign?.config?.economyRules?.pawnPayoutRate ?? 0.4;
-                const standardPawnValue = Math.floor(calcEconomyPrice(basePrice, economicIndex) * payoutRate);
-                const isBroken = (item as any).isBroken;
-                const pawnValue = isBroken ? Math.floor(standardPawnValue * 0.25) : standardPawnValue;
-                const itemSpace = itemDef?.space ?? ((item as any).isBook ? 10 : 3);
+                const isBroken = item.isBroken;
+                const pawnValue = quotePawnValue(item, priceContext);
+                const itemSpace = itemDef?.space ?? ('isBook' in item && item.isBook ? 10 : 3);
 
                 return (
                   <div
                     key={idx}
                     className="interaction-item store-item interaction-item--clickable"
-                    onClick={() => onAction({ type: 'pawn_item', item, value: pawnValue })}
+                    onClick={() => onAction({ type: 'pawn_item', item })}
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
@@ -971,11 +943,7 @@ export function PawnShop({
             <div style={{ display: 'grid', gridTemplateColumns: compact ? 'repeat(auto-fill, minmax(170px, 1fr))' : 'repeat(auto-fill, minmax(220px, 1fr))', gap: compact ? '4px' : '8px' }}>
               {redeemableItems.map((app, idx) => {
                 const itemDef = campaign?.items.find(i => i.id === app.itemId);
-                const basePrice = itemDef?.basePrice ?? app.originalPrice;
-                const redeemRate = campaign?.config?.economyRules?.pawnRedeemRate ?? 0.5;
-                const redeemCost = rules?.preventPawnArbitrage
-                  ? Math.floor(calcEconomyPrice(basePrice, economicIndex) * redeemRate)
-                  : app.redeemCost;
+                const redeemCost = quoteRedeem(app, priceContext);
                 let itemSpace = itemDef?.space ?? (itemDef?.category === 'book' ? 10 : 3);
                 if (itemDef?.category === 'book' && itemSpace === 0) {
                   itemSpace = itemDef.id === 'encyclopedia' ? 20 : 10;
@@ -988,7 +956,7 @@ export function PawnShop({
                   <div
                     key={idx}
                     className={`interaction-item store-item ${canRedeem ? 'interaction-item--clickable' : 'interaction-item--disabled'}`}
-                    onClick={() => canRedeem && onAction({ type: 'redeem_item', item: app, cost: redeemCost })}
+                    onClick={() => canRedeem && onAction({ type: 'redeem_item', item: app })}
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',

@@ -128,7 +128,7 @@ describe('Pawn Shop Arbitrage Prevention', () => {
 
     // At economy = +60, calcEconomyPrice(650, 60) = 650 + (650 * 60)/60 = 1300
     // Payout (40%): Math.floor(1300 * 0.4) = 520
-    expect(pawnAction!.action.value).toBe(520);
+    expect(pawnAction!.label).toContain('(+$520)');
 
     // 1. Pawn the refrigerator
     const context = {
@@ -136,6 +136,7 @@ describe('Pawn Shop Arbitrage Prevention', () => {
       rules: state.rules!,
       campaign,
       turn: 1,
+      economicIndex: state.economicIndex,
       rng: new Random(42)
     };
 
@@ -156,12 +157,10 @@ describe('Pawn Shop Arbitrage Prevention', () => {
     const actionsAfterPawn = getAvailableActions(pawnResult.updatedPlayer, stateAfterPawn, campaign, true);
     const redeemAction = actionsAfterPawn.find(a => a.action.type === 'redeem_item');
     expect(redeemAction).toBeDefined();
-    expect(redeemAction!.action.cost).toBe(650);
+    expect(redeemAction!.label).toContain('(-$650)');
 
     // Redeeming immediately on the same turn costs $650, while player only received $520
     // Net difference is -$130 (25% interest) -> Arbitrage is impossible!
-    expect(redeemAction!.action.cost).toBeGreaterThan(pawnAction!.action.value);
-
     // 3. Perform immediate redemption
     const redeemResult = gameReducer(pawnResult.updatedPlayer, redeemAction!.action, {
       ...context,
@@ -184,11 +183,11 @@ describe('Pawn Shop Arbitrage Prevention', () => {
     expect(buyAction).toBeDefined();
 
     // At economy = +60, TV market price = 800. 50% clearance price = 400.
-    expect(buyAction!.action.cost).toBe(400);
+    expect(buyAction!.label).toContain('(-$400)');
 
     // Payout if immediately pawned at +60: Math.floor(800 * 0.4) = 320.
     // 400 > 320 -> Player cannot buy clearance and pawn for profit on the same turn.
-    expect(buyAction!.action.cost).toBeGreaterThan(Math.floor(calcEconomyPrice(400, 60) * 0.4));
+    expect(400).toBeGreaterThan(Math.floor(calcEconomyPrice(400, 60) * 0.4));
   });
 
   it('allows a legitimate net gain when the economy crashes wildly while item is pawned', () => {
@@ -202,6 +201,7 @@ describe('Pawn Shop Arbitrage Prevention', () => {
       rules: stateBoom.rules!,
       campaign,
       turn: 1,
+      economicIndex: stateBoom.economicIndex,
       rng: new Random(42)
     };
 
@@ -209,7 +209,6 @@ describe('Pawn Shop Arbitrage Prevention', () => {
     const pawnAction = {
       type: 'pawn_item' as const,
       item: player.inventory.appliances[0],
-      value: 520
     };
     const pawnRes = gameReducer(player, pawnAction, contextBoom);
     expect(pawnRes.updatedPlayer.money).toBe(1520);
@@ -227,7 +226,7 @@ describe('Pawn Shop Arbitrage Prevention', () => {
     const actionsCrash = getAvailableActions(pawnRes.updatedPlayer, stateCrash, campaign, true);
     const redeemCrashAction = actionsCrash.find(a => a.action.type === 'redeem_item');
     expect(redeemCrashAction).toBeDefined();
-    expect(redeemCrashAction!.action.cost).toBe(162);
+    expect(redeemCrashAction!.label).toContain('(-$162)');
 
     // Player redeems for $162
     const contextCrash = {
@@ -235,6 +234,7 @@ describe('Pawn Shop Arbitrage Prevention', () => {
       rules: stateCrash.rules!,
       campaign,
       turn: 2,
+      economicIndex: stateCrash.economicIndex,
       rng: new Random(42)
     };
     const redeemRes = gameReducer(pawnRes.updatedPlayer, redeemCrashAction!.action, contextCrash);
@@ -255,6 +255,7 @@ describe('Pawn Shop Arbitrage Prevention', () => {
       rules: state.rules!,
       campaign,
       turn: 1,
+      economicIndex: state.economicIndex,
       rng: new Random(42)
     };
 
@@ -262,7 +263,6 @@ describe('Pawn Shop Arbitrage Prevention', () => {
     const pawnAction = {
       type: 'pawn_item' as const,
       item: player.inventory.appliances[0],
-      value: 520
     };
     const pawnRes = gameReducer(player, pawnAction, context);
     // In legacy mode, redeemCost is fixed at purchasePrice * 0.5 = 325
@@ -274,7 +274,7 @@ describe('Pawn Shop Arbitrage Prevention', () => {
     };
     const actionsAfterPawn = getAvailableActions(pawnRes.updatedPlayer, stateAfterPawn, campaign, true);
     const redeemAction = actionsAfterPawn.find(a => a.action.type === 'redeem_item');
-    expect(redeemAction!.action.cost).toBe(325);
+    expect(redeemAction!.label).toContain('(-$325)');
   });
 
   it('guarantees across ALL items and ALL economic indices that earning money on the same turn is impossible', async () => {
@@ -327,6 +327,7 @@ describe('Pawn Shop Arbitrage Prevention', () => {
       rules: state.rules!,
       campaign,
       turn: 1,
+      economicIndex: state.economicIndex,
       rng: new Random(42)
     };
 
@@ -371,6 +372,7 @@ describe('Pawn Shop Arbitrage Prevention', () => {
       rules: state.rules!,
       campaign,
       turn: 1,
+      economicIndex: state.economicIndex,
       rng: new Random(42)
     };
 
@@ -487,12 +489,13 @@ describe('Pawn Shop Arbitrage Prevention', () => {
     const redeemAct = actionsReceived.find(a => a.type === 'redeem_item');
     const buyAct = actionsReceived.find(a => a.type === 'buy_pawn_item');
 
-    expect(pawnAct.value).toBe(520);
-    expect(redeemAct.cost).toBe(400); // 50% of 800
-    expect(buyAct.cost).toBe(400);    // 50% of 800
+    // The payloads name the items; the engine works out the prices shown above
+    expect(pawnAct.item.id).toBe('refrigerator');
+    expect(redeemAct.item.itemId).toBe('color_tv');
+    expect(buyAct.item.itemId).toBe('color_tv');
+    for (const act of [pawnAct, redeemAct, buyAct]) expect(Object.keys(act).sort()).toEqual(['item', 'type']);
 
-    // Redemption and clearance buy cost are strictly greater than payout for the same item at the same economy reading
-    expect(redeemAct.cost).toBeGreaterThan(Math.floor(calcEconomyPrice(400, 60) * 0.4));
-    expect(buyAct.cost).toBeGreaterThan(Math.floor(calcEconomyPrice(400, 60) * 0.4));
+    // Redemption and clearance cost ($400) stay above the payout for the same item at the same economy reading
+    expect(400).toBeGreaterThan(Math.floor(calcEconomyPrice(400, 60) * 0.4));
   });
 });

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import type { ControllerAction } from '../../engine/gameController';
 import type { GameRules, PlayerState } from '../../engine/gameState';
 import { getArcadeBaseline } from '../../engine/actions/parkActions';
 import { formatHours } from '../../engine/statMath';
@@ -8,7 +9,7 @@ interface ArcadeCornerProps {
   player: PlayerState;
   rules: GameRules;
   compact: boolean;
-  onAction: (payload: any) => Promise<any>;
+  onAction: (action: ControllerAction) => Promise<any>;
 }
 
 export function ArcadeCorner({ player, rules, compact, onAction }: ArcadeCornerProps) {

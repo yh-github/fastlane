@@ -4,18 +4,18 @@ import type { ReplayContext } from '../replayTypes';
 import { requireConfig, requireAdvancedStatRules } from '../rules';
 import { enrollInDegree, buyEducationCredit, study, calcRequiredLessons, formatDegreeProgress, getPrerequisiteChainDepth } from '../educationEngine';
 import { spendHours } from '../timeManager';
+import { quoteEducationCredit } from '../quotes';
 import { roundToResolution, calcCaffeineBuffer } from '../statMath';
 import { resolveDecision } from '../replayTypes';
 import { applyHappinessChange } from '../statEffects';
 
 export function handleBuyEducationCreditAction(
   player: PlayerState,
-  action: { type: 'buy_education_credit'; baseFee?: number },
+  _action: { type: 'buy_education_credit' },
   context: ReducerContext
 ): ActionHandlerResult {
   let nextPlayer = structuredClone(player);
-  const baseTuition = action.baseFee ?? context.campaign.education?.[0]?.baseTuitionFee ?? 50;
-  const result = buyEducationCredit(nextPlayer, baseTuition, context.economicIndex);
+  const result = buyEducationCredit(nextPlayer, quoteEducationCredit(context));
   return { nextPlayer: result.updated, actionLog: result.message };
 }
 

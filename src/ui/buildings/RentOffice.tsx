@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import type { CampaignBundle } from '../../engine/dataLoader';
+import type { CampaignBundle, HousingDef } from '../../engine/dataLoader';
 import type { GameRules } from '../../engine/gameState';
 import { isAdvancedVersion } from '../../engine/rules';
-import { calcEconomyPrice } from '../../engine/economyEngine';
-import { calcMovingFee, calcUsedSpace, calcLandlordStanding } from '../../engine/statMath';
+import { quoteApartmentMove, quoteMarketRent, quoteRentAdvance, quoteRentPayment } from '../../engine/quotes';
+import { calcUsedSpace, calcLandlordStanding } from '../../engine/statMath';
 import { isRentOfficeOpen, getNextRentOfficeOpenWeek } from '../../engine/buildingRules';
 import type { InteractionProps } from './types';
 
 export function RentOffice({ player, onAction, campaign, turn = 1, economicIndex = 0, rules }: InteractionProps & { campaign?: CampaignBundle, turn?: number, economicIndex?: number, rules?: GameRules }) {
   const { t } = useTranslation();
-  const [confirmMove, setConfirmMove] = useState<{housingId: string, baseCost: number, movingFee: number, totalCost: number, newAptName: string} | null>(null);
+  const [confirmMove, setConfirmMove] = useState<{ housing: HousingDef; name: string } | null>(null);
+  const priceContext = { campaign, rules, economicIndex };
   const currentHousing = campaign?.housing.find(h => h.id === player.currentHousingId);
 
   const isDebt = (player.rentDebt || 0) > 0;
@@ -19,26 +20,19 @@ export function RentOffice({ player, onAction, campaign, turn = 1, economicIndex
   const isOpen = isRentOfficeOpen(player, turn, campaign, rules);
   const nextOpenWeek = getNextRentOfficeOpenWeek(player, turn);
 
-  const availableHousingList = (campaign?.housing || [
-    { id: 'low_cost', name: 'Low-Cost Housing', baseRent: 325, spaceCap: 100 },
-    { id: 'security', name: 'Security Apartments', baseRent: 475, spaceCap: 250 }
-  ]).filter(h => h.id !== 'street');
+  const availableHousingList = (campaign?.housing ?? []).filter(h => h.id !== 'street');
 
   const isAdvanced = isAdvancedVersion(rules) || Boolean(rules?.usePhysicalMentalConditions);
   const isFluctuating = Boolean(rules?.fluctuatingRent);
   const showLandlordStanding = isAdvanced || isFluctuating;
   const marketRent = currentHousing
-    ? calcEconomyPrice(currentHousing.baseRent, economicIndex)
+    ? quoteMarketRent(currentHousing, priceContext)
     : player.currentRentPrice;
   const landlordStandingInfo = (showLandlordStanding && rules) ? calcLandlordStanding(player, rules, turn, campaign?.jobs) : null;
 
-  const rentAdvanceCost = player.currentRentPrice;
-
-  const handleInitiateMove = (housingId: string, baseCost: number, newAptName: string) => {
-    const movingFee = (rules?.trackMess && campaign?.config.economyRules) ? calcMovingFee(player.mess || 0, player.inventory.appliances.length, campaign.config.economyRules) : 0;
-    const totalCost = baseCost + movingFee;
-    setConfirmMove({ housingId, baseCost, movingFee, totalCost, newAptName });
-  };
+  const rentAdvanceCost = quoteRentAdvance(player);
+  const rentCost = quoteRentPayment(player);
+  const moveQuote = confirmMove ? quoteApartmentMove(player, confirmMove.housing, priceContext) : null;
 
   return (
     <div className="interaction-panel">
@@ -60,30 +54,30 @@ export function RentOffice({ player, onAction, campaign, turn = 1, economicIndex
             
             {isDebt ? (
               <div style={{ padding: '10px', backgroundColor: '#e74c3c', borderRadius: '6px' }}>
-                <strong style={{ color: '#fff' }}>{t('rentOffice.debtDue', { amount: player.rentDebt, defaultValue: `Garnishment Balance: $${player.rentDebt}` })}</strong>
+                <strong style={{ color: '#fff' }}>{t('rentOffice.debtDue', { amount: rentCost, defaultValue: `Garnishment Balance: $${rentCost}` })}</strong>
                 <p style={{ fontSize: '11px', margin: '4px 0 8px 0', color: '#ffdddd' }}>
                   {t('rentOffice.debtWarning', { defaultValue: 'Your wages are being garnished until this balance is paid.' })}
                 </p>
                 <button 
                   data-testid="btn-pay-rent"
-                  onClick={() => onAction({ type: 'rent_transaction', amount: player.rentDebt })}
+                  onClick={() => onAction({ type: 'rent_transaction' })}
                   style={{ marginTop: '4px', backgroundColor: '#c0392b', width: '100%', fontWeight: 'bold' }}
                 >
-                  {t('rentOffice.payDebtAmount', { amount: player.rentDebt, defaultValue: `Pay Garnishment Balance ($${player.rentDebt})` })}
+                  {t('rentOffice.payDebtAmount', { amount: rentCost, defaultValue: `Pay Garnishment Balance ($${rentCost})` })}
                 </button>
               </div>
             ) : rentDue ? (
               <div style={{ padding: '10px', backgroundColor: 'rgba(56, 189, 248, 0.15)', border: '1px solid #38bdf8', borderRadius: '6px' }}>
-                <strong style={{ color: '#38bdf8' }}>{t('rentOffice.rentDue', { amount: player.currentRentPrice, defaultValue: `Rent Due: $${player.currentRentPrice}` })}</strong>
+                <strong style={{ color: '#38bdf8' }}>{t('rentOffice.rentDue', { amount: rentCost, defaultValue: `Rent Due: $${rentCost}` })}</strong>
                 <p style={{ fontSize: '11px', margin: '4px 0 8px 0', color: '#ccc' }}>
                   {t('rentOffice.dueExplanation', { defaultValue: 'Rent is due for the upcoming month (4 weeks).' })}
                 </p>
                 <button 
                   data-testid="btn-pay-rent"
-                  onClick={() => onAction({ type: 'rent_transaction', amount: player.currentRentPrice })}
+                  onClick={() => onAction({ type: 'rent_transaction' })}
                   style={{ marginTop: '4px', backgroundColor: '#0284c7', width: '100%', fontWeight: 'bold' }}
                 >
-                  {t('rentOffice.payRentAmount', { amount: player.currentRentPrice, defaultValue: `Pay Rent ($${player.currentRentPrice})` })}
+                  {t('rentOffice.payRentAmount', { amount: rentCost, defaultValue: `Pay Rent ($${rentCost})` })}
                 </button>
               </div>
             ) : null}
@@ -94,7 +88,7 @@ export function RentOffice({ player, onAction, campaign, turn = 1, economicIndex
                 <p style={{ fontSize: '12px', margin: '4px 0 8px 0', color: '#ccc' }}>{t('rentOffice.weeksPaid', { count: player.rentPaidUntilWeek - turn })}</p>
                 
                 <button 
-                  onClick={() => onAction({ type: 'pay_rent_advance', amount: rentAdvanceCost })}
+                  onClick={() => onAction({ type: 'pay_rent_advance' })}
                   style={{ width: '100%' }}
                 >
                   {t('rentOffice.payAdvance', { cost: rentAdvanceCost })}
@@ -239,7 +233,7 @@ export function RentOffice({ player, onAction, campaign, turn = 1, economicIndex
             <h4 style={{ margin: 0, color: 'var(--accent-cyan)', fontSize: '0.95em' }}>{t('rentOffice.availableApts')}:</h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {availableHousingList.map(h => {
-                const movePrice = calcEconomyPrice(h.baseRent, economicIndex);
+                const movePrice = quoteMarketRent(h, priceContext);
                 const isCurrent = player.currentHousingId === h.id;
                 const durablesSpace = calcUsedSpace(player, campaign, false);
                 const targetCap = h.spaceCap ?? 999999;
@@ -260,7 +254,7 @@ export function RentOffice({ player, onAction, campaign, turn = 1, economicIndex
                       </div>
                     )}
                     <button 
-                      onClick={() => handleInitiateMove(h.id, movePrice, t(`housing.${h.id}`, { defaultValue: h.name }))}
+                      onClick={() => setConfirmMove({ housing: h, name: t(`housing.${h.id}`, { defaultValue: h.name }) })}
                       disabled={(rules?.helpfulUI && isCurrent) || (rules?.helpfulUI && !hasSpace)}
                       style={{ width: '100%', opacity: !hasSpace ? 0.6 : 1 }}
                     >
@@ -273,30 +267,30 @@ export function RentOffice({ player, onAction, campaign, turn = 1, economicIndex
           </div>
         </div>
 
-        {confirmMove && typeof document !== 'undefined' && createPortal(
+        {confirmMove && moveQuote && typeof document !== 'undefined' && createPortal(
             <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--panel-bg, #13132c)', backdropFilter: 'blur(15px)', color: '#fff', padding: '24px', border: '1px solid var(--accent-cyan, #00e5ff)', borderRadius: '12px', boxShadow: '0 10px 30px rgba(0,0,0,0.8), var(--glow-cyan, 0 0 10px rgba(0,229,255,0.5))', zIndex: 10000, maxWidth: '440px', width: '90%', textAlign: 'center' }}>
               <h4 style={{ margin: '0 0 10px 0', color: '#00e5ff' }}>Confirm Apartment Move</h4>
               <p style={{ whiteSpace: 'pre-wrap', marginBottom: '15px', fontSize: '13px', lineHeight: '1.5', color: '#e0e0ff' }}>
-                Are you sure you want to move to <strong>{confirmMove.newAptName}</strong>?
+                Are you sure you want to move to <strong>{confirmMove.name}</strong>?
               </p>
               <div style={{ textAlign: 'left', background: 'rgba(0,0,0,0.4)', padding: '10px 15px', borderRadius: '6px', marginBottom: '20px', fontSize: '12px', lineHeight: '1.6' }}>
-                <div>💵 <strong>First Month Rent:</strong> ${confirmMove.baseCost}</div>
-                {confirmMove.movingFee > 0 && (
-                  <div>📦 <strong>Moving Fee (Mess & Durables):</strong> ${confirmMove.movingFee}</div>
+                <div>💵 <strong>First Month Rent:</strong> ${moveQuote.rent}</div>
+                {moveQuote.movingFee > 0 && (
+                  <div>📦 <strong>Moving Fee (Mess & Durables):</strong> ${moveQuote.movingFee}</div>
                 )}
                 <hr style={{ borderColor: '#444', margin: '6px 0' }} />
-                <div style={{ color: '#00e5ff', fontWeight: 'bold' }}><strong>Total Cost:</strong> ${confirmMove.totalCost}</div>
+                <div style={{ color: '#00e5ff', fontWeight: 'bold' }}><strong>Total Cost:</strong> ${moveQuote.total}</div>
               </div>
               <div style={{ display: 'flex', justifyContent: 'center', gap: '15px' }}>
                 <button 
                   onClick={() => {
-                    onAction({ type: 'move_apartment', housingId: confirmMove.housingId, cost: confirmMove.baseCost });
+                    onAction({ type: 'move_apartment', housingId: confirmMove.housing.id });
                     setConfirmMove(null);
                   }}
-                  disabled={player.money < confirmMove.totalCost}
-                  style={{ flex: 1, padding: '8px 16px', background: player.money >= confirmMove.totalCost ? 'var(--accent-cyan, #00e5ff)' : '#555', color: player.money >= confirmMove.totalCost ? '#000' : '#888', border: 'none', fontWeight: 'bold', cursor: player.money >= confirmMove.totalCost ? 'pointer' : 'not-allowed' }}
+                  disabled={player.money < moveQuote.total}
+                  style={{ flex: 1, padding: '8px 16px', background: player.money >= moveQuote.total ? 'var(--accent-cyan, #00e5ff)' : '#555', color: player.money >= moveQuote.total ? '#000' : '#888', border: 'none', fontWeight: 'bold', cursor: player.money >= moveQuote.total ? 'pointer' : 'not-allowed' }}
                 >
-                  {player.money >= confirmMove.totalCost ? `✓ ${t('common.yes', { defaultValue: 'CONFIRM MOVE' })}` : 'NOT ENOUGH MONEY'}
+                  {player.money >= moveQuote.total ? `✓ ${t('common.yes', { defaultValue: 'CONFIRM MOVE' })}` : 'NOT ENOUGH MONEY'}
                 </button>
                 <button 
                   onClick={() => setConfirmMove(null)}

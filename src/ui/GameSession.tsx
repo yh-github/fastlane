@@ -27,6 +27,7 @@ import { formatQuarterHours } from '../engine/statMath';
 import { CenterWalkAnimation } from './CenterWalkAnimation';
 import { useIsLandscape } from '../hooks/useScreenOrientation';
 import type { GameState } from '../engine/gameState';
+import { getShopSeed } from '../engine/shopStock';
 import type { CampaignBundle } from '../engine/dataLoader';
 import type { ReplayData } from '../engine/replayTypes';
 import type { LogEntry } from '../hooks/gameEngine';
@@ -599,7 +600,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
             rules={gameState.rules}
             pawnShopItemsForSale={gameState.pawnShopItemsForSale}
             economySimulation={gameState.economySimulation}
-            gameSeed={gameState.gameSeed ?? gameState.rngState}
+            gameSeed={getShopSeed(gameState)}
             busyLocations={gameState.busyLocations}
             onAction={handleAction}
             onOpenInventory={handleOpenInventory}

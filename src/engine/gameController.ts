@@ -493,7 +493,7 @@ function buildActionId(choice: ActionChoice, campaign: CampaignBundle): string {
     case 'move_apartment':
       return `move_apartment:${action.housingId}`
     case 'pay_rent_advance':
-      return `pay_rent_advance_${action.amount}`
+      return 'pay_rent_advance'
     case 'ask_rent_extension':
       return 'ask_rent_extension'
     case 'open_broker':

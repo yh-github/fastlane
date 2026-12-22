@@ -109,7 +109,7 @@ describe("UniversityRegistry", () => {
     // Click confirm in dialog
     const confirmBtn = screen.getByTestId('btn-confirm-enroll');
     fireEvent.click(confirmBtn);
-    expect(mockOnAction).toHaveBeenCalledWith({ type: 'buy_education_credit', baseFee: 100 });
+    expect(mockOnAction).toHaveBeenCalledWith({ type: 'buy_education_credit' });
     expect(screen.queryByTestId('enroll-confirm-dialog')).not.toBeInTheDocument();
 
     unmount();

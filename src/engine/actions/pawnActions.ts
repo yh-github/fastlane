@@ -1,251 +1,239 @@
-import type { PlayerState, PawnedItem } from '../gameState';
-import type { ReducerContext, ActionHandlerResult, PawnableItem } from './types';
+import type { GameEvent, PlayerState, PawnedItem } from '../gameState';
+import type { ReducerContext, ActionHandlerResult, PawnableItem, PawnableRef, PawnedRef } from './types';
 import type { ItemDef } from '../dataLoader';
 import { getCampaignShopItemIds } from '../dataLoader';
 import { calcUsedSpace, calcHousingSpaceCap } from '../statMath';
 import { applyHappinessChange, applyMentalChange } from '../statEffects';
 import { addApplianceCardToDeck, removeApplianceCardFromDeck } from '../weekendEngine';
-import { calcEconomyPrice } from '../economyEngine';
+import {
+  bookAsPawnable, quoteForfeitedItem, quoteKnickKnack, quotePawnDisplayItem, quotePawnTicket, quotePawnValue, quoteRedeem
+} from '../quotes';
+import { getPawnShopWeeklyStock, getPawnStockSlotKey, getShopSeed, isBrokenStock } from '../shopStock';
 import { spendHours } from '../timeManager';
 import { CURIO_CATALOG, RARE_TRINKET_CATALOG, ensurePlayerCurios } from '../curioCatalog';
 import { resolveDecision, type ReplayContext } from '../replayTypes';
 
+const BOOK_SET = ['dictionary', 'encyclopedia', 'atlas'];
+
+function ownsBookSet(player: PlayerState): boolean {
+  return BOOK_SET.every(id => player.inventory.books?.includes(id));
+}
+
+function getItemName(itemId: string, context: ReducerContext): string {
+  return context.campaign.items?.find(i => i.id === itemId)?.name
+    || itemId.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+
+/** The refusal to log when an item will not fit in the player's home, or null when it fits. */
+function checkHomeSpace(player: PlayerState, itemSpace: number, itemName: string, context: ReducerContext): GameEvent | null {
+  if (!context.rules.spaceCapping) return null;
+  if (calcUsedSpace(player, context.campaign, true) + itemSpace <= calcHousingSpaceCap(player, context.campaign)) return null;
+  const home = context.campaign.housing.find(h => h.id === player.currentHousingId);
+  return { key: 'action.error.notEnoughSpace', params: { home: home?.name || 'your home', item: itemName } };
+}
+
+/** Put an item bought or redeemed at the pawn shop into the player's possession. */
+function receiveItem(
+  player: PlayerState,
+  item: { itemId: string; originalPrice: number; isBroken?: boolean },
+  source: { purchaseSource: NonNullable<PawnedItem['purchaseSource']>; condition: 'new' | 'used' },
+  context: ReducerContext
+): PlayerState {
+  const isBook = context.campaign.items?.find(i => i.id === item.itemId)?.category === 'book';
+  if (isBook) {
+    const hadBookSet = ownsBookSet(player);
+    if (!player.inventory.books?.includes(item.itemId)) {
+      player.inventory.books = [...(player.inventory.books || []), item.itemId];
+    }
+    if (!hadBookSet && ownsBookSet(player)) {
+      player.turnFlags = { ...player.turnFlags, bookSetCompletedThisTurn: true };
+    }
+    return player;
+  }
+
+  player.inventory.appliances.push({
+    id: item.itemId,
+    purchasePrice: item.originalPrice,
+    ...source,
+    ...(item.isBroken ? { isBroken: true } : {})
+  });
+  if (!item.isBroken && context.rules.alternativeWeekends && player.weekendDecks) {
+    return addApplianceCardToDeck(player, item.itemId);
+  }
+  return player;
+}
+
+/** The player's own copy of the item an action names. */
+function findOwnedItem(player: PlayerState, ref: PawnableRef, context: ReducerContext): PawnableItem | undefined {
+  if (player.inventory.books?.includes(ref.id)) return bookAsPawnable(ref.id, context.campaign);
+  const copies = player.inventory.appliances.filter(a => a.id === ref.id);
+  return copies.find(a => Boolean(a.isBroken) === Boolean(ref.isBroken)) ?? copies[0];
+}
+
 export function handlePawnItemAction(
   player: PlayerState,
-  action: { type: 'pawn_item'; item: PawnableItem; value: number },
+  action: { type: 'pawn_item'; item: PawnableRef },
   context: ReducerContext
 ): ActionHandlerResult {
   let nextPlayer = structuredClone(player);
-  let actionLog;
+  const itemId = action.item.id;
 
   // Validate global pawn shop constraints
   const allPawned = context.state.players.flatMap(p => p.inventory.pawnedItems || []);
   const forSale = context.state.pawnShopItemsForSale || [];
-  const totalPawnShopItems = allPawned.length + forSale.length;
   const maxPawnCapacity = context.rules.spaceCapping ? 1_000_000 : 6;
-  
-  if (totalPawnShopItems >= maxPawnCapacity) {
-    actionLog = { key: 'action.error.pawnShopFull' };
-    return { nextPlayer, actionLog };
+
+  if (allPawned.length + forSale.length >= maxPawnCapacity) {
+    return { nextPlayer, actionLog: { key: 'action.error.pawnShopFull' } };
   }
-  if (allPawned.some(p => p.itemId === action.item.id) || forSale.some(p => p.itemId === action.item.id)) {
-    actionLog = { key: 'action.error.pawnShopHasDuplicate' };
-    return { nextPlayer, actionLog };
+  if ([...allPawned, ...forSale].some(p => p.itemId === itemId)) {
+    return { nextPlayer, actionLog: { key: 'action.error.pawnShopHasDuplicate' } };
   }
 
-  const isBook = nextPlayer.inventory.books?.includes(action.item.id);
-  const ownedAppliance = !isBook
-    ? nextPlayer.inventory.appliances?.find(a => a.id === action.item.id)
-    : undefined;
-  if (!isBook && !ownedAppliance) {
-    actionLog = { key: 'action.error.itemNotOwned' };
-    return { nextPlayer, actionLog };
+  const item = findOwnedItem(nextPlayer, action.item, context);
+  if (!item) {
+    return { nextPlayer, actionLog: { key: 'action.error.itemNotOwned' } };
   }
-  if (isBook) {
-    nextPlayer.inventory.books = nextPlayer.inventory.books.filter(b => b !== action.item.id);
+  const value = quotePawnValue(item, context);
+
+  if ('isBook' in item && item.isBook) {
+    nextPlayer.inventory.books = nextPlayer.inventory.books.filter(b => b !== itemId);
   } else {
-    nextPlayer.inventory.appliances = nextPlayer.inventory.appliances.filter(a => a.id !== action.item.id);
-    const stillHasWorkingCopy = nextPlayer.inventory.appliances.some(a => a.id === action.item.id && !a.isBroken);
-    if (!stillHasWorkingCopy && context.rules.alternativeWeekends && nextPlayer.weekendDecks) {
-      nextPlayer = removeApplianceCardFromDeck(nextPlayer, action.item.id);
+    nextPlayer.inventory.appliances = nextPlayer.inventory.appliances.filter(a => a.id !== itemId);
+    if (context.rules.alternativeWeekends && nextPlayer.weekendDecks) {
+      nextPlayer = removeApplianceCardFromDeck(nextPlayer, itemId);
     }
   }
 
-  if (!nextPlayer.inventory.pawnedItems) nextPlayer.inventory.pawnedItems = [];
-  const itemDef = context.campaign.items?.find(i => i.id === action.item.id);
-  const basePrice = itemDef?.basePrice ?? action.item.purchasePrice;
-  const redeemRate = context.campaign.config?.economyRules?.pawnRedeemRate ?? 0.5;
-  const redeemCost = context.rules.preventPawnArbitrage
-    ? Math.floor(calcEconomyPrice(basePrice, context.state.economicIndex) * redeemRate)
-    : Math.floor(action.item.purchasePrice * 0.5);
-
-  const pawnedItem: PawnedItem = {
-    itemId: action.item.id,
-    originalPrice: context.rules.preventPawnArbitrage ? basePrice : action.item.purchasePrice,
-    redeemCost,
+  nextPlayer.inventory.pawnedItems = [...(nextPlayer.inventory.pawnedItems || []), {
+    itemId,
+    ...quotePawnTicket(item, context),
     weekPawned: context.turn,
     ownerId: nextPlayer.id,
-    purchaseSource: action.item.purchaseSource || 'socket_city',
-    condition: action.item.condition || (action.item.purchaseSource === 'socket_city' ? 'new' : 'used'),
-    ...(action.item.isBroken ? { isBroken: true } : {})
-  };
-  nextPlayer.inventory.pawnedItems.push(pawnedItem);
-  nextPlayer.money += action.value;
+    purchaseSource: item.purchaseSource || 'socket_city',
+    condition: item.condition || (item.purchaseSource === 'socket_city' ? 'new' : 'used'),
+    ...(item.isBroken ? { isBroken: true } : {})
+  }];
+  nextPlayer.money += value;
   nextPlayer = applyHappinessChange(nextPlayer, -1, 'pawn_item', context.rules, context.campaign.config.statRules);
-  if (action.item.id === 'refrigerator' && nextPlayer.inventory.freshFoodUnits > 0) {
+  if (itemId === 'refrigerator' && nextPlayer.inventory.freshFoodUnits > 0) {
     nextPlayer = applyHappinessChange(nextPlayer, -1, 'pawn_item', context.rules, context.campaign.config.statRules);
   }
-  const formatItem = (id: string) => context.campaign.items?.find(i => i.id === id)?.name || id.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-  const itemName = formatItem(action.item.id);
-  actionLog = { key: 'action.pawn.pawned', params: { itemName, value: action.value } };
 
-  return { nextPlayer, actionLog };
+  return { nextPlayer, actionLog: { key: 'action.pawn.pawned', params: { itemName: getItemName(itemId, context), value } } };
 }
 
 export function handleRedeemItemAction(
   player: PlayerState,
-  action: { type: 'redeem_item'; item: PawnedItem; cost: number },
+  action: { type: 'redeem_item'; item: PawnedRef },
   context: ReducerContext
 ): ActionHandlerResult {
   let nextPlayer = structuredClone(player);
-  let actionLog;
+  const { itemId } = action.item;
 
-  if (nextPlayer.money >= action.cost) {
-    const itemDef = context.campaign.items?.find(i => i.id === action.item.itemId);
-    if (context.rules.spaceCapping) {
-      const itemSpace = itemDef?.space ?? 0;
-      const currentSpace = calcUsedSpace(nextPlayer, context.campaign, true);
-      const maxSpace = calcHousingSpaceCap(nextPlayer, context.campaign);
-      if (currentSpace + itemSpace > maxSpace) {
-        const currentHousing = context.campaign.housing.find(h => h.id === nextPlayer.currentHousingId);
-        actionLog = {
-          key: 'action.error.notEnoughSpace',
-          params: {
-            home: currentHousing?.name || 'your home',
-            item: itemDef?.name || action.item.itemId
-          }
-        };
-        return { nextPlayer, actionLog };
-      }
-    }
-    nextPlayer.money -= action.cost;
-    nextPlayer.inventory.pawnedItems = nextPlayer.inventory.pawnedItems.filter(a => a.itemId !== action.item.itemId);
-
-    if (itemDef?.category === 'book') {
-      if (!nextPlayer.inventory.books) nextPlayer.inventory.books = [];
-      const hadAllBooksBefore = nextPlayer.inventory.books.includes('dictionary') &&
-                                nextPlayer.inventory.books.includes('encyclopedia') &&
-                                nextPlayer.inventory.books.includes('atlas');
-      if (!nextPlayer.inventory.books.includes(action.item.itemId)) {
-        nextPlayer.inventory.books = [...nextPlayer.inventory.books, action.item.itemId];
-      }
-      const hasAllBooksNow = nextPlayer.inventory.books.includes('dictionary') &&
-                             nextPlayer.inventory.books.includes('encyclopedia') &&
-                             nextPlayer.inventory.books.includes('atlas');
-      if (!hadAllBooksBefore && hasAllBooksNow) {
-        nextPlayer.turnFlags = { ...nextPlayer.turnFlags, bookSetCompletedThisTurn: true };
-      }
-    } else {
-      const existingRedeem = nextPlayer.inventory.appliances.filter(a => a.id === action.item.itemId);
-      const hasAnyNewRedeem = action.item.condition === 'new' || existingRedeem.some(a => a.condition === 'new');
-      const redeemCondition: 'new' | 'used' = hasAnyNewRedeem ? 'new' : 'used';
-      if (hasAnyNewRedeem) {
-        nextPlayer.inventory.appliances = nextPlayer.inventory.appliances.map(a => a.id === action.item.itemId ? { ...a, condition: 'new' as const } : a);
-      }
-      nextPlayer.inventory.appliances.push({
-        id: action.item.itemId,
-        purchasePrice: action.item.originalPrice,
-        purchaseSource: action.item.purchaseSource || 'socket_city',
-        condition: redeemCondition,
-        ...(action.item.isBroken ? { isBroken: true } : {})
-      });
-      if (!action.item.isBroken && context.rules.alternativeWeekends && nextPlayer.weekendDecks) {
-        nextPlayer = addApplianceCardToDeck(nextPlayer, action.item.itemId);
-      }
-    }
-
-    const formatItem = (id: string) => context.campaign.items?.find(i => i.id === id)?.name || id.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-    const itemName = formatItem(action.item.itemId);
-    actionLog = { key: 'action.pawn.redeemed', params: { itemName, cost: action.cost } };
-  } else {
-    actionLog = { key: 'action.error.notEnoughMoneyBuyBack' };
+  const pawned = nextPlayer.inventory.pawnedItems?.find(p => p.itemId === itemId);
+  if (!pawned) {
+    return { nextPlayer, actionLog: { key: 'action.error.noItemToRedeem' } };
   }
+  const cost = quoteRedeem(pawned, context);
+  if (nextPlayer.money < cost) {
+    return { nextPlayer, actionLog: { key: 'action.error.notEnoughMoneyBuyBack' } };
+  }
+  const itemName = getItemName(itemId, context);
+  const itemSpace = context.campaign.items?.find(i => i.id === itemId)?.space ?? 0;
+  const noSpace = checkHomeSpace(nextPlayer, itemSpace, itemName, context);
+  if (noSpace) return { nextPlayer, actionLog: noSpace };
 
-  return { nextPlayer, actionLog };
+  nextPlayer.money -= cost;
+  nextPlayer.inventory.pawnedItems = nextPlayer.inventory.pawnedItems.filter(p => p.itemId !== itemId);
+
+  // Copies of one appliance share a condition: any new copy makes them all count as new.
+  const copies = nextPlayer.inventory.appliances.filter(a => a.id === itemId);
+  const isNew = pawned.condition === 'new' || copies.some(a => a.condition === 'new');
+  if (isNew) copies.forEach(a => { a.condition = 'new'; });
+  nextPlayer = receiveItem(nextPlayer, pawned, {
+    purchaseSource: pawned.purchaseSource || 'socket_city',
+    condition: isNew ? 'new' : 'used'
+  }, context);
+
+  return { nextPlayer, actionLog: { key: 'action.pawn.redeemed', params: { itemName, cost } } };
+}
+
+interface PawnShopOffer {
+  item: { itemId: string; originalPrice: number; isBroken?: boolean };
+  cost: number;
+}
+
+/** Look up what is really on sale, either in the weekly display or among forfeited items. */
+function findPawnShopOffer(
+  player: PlayerState,
+  action: { item: PawnedRef; slotKey?: string },
+  context: ReducerContext
+): PawnShopOffer | null {
+  if (action.slotKey === undefined) {
+    const forfeited = (context.state.pawnShopItemsForSale || []).find(i => i.itemId === action.item.itemId);
+    return forfeited ? { item: forfeited, cost: quoteForfeitedItem(forfeited, context) } : null;
+  }
+  if (player.turnFlags?.purchasedPawnStockKeys?.includes(action.slotKey)) return null;
+  const stock = getPawnShopWeeklyStock(context.campaign, context.turn, player.id, getShopSeed(context.state));
+  const displayed = stock.find((item, idx) => isBrokenStock(item) && getPawnStockSlotKey(item, idx) === action.slotKey);
+  return displayed
+    ? {
+        item: { itemId: displayed.id, originalPrice: displayed.basePrice || 100, isBroken: true },
+        cost: quotePawnDisplayItem(displayed, context)
+      }
+    : null;
 }
 
 export function handleBuyPawnItemAction(
   player: PlayerState,
-  action: { type: 'buy_pawn_item'; item: PawnedItem; cost: number; slotKey?: string },
+  action: { type: 'buy_pawn_item'; item: PawnedRef; slotKey?: string },
   context: ReducerContext
 ): ActionHandlerResult {
   let nextPlayer = structuredClone(player);
-  let actionLog;
-  let updatedPawnShopItemsForSale: PawnedItem[] | undefined = undefined;
 
-  if (action.slotKey && nextPlayer.turnFlags?.purchasedPawnStockKeys?.includes(action.slotKey)) {
-    actionLog = { key: 'action.error.itemSoldOut' };
-    return { nextPlayer, actionLog };
+  const offer = findPawnShopOffer(nextPlayer, action, context);
+  if (!offer) {
+    return { nextPlayer, actionLog: { key: 'action.error.itemSoldOut' } };
   }
+  const { item, cost } = offer;
+  if (nextPlayer.money < cost) {
+    return { nextPlayer, actionLog: { key: 'action.error.notEnoughMoneyBuyPawn' } };
+  }
+  const itemName = getItemName(item.itemId, context);
+  const itemSpace = context.campaign.items?.find(i => i.id === item.itemId)?.space ?? 0;
+  const noSpace = checkHomeSpace(nextPlayer, itemSpace, itemName, context);
+  if (noSpace) return { nextPlayer, actionLog: noSpace };
 
-  if (nextPlayer.money >= action.cost) {
-    const itemDef = context.campaign.items?.find(i => i.id === action.item.itemId);
-    if (context.rules.spaceCapping) {
-      const itemSpace = itemDef?.space ?? 0;
-      const currentSpace = calcUsedSpace(nextPlayer, context.campaign, true);
-      const maxSpace = calcHousingSpaceCap(nextPlayer, context.campaign);
-      if (currentSpace + itemSpace > maxSpace) {
-        const currentHousing = context.campaign.housing.find(h => h.id === nextPlayer.currentHousingId);
-        actionLog = {
-          key: 'action.error.notEnoughSpace',
-          params: {
-            home: currentHousing?.name || 'your home',
-            item: itemDef?.name || action.item.itemId
-          }
-        };
-        return { nextPlayer, actionLog };
-      }
-    }
-    nextPlayer.money -= action.cost;
-    updatedPawnShopItemsForSale = (context.state.pawnShopItemsForSale || []).filter(i => i.itemId !== action.item.itemId);
-    if (action.slotKey) {
-      const existingKeys = nextPlayer.turnFlags?.purchasedPawnStockKeys || [];
-      if (!existingKeys.includes(action.slotKey)) {
-        nextPlayer.turnFlags = {
-          ...nextPlayer.turnFlags,
-          purchasedPawnStockKeys: [...existingKeys, action.slotKey]
-        };
-      }
-    }
-
-    if (itemDef?.category === 'book') {
-      if (!nextPlayer.inventory.books) nextPlayer.inventory.books = [];
-      const hadAllBooksBefore = nextPlayer.inventory.books.includes('dictionary') &&
-                                nextPlayer.inventory.books.includes('encyclopedia') &&
-                                nextPlayer.inventory.books.includes('atlas');
-      if (!nextPlayer.inventory.books.includes(action.item.itemId)) {
-        nextPlayer.inventory.books = [...nextPlayer.inventory.books, action.item.itemId];
-      }
-      const hasAllBooksNow = nextPlayer.inventory.books.includes('dictionary') &&
-                             nextPlayer.inventory.books.includes('encyclopedia') &&
-                             nextPlayer.inventory.books.includes('atlas');
-      if (!hadAllBooksBefore && hasAllBooksNow) {
-        nextPlayer.turnFlags = { ...nextPlayer.turnFlags, bookSetCompletedThisTurn: true };
-      }
-    } else {
-      const existingBuy = nextPlayer.inventory.appliances.filter(a => a.id === action.item.itemId);
-      const hasAnyNewBuy = existingBuy.some(a => a.condition === 'new');
-      const buyCondition: 'new' | 'used' = hasAnyNewBuy ? 'new' : 'used';
-      nextPlayer.inventory.appliances.push({
-        id: action.item.itemId,
-        purchasePrice: action.item.originalPrice,
-        purchaseSource: 'pawnshop',
-        condition: buyCondition,
-        ...(action.item.isBroken ? { isBroken: true } : {})
-      });
-      if (!action.item.isBroken && context.rules.alternativeWeekends && nextPlayer.weekendDecks) {
-        nextPlayer = addApplianceCardToDeck(nextPlayer, action.item.itemId);
-      }
-    }
-
-    const formatItem = (id: string) => context.campaign.items?.find(i => i.id === id)?.name || id.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-    const itemName = formatItem(action.item.itemId);
-    actionLog = { key: 'action.pawn.bought', params: { itemName, cost: action.cost } };
+  nextPlayer.money -= cost;
+  let updatedPawnShopItemsForSale: PawnedItem[] | undefined;
+  if (action.slotKey === undefined) {
+    updatedPawnShopItemsForSale = (context.state.pawnShopItemsForSale || []).filter(i => i.itemId !== item.itemId);
   } else {
-    actionLog = { key: 'action.error.notEnoughMoneyBuyPawn' };
+    nextPlayer.turnFlags = {
+      ...nextPlayer.turnFlags,
+      purchasedPawnStockKeys: [...(nextPlayer.turnFlags?.purchasedPawnStockKeys || []), action.slotKey]
+    };
   }
 
-  return { nextPlayer, actionLog, updatedPawnShopItemsForSale };
+  const ownsNewCopy = nextPlayer.inventory.appliances.some(a => a.id === item.itemId && a.condition === 'new');
+  nextPlayer = receiveItem(nextPlayer, item, {
+    purchaseSource: 'pawnshop',
+    condition: ownsNewCopy ? 'new' : 'used'
+  }, context);
+
+  return { nextPlayer, actionLog: { key: 'action.pawn.bought', params: { itemName, cost } }, updatedPawnShopItemsForSale };
 }
 
 export function handlePawnKnickKnacksAction(
   player: PlayerState,
-  action: { type: 'pawn_knick_knacks'; count?: number; valuePerItem: number; curioId?: string },
+  action: { type: 'pawn_knick_knacks'; count?: number; curioId?: string },
   context: ReducerContext
 ): ActionHandlerResult {
   let nextPlayer = structuredClone(player);
   let actionLog;
 
+  const valuePerItem = quoteKnickKnack(context);
   const curios = ensurePlayerCurios(nextPlayer, context.state?.turn);
   const uninspected = nextPlayer.inventory.uninspectedKnickKnacks || 0;
   const currentCount = curios.length + uninspected;
@@ -260,10 +248,10 @@ export function handlePawnKnickKnacksAction(
       const [sold] = curios.splice(idx, 1);
       nextPlayer.inventory.curios = curios;
       nextPlayer.inventory.knickKnacks = curios.length;
-      nextPlayer.money += action.valuePerItem;
+      nextPlayer.money += valuePerItem;
       actionLog = {
         key: 'action.pawn.pawnedKnickKnacks',
-        params: { count: 1, totalValue: action.valuePerItem, name: sold.name }
+        params: { count: 1, totalValue: valuePerItem, name: sold.name }
       };
       return { nextPlayer, actionLog };
     }
@@ -275,7 +263,7 @@ export function handlePawnKnickKnacksAction(
     return { nextPlayer, actionLog };
   }
   const sellCount = Math.min(currentCount, requestedCount);
-  const totalValue = sellCount * action.valuePerItem;
+  const totalValue = sellCount * valuePerItem;
 
   let remaining = sellCount;
   const fromCurios = Math.min(curios.length, remaining);
@@ -448,7 +436,7 @@ export function handleBuyRummageItemAction(
   }
 
   const item = rummagedItems[targetIndex];
-  const price = calcEconomyPrice(item.basePrice || 0, context.state.economicIndex);
+  const price = quotePawnDisplayItem(item, context);
 
   if (nextPlayer.money < price) {
     actionLog = { key: 'action.error.notEnoughMoney' };
@@ -459,17 +447,9 @@ export function handleBuyRummageItemAction(
   const isSpareParts = item.id === 'spare_parts';
   const itemSpace = isTrinket ? 0 : item.space ?? (isSpareParts ? 2 : item.category === 'junk' ? 2 : 3);
 
-  if (!isTrinket && context.rules.spaceCapping && itemSpace > 0) {
-    const currentSpace = calcUsedSpace(nextPlayer, context.campaign, true);
-    const maxSpace = calcHousingSpaceCap(nextPlayer, context.campaign);
-    if (currentSpace + itemSpace > maxSpace) {
-      const currentHousing = context.campaign.housing.find(h => h.id === nextPlayer.currentHousingId);
-      actionLog = {
-        key: 'action.error.notEnoughSpace',
-        params: { home: currentHousing?.name || 'your home', item: item.name }
-      };
-      return { nextPlayer, actionLog };
-    }
+  if (!isTrinket && itemSpace > 0) {
+    const noSpace = checkHomeSpace(nextPlayer, itemSpace, item.name, context);
+    if (noSpace) return { nextPlayer, actionLog: noSpace };
   }
 
   nextPlayer.money -= price;

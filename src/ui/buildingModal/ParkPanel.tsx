@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import type { ControllerAction } from '../../engine/gameController';
 import type { BuildingDef, CampaignBundle } from '../../engine/dataLoader';
 import type { GameRules, PlayerState } from '../../engine/gameState';
 import { formatHours, roundToResolution } from '../../engine/statMath';
@@ -10,7 +11,7 @@ interface ParkPanelProps {
   player: PlayerState;
   campaign: CampaignBundle;
   rules: GameRules;
-  onAction: (payload: any) => Promise<any>;
+  onAction: (action: ControllerAction) => Promise<any>;
   onOpenHelp: (mode: 'relax' | 'workout') => void;
 }
 

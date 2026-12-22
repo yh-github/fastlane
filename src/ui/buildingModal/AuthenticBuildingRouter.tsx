@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import type { ControllerAction } from '../../engine/gameController';
 import type { BuildingDef, CampaignBundle } from '../../engine/dataLoader';
 import type { EconomySimulationState, GameRules, PawnedItem, PlayerState } from '../../engine/gameState';
 import { AuthenticMonolithBurgers } from '../buildings/authentic/AuthenticMonolithBurgers';
@@ -44,7 +45,7 @@ interface AuthenticBuildingRouterProps {
   livesHere: boolean;
   bankTab: 'banking' | 'stocks' | 'loans';
   onBankTabChange: (tab: 'banking' | 'stocks' | 'loans') => void;
-  onAction: (payload: any) => Promise<any>;
+  onAction: (action: ControllerAction) => Promise<any>;
   onClose: () => void;
 }
 
@@ -217,7 +218,6 @@ export function AuthenticBuildingRouter({
         campaign={campaign}
         rules={rules}
         turn={turn}
-        economicIndex={economicIndex}
       />
     );
   }

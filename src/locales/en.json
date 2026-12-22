@@ -71,13 +71,18 @@
     "dietFedDesc": "Fed for this week. Relaxing provides full recovery.",
     "dietUnfedDesc": "Prepare food at home or eat out before relaxing."
   },
+  "log": {
+    "robbery": "Wild Willy robbed you on the street!"
+  },
   "action": {
+    "socialize": "Hosted {{guests}} guest(s) at home (+{{reward}} Social).",
     "buy": "Purchased {{itemName}}",
     "buyBack": "Bought back {{itemName}} for ${{cost}}",
     "relax": "Relaxed at home{{stats}}",
     "relax_unfed": "Relaxed without food in your inventory!{{stats}}",
     "clean": "Cleaned the apartment{{stats}}",
     "cook": {
+      "microwave": "Microwaved a quick meal (-{{time}}h, +{{physGain}} Physical, +{{mentalGain}} Mental, +{{mess}} Mess)",
       "home_cooked": "Cooked a nutritious home meal on the stove (-{{time}}h, +{{physGain}} Physical, +{{mentalGain}} Mental, +{{mess}} Mess)",
       "canned": "Pried open canned rations (-{{time}}h, -1.5 Mental)",
       "fast_food": "Ate takeout {{item}} (+1 Mental, +1 Social)"
@@ -120,6 +125,10 @@
       "visited": "Visited the broker"
     },
     "clothes": {
+      "notOwned": "You don't own any {{clothes}} clothes.",
+      "autoEquipActive": "Your best outfit is worn automatically, so there is no need to change.",
+      "homeOnly": "You can only change clothes at home.",
+      "homeOrStoreOnly": "You can only change clothes at home or in a clothing store.",
       "changed": "Changed into {{clothes}}"
     },
     "education": {
@@ -131,6 +140,7 @@
       "failedCourse": "Course failed! Reached 3 academic strikes in {{name}}. Progress wiped and tuition forfeited.{{stats}}"
     },
     "job": {
+      "initiativeCardsDrawn": "Drew {{count}} initiative cards. Choose one.",
       "worked": "Worked at {{title}} and earned ${{wagesEarned}}{{stats}}",
       "busyWeekShift": "All Hands on Deck! You weathered the rush week at {{title}} (+surge wage & extra Dependability).",
       "busyWeekClearedMistake": "All Hands on Deck! Your dedicated rush shift cleared a demerit from your employment record.",
@@ -232,6 +242,7 @@
       "tinkeredSpareParts": "Tinkered with spare parts for 3 hours and assembled a {{gizmo}} (+0.1 Tech Skill, +1 Mental)."
     },
     "rent": {
+      "noLease": "You have no lease to renegotiate.",
       "paid": "Paid ${{amount}} towards rent",
       "advancePaid": "Paid ${{amount}} rent advance",
       "moved": "Moved into {{name}} (Cost: ${{cost}})",
@@ -259,6 +270,10 @@
       "alreadyAteCafeteria": "You have already eaten at the cafeteria this week."
     },
     "error": {
+      "actionUnavailable": "That is not available here.",
+      "cannotRedraw": "You cannot redraw your initiatives right now.",
+      "itemNotOwned": "You don't own that item.",
+      "noItemToRedeem": "The Pawn Shop isn't holding that item for you.",
       "hospitalStaffOnly": "The hospital cafeteria is restricted to hospital employees only.",
       "needStove": "You need a working stove to cook a home meal!",
       "needMicrowave": "You need a working microwave to heat a microwave meal!",

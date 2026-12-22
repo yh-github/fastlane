@@ -1,25 +1,26 @@
 import type { PlayerState } from '../gameState';
 import type { ReducerContext, ActionHandlerResult } from './types';
 import type { ReplayContext } from '../replayTypes';
-import { calcUsedSpace, calcMovingFee, calcLandlordStanding } from '../statMath';
-import { calcEconomyPrice } from '../economyEngine';
+import { calcUsedSpace, calcLandlordStanding } from '../statMath';
 import { resolveDecision } from '../replayTypes';
+import { quoteApartmentMove, quoteMarketRent, quoteRentAdvance, quoteRentPayment } from '../quotes';
 import { applyHappinessChange, applyMentalChange } from '../statEffects';
 import { spendHours, canAffordAction } from '../timeManager';
 
 export function handleRentTransactionAction(
   player: PlayerState,
-  action: { type: 'rent_transaction'; amount: number },
+  _action: { type: 'rent_transaction' },
   context: ReducerContext
 ): ActionHandlerResult {
   let nextPlayer = structuredClone(player);
   let actionLog;
 
-  if (action.amount <= 0) {
+  const amount = quoteRentPayment(nextPlayer);
+  if (amount <= 0) {
     return { nextPlayer, actionLog: { key: 'action.error.notEnoughMoneyRent' } };
   }
-  if (nextPlayer.money >= action.amount) {
-    nextPlayer.money -= action.amount;
+  if (nextPlayer.money >= amount) {
+    nextPlayer.money -= amount;
     nextPlayer.rentDebt = 0;
     nextPlayer.turnFlags.rentPaidThisTurn = true;
     nextPlayer.rentPaymentsMade = (nextPlayer.rentPaymentsMade || 0) + 1;
@@ -31,7 +32,7 @@ export function handleRentTransactionAction(
     } else {
       nextPlayer.rentPaidUntilWeek += 4;
     }
-    actionLog = { key: 'action.rent.paid', params: { amount: action.amount } };
+    actionLog = { key: 'action.rent.paid', params: { amount } };
   } else {
     actionLog = { key: 'action.error.notEnoughMoneyRent' };
   }
@@ -41,7 +42,7 @@ export function handleRentTransactionAction(
 
 export function handleMoveApartmentAction(
   player: PlayerState,
-  action: { type: 'move_apartment'; housingId: string; cost: number },
+  action: { type: 'move_apartment'; housingId: string },
   context: ReducerContext
 ): ActionHandlerResult {
   let nextPlayer = structuredClone(player);
@@ -60,12 +61,11 @@ export function handleMoveApartmentAction(
           return { nextPlayer, actionLog };
         }
       }
-      const movingFee = context.rules.trackMess ? calcMovingFee(nextPlayer.mess || 0, nextPlayer.inventory.appliances.length, context.campaign.config.economyRules) : 0;
-      const totalCost = action.cost + movingFee;
+      const { rent, total: totalCost } = quoteApartmentMove(nextPlayer, housingDef, context);
       if (nextPlayer.money >= totalCost) {
         nextPlayer.money -= totalCost;
         nextPlayer.currentHousingId = housingDef.id;
-        nextPlayer.currentRentPrice = action.cost;
+        nextPlayer.currentRentPrice = rent;
         nextPlayer.rentPaidUntilWeek = context.turn + 4; // Pay for a month
         nextPlayer.rentExtensionActive = false;
         nextPlayer.turnFlags.rentPaidThisTurn = true;
@@ -86,22 +86,23 @@ export function handleMoveApartmentAction(
 
 export function handlePayRentAdvanceAction(
   player: PlayerState,
-  action: { type: 'pay_rent_advance'; amount: number }
+  _action: { type: 'pay_rent_advance' }
 ): ActionHandlerResult {
   let nextPlayer = structuredClone(player);
   let actionLog;
 
-  if (action.amount <= 0) {
+  const amount = quoteRentAdvance(nextPlayer);
+  if (amount <= 0) {
     return { nextPlayer, actionLog: { key: 'action.error.notEnoughMoneyRentAdvance' } };
   }
-  if (nextPlayer.money >= action.amount) {
-    nextPlayer.money -= action.amount;
+  if (nextPlayer.money >= amount) {
+    nextPlayer.money -= amount;
     nextPlayer.rentPaidUntilWeek += 4;
     nextPlayer.rentExtensionActive = false;
     nextPlayer.turnFlags.rentPaidThisTurn = true;
     nextPlayer.rentPaymentsMade = (nextPlayer.rentPaymentsMade || 0) + 1;
     nextPlayer.rentPaymentsAtCurrentRate = (nextPlayer.rentPaymentsAtCurrentRate || 0) + 1;
-    actionLog = { key: 'action.rent.advancePaid', params: { amount: action.amount } };
+    actionLog = { key: 'action.rent.advancePaid', params: { amount } };
   } else {
     actionLog = { key: 'action.error.notEnoughMoneyRentAdvance' };
   }
@@ -175,7 +176,7 @@ export function handleRenegotiateRentAction(
     return { nextPlayer, actionLog: { key: 'action.rent.noLease' } };
   }
 
-  const marketRent = calcEconomyPrice(currentHousing.baseRent, context.economicIndex);
+  const marketRent = quoteMarketRent(currentHousing, context);
   const currentRent = nextPlayer.currentRentPrice;
 
   if (marketRent >= currentRent) {

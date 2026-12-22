@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import type { ControllerAction } from '../../../engine/gameController';
 import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle, JobDef } from '../../../engine/dataLoader';
 import { calcShiftPay, calcWorkShiftSummary, getBusyWeekModifiers, getWorkShiftModifiers, type WorkShiftOption, type WorkMode } from '../../../engine/jobEngine';
@@ -16,7 +17,7 @@ export interface WorkShiftCardsProps {
   campaign?: CampaignBundle;
   rules?: GameRules;
   busyLocations?: Record<string, boolean>;
-  onAction: (action: any) => void;
+  onAction: (action: ControllerAction) => void;
   onClose?: () => void;
   layoutMode?: 'flanking' | 'grid' | 'popup';
   isFloating?: boolean;

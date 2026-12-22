@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import type { ControllerAction } from '../../engine/gameController';
 import type { PlayerState, GameRules } from '../../engine/gameState';
 import type { CampaignBundle } from '../../engine/dataLoader';
-import { calcEconomyPrice } from '../../engine/economyEngine';
+import { isHospitalStaff, quoteHospitalCafeteria, quoteTherapy, quoteUrgentCare } from '../../engine/quotes';
 import { formatHours } from '../../engine/statMath';
 
 interface HospitalServicesProps {
   player: PlayerState;
-  onAction: (action: any) => Promise<any>;
+  onAction: (action: ControllerAction) => Promise<any>;
   economicIndex?: number;
   rules?: GameRules;
   campaign?: CampaignBundle;
@@ -18,7 +19,8 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
   player,
   onAction,
   economicIndex = 0,
-  rules
+  rules,
+  campaign
 }) => {
   const { t } = useTranslation();
   const [isTreatmentsModalOpen, setIsTreatmentsModalOpen] = useState(false);
@@ -40,28 +42,24 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [isTreatmentsModalOpen, helpTopic]);
 
-  const isHospitalStaff = Boolean(
-    rules?.hospitalEmployeeHealthcare && player.currentJobId?.startsWith('hospital_')
-  );
+  const isStaff = isHospitalStaff(player, rules);
 
   const curPhys = player.physicalCondition ?? 50;
   const maxMental = player.mentalConditionMax ?? 65;
 
   // Prices
-  const urgentCareBase = isHospitalStaff ? 40 : 80;
-  const urgentCareCost = calcEconomyPrice(urgentCareBase, economicIndex);
+  const priceContext = { campaign, rules, economicIndex };
+  const urgentCareCost = quoteUrgentCare(player, priceContext);
 
-  const therapyBase = isHospitalStaff ? 60 : 120;
-  const therapyCost = calcEconomyPrice(therapyBase, economicIndex);
+  const therapyCost = quoteTherapy(player, priceContext);
 
-  // Cafeteria base fee is $40 (staff only)
-  const cafeteriaBase = 40;
-  const cafeteriaCost = calcEconomyPrice(cafeteriaBase, economicIndex);
+  // The cafeteria is staff only
+  const cafeteriaCost = quoteHospitalCafeteria(priceContext);
 
   // Status flags
   const hasDonatedBlood = Boolean(player.turnFlags?.donatedBloodThisTurn);
   const isTooWeakToDonate = curPhys < 20;
-  const canEatCafeteria = isHospitalStaff && player.hoursRemaining >= 1 && player.money >= cafeteriaCost;
+  const canEatCafeteria = isStaff && player.hoursRemaining >= 1 && player.money >= cafeteriaCost;
 
   // Proportional Urgent Care preview
   let urgentCareTierText = '';
@@ -81,7 +79,7 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
 
   return (
     <div className="interaction-panel" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      {isHospitalStaff && (
+      {isStaff && (
         <div style={{
           padding: '6px 10px',
           background: 'rgba(56, 189, 248, 0.12)',
@@ -257,12 +255,12 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
       <div style={{
         padding: '10px 12px',
         background: 'linear-gradient(145deg, rgba(15, 23, 42, 0.92) 0%, rgba(30, 22, 12, 0.96) 100%)',
-        border: isHospitalStaff ? '1px solid #f59e0b' : '1px solid #334155',
+        border: isStaff ? '1px solid #f59e0b' : '1px solid #334155',
         borderRadius: '8px',
         display: 'flex',
         flexDirection: 'column',
         gap: '8px',
-        opacity: isHospitalStaff ? 1 : 0.8
+        opacity: isStaff ? 1 : 0.8
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
@@ -274,13 +272,13 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
             <span style={{
               fontSize: '0.72rem',
-              background: isHospitalStaff ? 'rgba(245, 158, 11, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-              color: isHospitalStaff ? '#fde68a' : '#fca5a5',
+              background: isStaff ? 'rgba(245, 158, 11, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+              color: isStaff ? '#fde68a' : '#fca5a5',
               padding: '2px 7px',
               borderRadius: '4px',
               fontWeight: 700
             }}>
-              {isHospitalStaff ? `⏳ ${formatHours(1)} • $${cafeteriaCost} • +1 💪 -2 🧠` : `🔒 Staff Only`}
+              {isStaff ? `⏳ ${formatHours(1)} • $${cafeteriaCost} • +1 💪 -2 🧠` : `🔒 Staff Only`}
             </span>
             <button
               type="button"
@@ -317,7 +315,7 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
           onClick={() => onAction({ type: 'hospital_cafeteria' })}
           style={{ width: '100%', padding: '8px 12px', fontSize: '0.84rem' }}
         >
-          {!isHospitalStaff
+          {!isStaff
             ? 'Staff Only'
             : `${t('hospital.cafeteriaBtn', { defaultValue: 'Buy Meal Tray' })} ($${cafeteriaCost})`}
         </button>
@@ -462,7 +460,7 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
                 <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: '#94a3b8' }}>
                   {t('hospital.treatmentsModalSubtitle', { defaultValue: 'Select between Physical Triage & Restorative Care or Psychiatric Counseling.' })}
                 </p>
-                {isHospitalStaff && (
+                {isStaff && (
                   <span style={{ display: 'inline-block', marginTop: '6px', fontSize: '0.74rem', color: '#38bdf8', background: 'rgba(56, 189, 248, 0.15)', border: '1px solid rgba(56, 189, 248, 0.4)', borderRadius: '4px', padding: '2px 8px', fontWeight: 'bold' }}>
                     🩺 Staff Rate: 50% discount applied
                   </span>
@@ -527,7 +525,7 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
                       ⏳ {formatHours(6)}
                     </span>
                     <span style={{ fontSize: '0.75rem', fontWeight: 'bold', background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(16, 185, 129, 0.4)', borderRadius: '4px', padding: '3px 8px', color: player.money >= urgentCareCost ? '#34d399' : '#f87171' }}>
-                      💰 ${urgentCareCost} {isHospitalStaff ? '(Staff Rate)' : ''}
+                      💰 ${urgentCareCost} {isStaff ? '(Staff Rate)' : ''}
                     </span>
                   </div>
 
@@ -618,7 +616,7 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
                       ⏳ {formatHours(6)}
                     </span>
                     <span style={{ fontSize: '0.75rem', fontWeight: 'bold', background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(168, 85, 247, 0.4)', borderRadius: '4px', padding: '3px 8px', color: player.money >= therapyCost ? '#c084fc' : '#f87171' }}>
-                      💰 ${therapyCost} {isHospitalStaff ? '(Staff Rate)' : ''}
+                      💰 ${therapyCost} {isStaff ? '(Staff Rate)' : ''}
                     </span>
                   </div>
 

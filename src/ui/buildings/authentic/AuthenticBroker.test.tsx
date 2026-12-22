@@ -169,7 +169,6 @@ describe('AuthenticBroker Component', () => {
       type: 'buy_stock',
       stockId: 'tbills',
       quantity: 1,
-      cost: 100
     });
 
     const bubble = screen.getByTestId('broker-speech-bubble');
@@ -212,7 +211,6 @@ describe('AuthenticBroker Component', () => {
       type: 'sell_stock',
       stockId: 'tbills',
       quantity: 1,
-      revenue: 97
     });
 
     const bubble = screen.getByTestId('broker-speech-bubble');

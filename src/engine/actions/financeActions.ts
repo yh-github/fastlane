@@ -1,4 +1,5 @@
 import type { PlayerState } from '../gameState';
+import { quoteStock, type StockQuote } from '../quotes';
 import type { ReducerContext, ActionHandlerResult } from './types';
 import { requireConfig } from '../rules';
 import { spendHours, canAffordAction } from '../timeManager';
@@ -53,59 +54,72 @@ export function handleOpenBrokerAction(
   return { nextPlayer, actionLog };
 }
 
+function getOwnedShares(player: PlayerState, stockId: string): number {
+  return stockId === 'tbills'
+    ? player.inventory.stocks.tBills
+    : (player.inventory.stocks.holdings[stockId] || 0);
+}
+
+function setOwnedShares(player: PlayerState, stockId: string, shares: number): void {
+  if (stockId === 'tbills') {
+    player.inventory.stocks.tBills = shares;
+  } else {
+    player.inventory.stocks.holdings[stockId] = shares;
+  }
+}
+
+function quoteTradedStock(stockId: string, context: ReducerContext): StockQuote | null {
+  const stock = context.campaign.stocks.find(s => s.id === stockId);
+  return stock ? quoteStock(stock, { ...context, economySimulation: context.state.economySimulation }) : null;
+}
+
+function isWholeShareCount(quantity: number): boolean {
+  return Number.isInteger(quantity) && quantity > 0;
+}
+
 export function handleBuyStockAction(
   player: PlayerState,
-  action: { type: 'buy_stock'; stockId: string; quantity: number; cost: number }
+  action: { type: 'buy_stock'; stockId: string; quantity: number },
+  context: ReducerContext
 ): ActionHandlerResult {
-  let nextPlayer = structuredClone(player);
-  let actionLog;
+  const nextPlayer = structuredClone(player);
+  const { stockId, quantity } = action;
+  const quote = quoteTradedStock(stockId, context);
 
-  if (action.quantity <= 0 || action.cost < 0) {
+  if (!quote) {
+    return { nextPlayer, actionLog: { key: 'action.error.actionUnavailable' } };
+  }
+  const cost = quote.price * quantity;
+  if (!isWholeShareCount(quantity) || nextPlayer.money < cost) {
     return { nextPlayer, actionLog: { key: 'action.error.notEnoughMoneyStock' } };
   }
-  if (nextPlayer.money >= action.cost) {
-    nextPlayer.money -= action.cost;
-    if (action.stockId === 'tbills') {
-      nextPlayer.inventory.stocks.tBills += action.quantity;
-    } else {
-      nextPlayer.inventory.stocks.holdings[action.stockId] = (nextPlayer.inventory.stocks.holdings[action.stockId] || 0) + action.quantity;
-    }
-    actionLog = { key: 'action.broker.buy', params: { quantity: action.quantity, stockId: action.stockId } };
-  } else {
-    actionLog = { key: 'action.error.notEnoughMoneyStock' };
-  }
 
-  return { nextPlayer, actionLog };
+  nextPlayer.money -= cost;
+  setOwnedShares(nextPlayer, stockId, getOwnedShares(nextPlayer, stockId) + quantity);
+  return { nextPlayer, actionLog: { key: 'action.broker.buy', params: { quantity, stockId } } };
 }
 
 export function handleSellStockAction(
   player: PlayerState,
-  action: { type: 'sell_stock'; stockId: string; quantity: number; revenue: number }
+  action: { type: 'sell_stock'; stockId: string; quantity: number },
+  context: ReducerContext
 ): ActionHandlerResult {
-  let nextPlayer = structuredClone(player);
-  let actionLog;
+  const nextPlayer = structuredClone(player);
+  const { stockId, quantity } = action;
+  const quote = quoteTradedStock(stockId, context);
 
-  const owned = action.stockId === 'tbills' 
-    ? nextPlayer.inventory.stocks.tBills 
-    : (nextPlayer.inventory.stocks.holdings[action.stockId] || 0);
-  
-  if (action.quantity <= 0 || action.revenue < 0) {
+  if (!quote) {
+    return { nextPlayer, actionLog: { key: 'action.error.actionUnavailable' } };
+  }
+  const owned = getOwnedShares(nextPlayer, stockId);
+  if (!isWholeShareCount(quantity) || owned < quantity) {
     return { nextPlayer, actionLog: { key: 'action.error.notEnoughShares' } };
   }
-  if (owned >= action.quantity) {
-    if (action.stockId === 'tbills') {
-      nextPlayer.inventory.stocks.tBills -= action.quantity;
-    } else {
-      nextPlayer.inventory.stocks.holdings[action.stockId] -= action.quantity;
-    }
-    nextPlayer.money += action.revenue;
-    nextPlayer.hasEarnedIncome = true;
-    actionLog = { key: 'action.broker.sell', params: { quantity: action.quantity, stockId: action.stockId } };
-  } else {
-    actionLog = { key: 'action.error.notEnoughShares' };
-  }
 
-  return { nextPlayer, actionLog };
+  setOwnedShares(nextPlayer, stockId, owned - quantity);
+  nextPlayer.money += quote.netSellPrice * quantity;
+  nextPlayer.hasEarnedIncome = true;
+  return { nextPlayer, actionLog: { key: 'action.broker.sell', params: { quantity, stockId } } };
 }
 
 export function handleTakeLoanAction(

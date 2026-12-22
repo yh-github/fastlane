@@ -1,6 +1,7 @@
 import type { PlayerState } from '../../engine/gameState';
+import type { ControllerAction } from '../../engine/gameController';
 
 export interface InteractionProps {
   player: PlayerState;
-  onAction: (actionPayload: any) => Promise<any> | any;
+  onAction: (action: ControllerAction) => Promise<any> | any;
 }

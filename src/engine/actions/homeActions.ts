@@ -2,9 +2,9 @@ import type { PlayerState } from '../gameState';
 import type { CampaignBundle } from '../dataLoader';
 import { collectItemEffects, markClothesWorn, isPlayerFed } from '../gameState';
 import type { ReducerContext, ActionHandlerResult } from './types';
-import { requireConfig, requireAdvancedStatRules, requireAdvancedTimeRules, requireAdvancedEconomyRules, getClothesSwitchingRule } from '../rules';
+import { requireConfig, requireAdvancedStatRules, requireAdvancedTimeRules, getClothesSwitchingRule } from '../rules';
 import { spendHours } from '../timeManager';
-import { calcEconomyPrice } from '../economyEngine';
+import { quoteCleaningService } from '../quotes';
 import { roundToResolution, calcMaxMess, messGrowth, safeDecrementPhysical, safeDecrementMental, calcSocializeParameters, hasWorkingAppliance } from '../statMath';
 import { resolveDecision, type ReplayContext } from '../replayTypes';
 
@@ -234,9 +234,7 @@ export function handleCleaningServiceAction(
     actionLog = { key: 'action.error.notEnoughTimeClean' };
     return { nextPlayer, actionLog };
   }
-  const economyRules = requireAdvancedEconomyRules(context.campaign.config.economyRules);
-  const basePrice = economyRules.cleaningServiceBasePrice;
-  const price = calcEconomyPrice(basePrice, context.economicIndex);
+  const price = quoteCleaningService(context);
   if (nextPlayer.money < price) {
     actionLog = { key: 'action.error.notEnoughMoneyCleanService' };
     return { nextPlayer, actionLog };

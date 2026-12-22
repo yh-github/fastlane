@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { JobDef, BuildingDef, CampaignBundle } from '../../engine/dataLoader';
 import { isAdvancedVersion, isAdvancedStatRules } from '../../engine/rules';
-import { calcEconomyPrice } from '../../engine/economyEngine';
+import { quoteWage } from '../../engine/quotes';
 import { calcEmployabilityScore, calcAdvancedJobEmployabilityScore, calcEffectiveJobRequirements, getJobCareerTier, getJobCareerCap, formatHours } from '../../engine/statMath';
 import { formatDegreeName } from '../../engine/jobEngine';
 import type { InteractionProps } from './types';
@@ -170,7 +170,7 @@ export function JobBoard({ player, onAction, availableJobs, buildings, economicI
           const heavyMinPhys = isAdvancedStatRules(campaign.config.statRules) ? campaign.config.statRules.heavyPhysicalMinRequirement : 21;
           const missingHeavyPhys = isHeavyPhysical && ((player.physicalCondition ?? 50) < heavyMinPhys);
           const hasMissingReqs = missingExp || missingDep || missingDegrees.length > 0 || missingMgmt || missingTech || missingPhysical || missingHeavyPhys;
-          const offeredWage = calcEconomyPrice(job.baseWage, economicIndex);
+          const offeredWage = quoteWage(job, { campaign, rules, economicIndex });
           const isAlwaysHiring = job.tags?.includes('always_hiring') || job.tags?.includes('auto_accept');
           const appCost = campaign.config.timeRules.jobApplicationCost;
           const curMental = player.mentalCondition ?? 50;
@@ -348,7 +348,7 @@ export function JobBoard({ player, onAction, availableJobs, buildings, economicI
               <div style={{ marginTop: '10px' }}>
                 {isCurrentJob ? (
                   (!rules?.helpfulUI || offeredWage > player.currentWage) ? (
-                    <button data-action-target={`apply-${job.id}`} onClick={() => onAction({ type: 'apply', jobId: job.id, offeredWage })}>
+                    <button data-action-target={`apply-${job.id}`} onClick={() => onAction({ type: 'apply', jobId: job.id })}>
                       {!rules?.helpfulUI ? (
                         t('jobBoard.askRaiseBasic', { defaultValue: 'Ask for a Raise' })
                       ) : isAdvanced ? (
@@ -380,7 +380,7 @@ export function JobBoard({ player, onAction, availableJobs, buildings, economicI
                     <span style={{ color: '#4caf50', fontWeight: 'bold', display: 'block', textAlign: 'center', padding: '6px' }}>✓ {t('jobBoard.currentJob', { wage: player.currentWage })}</span>
                   )
                 ) : (
-                  <button data-action-target={`apply-${job.id}`} onClick={() => onAction({ type: 'apply', jobId: job.id, offeredWage })}>
+                  <button data-action-target={`apply-${job.id}`} onClick={() => onAction({ type: 'apply', jobId: job.id })}>
                     {!rules?.helpfulUI ? (
                       `💼 ${t('jobBoard.applyBasic', { defaultValue: 'Apply' })}`
                     ) : isAdvanced ? (

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import type { ControllerAction } from '../../../engine/gameController';
 import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
 import { calcLoanAssessment } from '../../../engine/statMath';
@@ -12,7 +13,7 @@ import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticBankProps {
   player: PlayerState;
-  onAction: (action: any) => void;
+  onAction: (action: ControllerAction) => void;
   onClose: () => void;
   campaign: CampaignBundle;
   turn?: number;

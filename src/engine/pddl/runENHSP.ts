@@ -88,7 +88,7 @@ function mapPddlActionToGameAction(actionName: string, args: string[], campaign:
     return food ? { type: 'buy', itemId: food.id } : null;
   }
   if (actionName === 'pay_rent') {
-    return { type: 'rent_transaction', amount: 150 }; // Hardcoded 150 for test or fetch from state in real usage
+    return { type: 'rent_transaction' };
   }
   if (actionName.startsWith('buy_clothes_')) {
     const itemId = actionName.replace('buy_clothes_', '');

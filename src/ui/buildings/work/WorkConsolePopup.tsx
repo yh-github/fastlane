@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import type { ControllerAction } from '../../../engine/gameController';
 import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle, JobDef } from '../../../engine/dataLoader';
 import { calcWorkShiftSummary, getWorkShiftModifiers, type WorkShiftOption, type WorkMode } from '../../../engine/jobEngine';
@@ -15,7 +16,7 @@ export interface WorkConsolePopupProps {
   campaign?: CampaignBundle;
   rules?: GameRules;
   busyLocations?: Record<string, boolean>;
-  onAction: (action: any) => void;
+  onAction: (action: ControllerAction) => void;
   onClose?: () => void;
   modalRef?: React.RefObject<HTMLDivElement | null>;
   selectedMode?: WorkMode;

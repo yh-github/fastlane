@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
+import type { ControllerAction } from '../../../engine/gameController';
 import type { PlayerState, GameRules, EconomySimulationState } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
-import { calcStockPrice } from '../../../engine/economyEngine';
+import { quoteStock, type StockQuote } from '../../../engine/quotes';
 import { BROKER_STOCK_ITEMS, BROKER_DIALOGUE, type BrokerStockItem } from './brokerData';
 import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticBrokerProps {
   player: PlayerState;
-  onAction: (action: any) => void;
+  onAction: (action: ControllerAction) => void;
   onClose: () => void;
   onReturn?: () => void;
   campaign: CampaignBundle;
@@ -26,7 +27,7 @@ export const AuthenticBroker: React.FC<AuthenticBrokerProps> = ({
   turn = 1,
   economicIndex = 0,
   economySimulation,
-  rules: _rules
+  rules
 }) => {
   const basePath = '/assets/authentic/buildings/broker';
 
@@ -36,25 +37,10 @@ export const AuthenticBroker: React.FC<AuthenticBrokerProps> = ({
     enableTalker: false,
   });
 
-  const getStockPrice = (item: BrokerStockItem): { buyPrice: number; netSellPrice: number } => {
-    const stockDef = campaign.stocks?.find(s => s.id === item.id) ?? {
-      id: item.id,
-      name: item.name,
-      type: item.id === 'tbills' ? ('fixed' as const) : ('fluctuating' as const),
-      basePrice: item.fixedPrice ?? 100,
-      sellFeePercent: item.id === 'tbills' ? 3 : 0
-    };
-
-    let rawPrice = stockDef.basePrice;
-    if (stockDef.type === 'fluctuating') {
-      const seed = turn * 997 + stockDef.id.charCodeAt(0) * 31;
-      rawPrice = calcStockPrice(stockDef.basePrice, economicIndex, seed, economySimulation, stockDef.id, campaign?.config?.economyRules);
-    }
-
-    const sellFeePercent = stockDef.sellFeePercent || 0;
-    const sellFeePerShare = Math.floor(rawPrice * (sellFeePercent / 100));
-    const netSellPrice = Math.max(0, rawPrice - sellFeePerShare);
-    return { buyPrice: rawPrice, netSellPrice };
+  const getStockPrice = (item: BrokerStockItem): StockQuote => {
+    const stock = campaign.stocks.find(s => s.id === item.id);
+    if (!stock) throw new Error(`Campaign "${campaign.id}" has no stock "${item.id}"`);
+    return quoteStock(stock, { campaign, rules, economicIndex, turn, economySimulation });
   };
 
   const getOwnedShares = (stockId: string): number => {
@@ -66,12 +52,12 @@ export const AuthenticBroker: React.FC<AuthenticBrokerProps> = ({
 
   const handleBuy = () => {
     const item = BROKER_STOCK_ITEMS[selectedIndex];
-    const { buyPrice } = getStockPrice(item);
-    if ((player.money ?? 0) < buyPrice) {
+    const { price } = getStockPrice(item);
+    if ((player.money ?? 0) < price) {
       triggerSpeech(BROKER_DIALOGUE.notEnoughCash);
       return;
     }
-    onAction({ type: 'buy_stock', stockId: item.id, quantity: 1, cost: buyPrice });
+    onAction({ type: 'buy_stock', stockId: item.id, quantity: 1 });
     triggerSpeech(BROKER_DIALOGUE.boughtShare.replace('%s', item.name));
   };
 
@@ -82,8 +68,7 @@ export const AuthenticBroker: React.FC<AuthenticBrokerProps> = ({
       triggerSpeech(BROKER_DIALOGUE.noShares);
       return;
     }
-    const { netSellPrice } = getStockPrice(item);
-    onAction({ type: 'sell_stock', stockId: item.id, quantity: 1, revenue: netSellPrice });
+    onAction({ type: 'sell_stock', stockId: item.id, quantity: 1 });
     if (item.id === 'tbills') {
       triggerSpeech(`${BROKER_DIALOGUE.soldShare.replace('%s', item.name)} (${BROKER_DIALOGUE.tBillFee})`);
     } else {
@@ -223,7 +208,7 @@ export const AuthenticBroker: React.FC<AuthenticBrokerProps> = ({
         {/* Layer 2: 6 Stock Rows */}
         {BROKER_STOCK_ITEMS.map((item, index) => {
           const isSelected = selectedIndex === index;
-          const { buyPrice } = getStockPrice(item);
+          const { price } = getStockPrice(item);
           const owned = getOwnedShares(item.id);
 
           return (
@@ -272,7 +257,7 @@ export const AuthenticBroker: React.FC<AuthenticBrokerProps> = ({
                   marginRight: '6px',
                 }}
               >
-                ${buyPrice}
+                ${price}
               </div>
 
               {/* Your Holdings */}

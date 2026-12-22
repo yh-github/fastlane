@@ -7,7 +7,7 @@ import { calcAdvancedJobEmployabilityScore, calcUsedSpace } from '../src/engine/
 import { gameReducer } from '../src/engine/gameReducer';
 import { buyItem } from '../src/engine/shoppingEngine';
 import { processMaintenanceAndDecayPhase } from '../src/engine/turn/maintenanceAndDecayPhase';
-import { getPawnShopWeeklyStock } from '../src/ui/buildingModal/clerkDialogue';
+import { getPawnShopWeeklyStock } from '../src/engine/shopStock';
 import { recalculateLifestyle } from '../src/engine/synergyEngine';
 import { Random } from '../src/utils/rng';
 
@@ -126,7 +126,7 @@ describe('Pawn Shop Jobs, Knick-Knacks & Dilemmas', () => {
       player.pendingAppraisalDilemma = null;
       player.inventory.knickKnacks = 8;
       player.money = 50;
-      const pawnRes = gameReducer(player, { type: 'pawn_knick_knacks', count: 5, valuePerItem: 4 }, context);
+      const pawnRes = gameReducer(player, { type: 'pawn_knick_knacks', count: 5 }, context);
       expect(pawnRes.updatedPlayer.inventory.knickKnacks).toBe(3);
       expect(pawnRes.updatedPlayer.money).toBe(70);
     });

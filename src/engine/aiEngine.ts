@@ -3,6 +3,7 @@ import type { CampaignBundle } from './dataLoader';
 import { getStoreForItem, getCampaignShopItemIds } from './dataLoader';
 import type { GameAction } from './gameReducer';
 import { calcItemPrice } from './economyEngine';
+import { quoteRentPayment } from './quotes';
 import { calcCareerProgress } from './statMath';
 
 function getBuildingNodeByArchetype(campaign: CampaignBundle, archetype: string): string | null {
@@ -56,7 +57,7 @@ function extractState(player: PlayerState, turn: number): GoapState {
     rejectedJobs: [...(player.turnFlags?.jobsRejectedThisTurn || [])],
     enrolledClasses: { ...(player.enrolledClasses || {}) },
     week: turn,
-    rentPrice: player.currentRentPrice || 150,
+    rentPrice: quoteRentPayment(player),
     relaxation: player.relaxation || 0
   };
 }
@@ -109,7 +110,7 @@ function buildActions(campaign: CampaignBundle, economicIndex: number): GoapActi
   actions.push({
     name: 'PayRent',
     precondition: (s) => s.nodeId === rentNode && !s.rentPaid && s.money >= s.rentPrice,
-    createGameAction: (s) => ({ type: 'rent_transaction', amount: s.rentPrice })
+    createGameAction: () => ({ type: 'rent_transaction' })
   });
 
   // Action: Buy Clothes (for each item)

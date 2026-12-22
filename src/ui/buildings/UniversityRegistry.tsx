@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { EducationDef, CampaignBundle } from '../../engine/dataLoader';
 import type { PlayerState, GameRules } from '../../engine/gameState';
 import { isAdvancedStatRules } from '../../engine/rules';
-import { calcEconomyPrice } from '../../engine/economyEngine';
+import { quoteEducationCredit } from '../../engine/quotes';
 import { calcRequiredLessons, formatDegreeProgress, getPrerequisiteChainDepth } from '../../engine/educationEngine';
 import { roundToResolution, formatHours, calcCaffeineBuffer } from '../../engine/statMath';
 import type { InteractionProps } from './types';
@@ -44,8 +44,7 @@ export function UniversityRegistry({
   const degreesList: EducationDef[] = availableDegrees || campaign?.education || (campaign as any)?.degrees || [];
   const rootDegrees = degreesList.filter((d: EducationDef) => d.prerequisites.length === 0);
 
-  const baseTuitionFee = degreesList[0]?.baseTuitionFee ?? 50;
-  const tuitionFee = calcEconomyPrice(baseTuitionFee, economicIndex);
+  const tuitionFee = quoteEducationCredit({ campaign, rules, economicIndex });
   const canAffordEnroll = player.money >= tuitionFee;
   const enrolledCredits = player.enrolledCredits ?? 0;
   const modalParent = typeof document !== 'undefined' ? document.querySelector('.building-modal') : null;
@@ -136,11 +135,7 @@ export function UniversityRegistry({
               const handleCardClick = () => {
                 if (isClickableUnenrolled) {
                   const msg = t('university.notEnrolled', { defaultValue: 'You are not enrolled in this class.' });
-                  if (onClerkSpeak) {
-                    onClerkSpeak(msg);
-                  } else {
-                    onAction({ type: 'speak', message: msg });
-                  }
+                  onClerkSpeak?.(msg);
                 }
               };
 
@@ -520,7 +515,7 @@ export function UniversityRegistry({
                 data-testid="btn-confirm-enroll"
                 onClick={() => {
                   setShowEnrollConfirm(false);
-                  onAction({ type: 'buy_education_credit', baseFee: baseTuitionFee });
+                  onAction({ type: 'buy_education_credit' });
                 }}
                 disabled={!canAffordEnroll}
                 style={{

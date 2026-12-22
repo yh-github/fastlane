@@ -215,11 +215,13 @@ describe('Space Capping Module', () => {
 
       const context = {
         state: { players: [player], economicIndex: 0, turn: 1 } as any,
+        turn: 1,
+        economicIndex: 0,
         rules: mockCampaign.config.gameRules!,
         campaign: mockCampaign
       };
 
-      const result = gameReducer(player, { type: 'move_apartment', housingId: 'low_cost', cost: 325 }, context as any);
+      const result = gameReducer(player, { type: 'move_apartment', housingId: 'low_cost' }, context as any);
 
       expect(result.updatedPlayer.currentHousingId).toBe('security');
       const actionLog = Array.isArray(result.actionLog) ? result.actionLog[0] : result.actionLog;
@@ -239,11 +241,13 @@ describe('Space Capping Module', () => {
 
       const context = {
         state: { players: [player], economicIndex: 0, turn: 1 } as any,
+        turn: 1,
+        economicIndex: 0,
         rules: mockCampaign.config.gameRules!,
         campaign: mockCampaign
       };
 
-      const result = gameReducer(player, { type: 'move_apartment', housingId: 'low_cost', cost: 325 }, context as any);
+      const result = gameReducer(player, { type: 'move_apartment', housingId: 'low_cost' }, context as any);
 
       expect(result.updatedPlayer.currentHousingId).toBe('low_cost');
       const actionLog = Array.isArray(result.actionLog) ? result.actionLog[0] : result.actionLog;
@@ -270,6 +274,8 @@ describe('Space Capping Module', () => {
 
       const context = {
         state: { players: [player], economicIndex: 0, turn: 1 } as any,
+        turn: 1,
+        economicIndex: 0,
         rules: mockCampaign.config.gameRules!,
         campaign: mockCampaign
       };
@@ -277,7 +283,6 @@ describe('Space Capping Module', () => {
       const result = gameReducer(player, {
         type: 'redeem_item',
         item: player.inventory.pawnedItems[0],
-        cost: 250
       }, context as any);
 
       const actionLog = Array.isArray(result.actionLog) ? result.actionLog[0] : result.actionLog;
@@ -309,7 +314,6 @@ describe('Space Capping Module', () => {
       const result = gameReducer(player, {
         type: 'pawn_item',
         item: player.inventory.appliances[0],
-        value: 88
       }, context as any);
 
       const actionLog = Array.isArray(result.actionLog) ? result.actionLog[0] : result.actionLog;
@@ -344,7 +348,6 @@ describe('Space Capping Module', () => {
       const pawnResult = gameReducer(player, {
         type: 'pawn_item',
         item: player.inventory.appliances[0],
-        value: 200
       }, context as any);
 
       const updated = pawnResult.updatedPlayer;
@@ -393,11 +396,13 @@ describe('Space Capping Module', () => {
       // 1. Move into penthouse
       const context = {
         state: { players: [player], economicIndex: 0, turn: 1 } as any,
+        turn: 1,
+        economicIndex: 0,
         rules: mockCampaign.config.gameRules!,
         campaign: mockCampaign
       };
 
-      const moveResult = gameReducer(player, { type: 'move_apartment', housingId: 'penthouse', cost: 850 }, context as any);
+      const moveResult = gameReducer(player, { type: 'move_apartment', housingId: 'penthouse' }, context as any);
       expect(moveResult.updatedPlayer.currentHousingId).toBe('penthouse');
 
       // 2. Process turn start for next week

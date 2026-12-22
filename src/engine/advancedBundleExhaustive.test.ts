@@ -92,7 +92,7 @@ describe('Advanced Feature Bundle Exhaustive Test Suite', () => {
       p2.money = 1000;
       // When resetting/moving with 2 durables: START_MESS = 3 + 2 = 5
       const context = { campaign: mockCampaign, rules: mockRules, turn: 1, economicIndex: 0, rng: new Random(1), state: {} as any };
-      const moveRes = gameReducer(p2, { type: 'move_apartment', housingId: 'security', cost: 475 }, context);
+      const moveRes = gameReducer(p2, { type: 'move_apartment', housingId: 'security' }, context);
       expect(moveRes.updatedPlayer.mess).toBe(5);
     });
 
@@ -227,7 +227,7 @@ describe('Advanced Feature Bundle Exhaustive Test Suite', () => {
       player.money = 1000;
       player.inventory.appliances = [{ id: 'refrigerator', purchasePrice: 400, purchaseSource: 'socket_city' }]; // 1 durable -> durables fee = 50
 
-      const res = gameReducer(player, { type: 'move_apartment', housingId: 'security', cost: 475 }, {
+      const res = gameReducer(player, { type: 'move_apartment', housingId: 'security' }, {
         campaign: mockCampaign,
         rules: mockRules,
         turn: 1,
@@ -243,7 +243,7 @@ describe('Advanced Feature Bundle Exhaustive Test Suite', () => {
 
       // Increase money to 1200
       player.money = 1200;
-      const successRes = gameReducer(player, { type: 'move_apartment', housingId: 'security', cost: 475 }, {
+      const successRes = gameReducer(player, { type: 'move_apartment', housingId: 'security' }, {
         campaign: mockCampaign,
         rules: mockRules,
         turn: 1,

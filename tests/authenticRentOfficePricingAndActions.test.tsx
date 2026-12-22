@@ -81,7 +81,6 @@ describe('AuthenticRentOffice Pricing and Actions Integration', () => {
     fireEvent.click(screen.getByTestId('btn-pay-rent'));
     expect(onAction).toHaveBeenCalledWith({
       type: 'rent_transaction',
-      amount: 325
     });
   });
 
@@ -122,7 +121,6 @@ describe('AuthenticRentOffice Pricing and Actions Integration', () => {
     expect(onAction).toHaveBeenCalledWith({
       type: 'move_apartment',
       housingId: 'security',
-      cost: 475
     });
   });
 
@@ -142,7 +140,6 @@ describe('AuthenticRentOffice Pricing and Actions Integration', () => {
     fireEvent.keyDown(window, { key: '1' });
     expect(onAction).toHaveBeenCalledWith({
       type: 'rent_transaction',
-      amount: 325
     });
 
     // Press '2' for ask extension
@@ -156,7 +153,6 @@ describe('AuthenticRentOffice Pricing and Actions Integration', () => {
     expect(onAction).toHaveBeenCalledWith({
       type: 'move_apartment',
       housingId: 'security',
-      cost: 475
     });
   });
 });

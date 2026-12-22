@@ -9,6 +9,7 @@ import { getItemDisplayName, getItemImagePath } from '../../utils/itemUtils';
 import { previewAction } from '../../engine/actionPreview';
 import { givesFastFoodSocial, supportsFastFoodCards } from '../../engine/shoppingEngine';
 import { ItemCardModal } from './home/DurableCardModal';
+import type { ClothesTier } from '../../engine/clothes';
 import type { InteractionProps } from './types';
 
 export function StoreFront({ player, onAction, availableItems, economicIndex = 0, rules, campaign }: InteractionProps & { availableItems: ItemDef[], economicIndex?: number, rules?: GameRules, campaign?: CampaignBundle }) {
@@ -51,7 +52,7 @@ export function StoreFront({ player, onAction, availableItems, economicIndex = 0
           <select
             data-testid="fitting-room-select"
             value={player.inventory.selectedClothes || 'none'}
-            onChange={(e) => onAction && onAction({ type: 'change_clothes', clothes: e.target.value })}
+            onChange={(e) => onAction && onAction({ type: 'change_clothes', clothes: e.target.value as ClothesTier })}
             style={{ padding: '3px 8px', fontSize: '12px', borderRadius: '4px', background: '#1e293b', color: '#fff', border: '1px solid #475569', cursor: 'pointer' }}
           >
             <option value="none">{t('inventoryModal.none', 'None')}</option>

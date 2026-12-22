@@ -4,6 +4,7 @@ import { Random } from '../utils/rng';
 import { gameReducer, type ReducerContext } from './gameReducer';
 import { type PlayerState, type GameRules } from './gameState';
 import type { CampaignBundle } from './dataLoader';
+import { getPawnShopWeeklyStock, getPawnStockSlotKey, getShopSeed, isBrokenStock } from './shopStock';
 
 describe('gameReducer', () => {
   let player: PlayerState;
@@ -177,7 +178,7 @@ describe('gameReducer', () => {
   describe('stock actions', () => {
     it('buys tbills', () => {
       player.money = 200;
-      const result = gameReducer(player, { type: 'buy_stock', stockId: 'tbills', quantity: 2, cost: 100 }, context);
+      const result = gameReducer(player, { type: 'buy_stock', stockId: 'tbills', quantity: 2 }, context);
       expect(result.updatedPlayer.money).toBe(100);
       expect(result.updatedPlayer.inventory.stocks.tBills).toBe(2);
     });
@@ -185,7 +186,7 @@ describe('gameReducer', () => {
     it('sells tbills', () => {
       player.money = 0;
       player.inventory.stocks.tBills = 5;
-      const result = gameReducer(player, { type: 'sell_stock', stockId: 'tbills', quantity: 3, revenue: 150 }, context);
+      const result = gameReducer(player, { type: 'sell_stock', stockId: 'tbills', quantity: 3 }, context);
       expect(result.updatedPlayer.inventory.stocks.tBills).toBe(2);
       expect(result.updatedPlayer.money).toBe(150);
     });
@@ -228,8 +229,9 @@ describe('gameReducer', () => {
     it('pays rent and extends rentPaidUntilWeek by 4', () => {
       player.money = 500;
       player.rentPaidUntilWeek = 1;
+      player.currentRentPrice = 300;
       context.turn = 1;
-      const result = gameReducer(player, { type: 'rent_transaction', amount: 300 }, context);
+      const result = gameReducer(player, { type: 'rent_transaction' }, context);
       expect(result.updatedPlayer.money).toBe(200);
       expect(result.updatedPlayer.rentPaidUntilWeek).toBe(5);
       expect(result.updatedPlayer.turnFlags.rentPaidThisTurn).toBe(true);
@@ -237,7 +239,7 @@ describe('gameReducer', () => {
 
     it('moves apartment successfully', () => {
       player.money = 1000;
-      const result = gameReducer(player, { type: 'move_apartment', housingId: 'security', cost: 800 }, context);
+      const result = gameReducer(player, { type: 'move_apartment', housingId: 'security' }, context);
       expect(result.updatedPlayer.money).toBe(200);
       expect(result.updatedPlayer.currentHousingId).toBe('security');
       expect(result.updatedPlayer.currentRentPrice).toBe(800);
@@ -259,10 +261,10 @@ describe('gameReducer', () => {
       player.inventory.appliances = [fridge];
       player.money = 0;
       
-      const result = gameReducer(player, { type: 'pawn_item', item: fridge, value: 160 }, context);
+      const result = gameReducer(player, { type: 'pawn_item', item: fridge }, context);
       expect(result.updatedPlayer.inventory.appliances.length).toBe(0);
       expect(result.updatedPlayer.inventory.pawnedItems!.length).toBe(1);
-      expect(result.updatedPlayer.money).toBe(160);
+      expect(result.updatedPlayer.money).toBe(200);
     });
 
     it('redeems a pawned item preserving its original purchaseSource', () => {
@@ -271,7 +273,7 @@ describe('gameReducer', () => {
       player.inventory.appliances = [];
       player.money = 500;
 
-      const result = gameReducer(player, { type: 'redeem_item', item: pawnedItem, cost: 200 }, context);
+      const result = gameReducer(player, { type: 'redeem_item', item: pawnedItem }, context);
       expect(result.updatedPlayer.money).toBe(300);
       expect(result.updatedPlayer.inventory.pawnedItems.length).toBe(0);
       expect(result.updatedPlayer.inventory.appliances.length).toBe(1);
@@ -285,7 +287,7 @@ describe('gameReducer', () => {
       player.inventory.appliances = [];
       player.money = 300;
 
-      const result = gameReducer(player, { type: 'buy_pawn_item', item: forSaleItem, cost: 250 }, context);
+      const result = gameReducer(player, { type: 'buy_pawn_item', item: forSaleItem }, context);
       expect(result.updatedPlayer.money).toBe(50);
       expect(result.updatedPlayer.inventory.appliances.length).toBe(1);
       expect(result.updatedPlayer.inventory.appliances[0].id).toBe('color_tv');
@@ -294,35 +296,32 @@ describe('gameReducer', () => {
     });
 
     it('tracks purchased display slotKey in turnFlags only on success and blocks duplicate purchases', () => {
-      const brokenItem = {
-        itemId: 'microwave',
-        originalPrice: 50,
-        redeemCost: 50,
-        weekPawned: 0,
-        ownerId: 'pawnshop',
-        purchaseSource: 'pawnshop' as const,
-        condition: 'used' as const,
-        isBroken: true,
-      };
-      const slotKey = 'microwave_Broken Microwave_0';
+      const mockItems = mockCampaign.items;
+      mockItems.push({ id: 'microwave', name: 'Microwave', basePrice: 200, category: 'appliance' } as any);
+      const seed = getShopSeed(context.state);
+      while (!getPawnShopWeeklyStock(mockCampaign, context.turn, player.id, seed).some(isBrokenStock)) context.turn++;
+      const displayed = getPawnShopWeeklyStock(mockCampaign, context.turn, player.id, seed)[0];
+      const slotKey = getPawnStockSlotKey(displayed, 0);
+      const buy = { type: 'buy_pawn_item' as const, item: { itemId: displayed.id }, slotKey };
+      expect(displayed).toMatchObject({ id: 'microwave', basePrice: 60 });
       player.inventory.appliances = [];
 
       // Failed purchase (insufficient funds) must NOT mark slot sold out
       player.money = 10;
-      const failed = gameReducer(player, { type: 'buy_pawn_item', item: brokenItem, cost: 50, slotKey }, context);
+      const failed = gameReducer(player, buy, context);
       expect(getLogKey(failed.actionLog)).toBe('action.error.notEnoughMoneyBuyPawn');
       expect(failed.updatedPlayer.turnFlags.purchasedPawnStockKeys).toBeUndefined();
 
       // Successful purchase records slotKey
       player.money = 100;
-      const bought = gameReducer(player, { type: 'buy_pawn_item', item: brokenItem, cost: 50, slotKey }, context);
-      expect(bought.updatedPlayer.money).toBe(50);
+      const bought = gameReducer(player, buy, context);
+      expect(bought.updatedPlayer.money).toBe(40);
       expect(bought.updatedPlayer.turnFlags.purchasedPawnStockKeys).toEqual([slotKey]);
 
       // Repeat purchase of same slotKey is blocked
-      const repeat = gameReducer(bought.updatedPlayer, { type: 'buy_pawn_item', item: brokenItem, cost: 50, slotKey }, context);
+      const repeat = gameReducer(bought.updatedPlayer, buy, context);
       expect(getLogKey(repeat.actionLog)).toBe('action.error.itemSoldOut');
-      expect(repeat.updatedPlayer.money).toBe(50);
+      expect(repeat.updatedPlayer.money).toBe(40);
     });
 
     it('prevents pawning if pawn shop is full (6 items)', () => {
@@ -332,7 +331,7 @@ describe('gameReducer', () => {
         itemId: `item_${i}`, originalPrice: 100, redeemCost: 50, weekPawned: 1, ownerId: 'p2'
       }));
 
-      const result = gameReducer(player, { type: 'pawn_item', item: itemToPawn, value: 120 }, context);
+      const result = gameReducer(player, { type: 'pawn_item', item: itemToPawn }, context);
       expect(getLogKey(result.actionLog)).toBe('action.error.pawnShopFull');
       expect(result.updatedPlayer.inventory.appliances.length).toBe(1);
     });
@@ -344,7 +343,7 @@ describe('gameReducer', () => {
         itemId: 'refrigerator', originalPrice: 400, redeemCost: 200, weekPawned: 1, ownerId: 'p2'
       }];
 
-      const result = gameReducer(player, { type: 'pawn_item', item: itemToPawn, value: 160 }, context);
+      const result = gameReducer(player, { type: 'pawn_item', item: itemToPawn }, context);
       expect(getLogKey(result.actionLog)).toBe('action.error.pawnShopHasDuplicate');
       expect(result.updatedPlayer.inventory.appliances.length).toBe(1);
     });

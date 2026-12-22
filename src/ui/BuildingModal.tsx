@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import type { ControllerAction } from '../engine/gameController';
 import type { CampaignBundle } from '../engine/dataLoader';
 import type { GameRules, PlayerState, PawnedItem, EconomySimulationState } from '../engine/gameState';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +20,8 @@ import { ParkAssessmentModal } from './buildings/park/ParkAssessmentModal';
 import { StreetRobberyModal } from './StreetRobberyModal';
 import { PantryDetailsModal } from './buildings/home/PantryDetailsModal';
 import { HospitalServices } from './buildings/HospitalServices';
-import { getClerkFace, getAvailableItemsForBuilding, computeClerkResponse } from './buildingModal';
+import { getAvailableItemsForBuilding } from '../engine/shopStock';
+import { getClerkFace, computeClerkResponse } from './buildingModal';
 import { AUTHENTIC_REPLICA_BUILDING_IDS, AuthenticBuildingRouter } from './buildingModal/AuthenticBuildingRouter';
 import { ArcadeCorner } from './buildingModal/ArcadeCorner';
 import { ParkPanel } from './buildingModal/ParkPanel';
@@ -41,7 +43,7 @@ interface BuildingModalProps {
   economySimulation?: EconomySimulationState;
   gameSeed?: number;
   busyLocations?: Record<string, boolean>;
-  onAction: (actionPayload: any) => Promise<any>;
+  onAction: (action: ControllerAction) => Promise<any>;
   onOpenInventory?: (section?: string) => void;
   onClose: () => void;
   isReentry?: boolean;

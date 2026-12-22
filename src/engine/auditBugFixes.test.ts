@@ -45,7 +45,7 @@ describe('Audit Bug Fixes Regression Tests', () => {
 
     const resByObj = gameReducer(
       player,
-      { type: 'pawn_item', item: { id: 'color_tv', purchasePrice: 400 }, value: 160 },
+      { type: 'pawn_item', item: { id: 'color_tv' } },
       ctx
     );
     expect(resByObj.updatedPlayer.money).toBe(100);
@@ -62,7 +62,7 @@ describe('Audit Bug Fixes Regression Tests', () => {
     });
     const state = createTestGameState(campaign, [], 'node_1');
     state.players = [player];
-    const res = gameReducer(player, { type: 'pawn_knick_knacks', count: -3, valuePerItem: 10 }, {
+    const res = gameReducer(player, { type: 'pawn_knick_knacks', count: -3 }, {
       campaign,
       rules: { ...TEST_BASE_GAME_RULES },
       turn: 1,

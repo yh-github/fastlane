@@ -1,14 +1,15 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import type { ControllerAction } from '../../../engine/gameController';
 import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
-import { calcEconomyPrice } from '../../../engine/economyEngine';
+import { quoteEducationCredit } from '../../../engine/quotes';
 import { calcRequiredLessons } from '../../../engine/educationEngine';
 import { UNIVERSITY_DIALOGUE, UNIVERSITY_COURSE_BOOKS } from './universityData';
 import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticUniversityProps {
   player: PlayerState;
-  onAction: (action: any) => void;
+  onAction: (action: ControllerAction) => void;
   onClose: () => void;
   campaign: CampaignBundle;
   economicIndex: number;
@@ -83,10 +84,7 @@ export const AuthenticUniversity: React.FC<AuthenticUniversityProps> = ({
   const credits = player.enrolledCredits ?? 0;
   const activeEnrolledCount = Object.keys(player.enrolledClasses ?? {}).filter(k => !k.endsWith('_req')).length;
   const maxEnrolled = _rules?.maxEnrolledClasses ?? 4;
-  const enrollmentFee = calcEconomyPrice(
-    (campaign.education ?? [])[0]?.baseTuitionFee ?? 50,
-    economicIndex,
-  );
+  const enrollmentFee = quoteEducationCredit({ campaign, rules: _rules, economicIndex });
 
   const handleSelectDegree = (deg: any) => {
     setSelectedDegreeId(deg.id);
@@ -99,7 +97,7 @@ export const AuthenticUniversity: React.FC<AuthenticUniversityProps> = ({
       triggerSpeech(UNIVERSITY_DIALOGUE.selectClass, 2800);
       return;
     }
-    const res: any = await onAction({ type: 'buy_education_credit', baseFee: (campaign.education ?? [])[0]?.baseTuitionFee ?? 50 });
+    const res: any = await onAction({ type: 'buy_education_credit' });
     const log = Array.isArray(res) ? res[0] : res;
     if (log?.key === 'action.error.notEnoughMoney') {
       triggerSpeech(UNIVERSITY_DIALOGUE.notEnoughCash, 2800);

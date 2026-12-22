@@ -1,19 +1,19 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import type { ControllerAction } from '../../../engine/gameController';
 import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
-import { calcEconomyPrice } from '../../../engine/economyEngine';
+import { quoteRentPayment } from '../../../engine/quotes';
 import { isRentOfficeOpen } from '../../../engine/buildingRules';
 import { RENT_OFFICE_DIALOGUE } from './rentOfficeData';
 import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticRentOfficeProps {
   player: PlayerState;
-  onAction: (action: any) => Promise<any> | void;
+  onAction: (action: ControllerAction) => Promise<any> | void;
   onClose: () => void;
   campaign: CampaignBundle;
   rules?: GameRules;
   turn?: number;
-  economicIndex?: number;
 }
 
 export const AuthenticRentOffice: React.FC<AuthenticRentOfficeProps> = ({
@@ -23,7 +23,6 @@ export const AuthenticRentOffice: React.FC<AuthenticRentOfficeProps> = ({
   campaign,
   rules,
   turn = 4,
-  economicIndex = 0,
 }) => {
   const isCdrom = campaign.id === '1990_classic_cdrom';
   const basePath = '/assets/authentic/buildings/rent_office';
@@ -56,11 +55,11 @@ export const AuthenticRentOffice: React.FC<AuthenticRentOfficeProps> = ({
     rawTriggerSpeech(greeting, 3500);
   }, [isOpen, rawTriggerSpeech]);
 
-  const rentCost = player.rentDebt > 0 ? player.rentDebt : player.currentRentPrice;
+  const rentCost = quoteRentPayment(player);
   const isDebt = player.rentDebt > 0;
 
   const handlePayRent = async () => {
-    const res: any = await onAction({ type: 'rent_transaction', amount: rentCost });
+    const res: any = await onAction({ type: 'rent_transaction' });
     const log = Array.isArray(res) ? res[0] : res;
     if (log?.key === 'action.error.notEnoughMoneyRent') {
       triggerSpeech(RENT_OFFICE_DIALOGUE.notEnoughCash, 2800);
@@ -88,9 +87,7 @@ export const AuthenticRentOffice: React.FC<AuthenticRentOfficeProps> = ({
       triggerSpeech('You already live in that building!', 2500);
       return;
     }
-    const targetHousing = campaign.housing.find(h => h.id === housingId);
-    const moveCost = targetHousing ? calcEconomyPrice(targetHousing.baseRent, economicIndex) : 325;
-    const res: any = await onAction({ type: 'move_apartment', housingId, cost: moveCost });
+    const res: any = await onAction({ type: 'move_apartment', housingId });
     const log = Array.isArray(res) ? res[0] : res;
     if (log?.key === 'action.error.notEnoughMoneyMove') {
       triggerSpeech(RENT_OFFICE_DIALOGUE.notEnoughCash, 2800);

@@ -56,8 +56,7 @@ export function enrollInDegree(player: PlayerState, degree: EducationDef, econom
   return { updated, success: true, message: { key: 'action.education.enrolled', params: { name: degree.name } } };
 }
 
-export function buyEducationCredit(player: PlayerState, baseTuitionFee: number = 50, economicIndex: number = 0): EducationResult {
-  const tuitionFee = calcEconomyPrice(baseTuitionFee, economicIndex);
+export function buyEducationCredit(player: PlayerState, tuitionFee: number): EducationResult {
   if (player.money < tuitionFee) {
     return { updated: player, success: false, message: { key: 'action.error.notEnoughMoneyTuition' } };
   }

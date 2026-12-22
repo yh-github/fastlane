@@ -202,7 +202,7 @@ describe('Authentic University (Script 207)', () => {
     expect(screen.getByTestId('university-speech-bubble')).toHaveTextContent('You need to enroll in a class first.');
 
     fireEvent.click(screen.getByTestId('btn-university-enroll'));
-    expect(onAction).toHaveBeenCalledWith({ type: 'buy_education_credit', baseFee: 60 });
+    expect(onAction).toHaveBeenCalledWith({ type: 'buy_education_credit' });
 
     // Credit granted -> picking a book enrolls
     rerender(
@@ -378,7 +378,7 @@ describe('Authentic Employment Office (Script 206)', () => {
     });
 
     // Must dispatch action type 'apply'
-    expect(onAction).toHaveBeenCalledWith({ type: 'apply', jobId: 'factory_worker', offeredWage: 6 });
+    expect(onAction).toHaveBeenCalledWith({ type: 'apply', jobId: 'factory_worker' });
 
     // Speech bubble displays congratulatory message
     expect(screen.getByTestId('employment-speech-bubble')).toHaveTextContent(/Congratulations/i);

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import type { ControllerAction } from '../../../engine/gameController';
 import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
 import { FACTORY_DIALOGUE } from './factoryData';
@@ -6,7 +7,7 @@ import { useAuthenticBuilding } from './useAuthenticBuilding';
 
 interface AuthenticFactoryProps {
   player: PlayerState;
-  onAction: (action: any) => void;
+  onAction: (action: ControllerAction) => void;
   onClose: () => void;
   campaign: CampaignBundle;
   rules?: GameRules;

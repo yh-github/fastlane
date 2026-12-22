@@ -1,7 +1,7 @@
 import type { PlayerState, StatModification } from '../gameState';
 import type { ReducerContext, ActionHandlerResult } from './types';
 import { spendHours } from '../timeManager';
-import { calcEconomyPrice } from '../economyEngine';
+import { isHospitalStaff, quoteHospitalCafeteria, quoteTherapy, quoteUrgentCare } from '../quotes';
 import { calcMaxMental } from '../statMath';
 import { requireAdvancedStatRules, requireConfig } from '../rules';
 
@@ -20,11 +20,7 @@ export function handleHospitalUrgentCareAction(
     };
   }
 
-  const isHospitalStaff = Boolean(
-    context.rules.hospitalEmployeeHealthcare && nextPlayer.currentJobId?.startsWith('hospital_')
-  );
-  const baseFee = isHospitalStaff ? 40 : 80;
-  const price = calcEconomyPrice(baseFee, context.economicIndex);
+  const price = quoteUrgentCare(nextPlayer, context);
 
   if (nextPlayer.money < price) {
     return {
@@ -119,11 +115,7 @@ export function handleHospitalTherapyAction(
     };
   }
 
-  const isHospitalStaff = Boolean(
-    context.rules.hospitalEmployeeHealthcare && nextPlayer.currentJobId?.startsWith('hospital_')
-  );
-  const baseFee = isHospitalStaff ? 60 : 120;
-  const price = calcEconomyPrice(baseFee, context.economicIndex);
+  const price = quoteTherapy(nextPlayer, context);
 
   if (nextPlayer.money < price) {
     return {
@@ -280,19 +272,14 @@ export function handleHospitalCafeteriaAction(
     };
   }
 
-  const isHospitalStaff = Boolean(
-    context.rules.hospitalEmployeeHealthcare && nextPlayer.currentJobId?.startsWith('hospital_')
-  );
-
-  if (!isHospitalStaff) {
+  if (!isHospitalStaff(nextPlayer, context.rules)) {
     return {
       nextPlayer,
       actionLog: { key: 'action.error.hospitalStaffOnly' }
     };
   }
 
-  const baseFee = 40;
-  const price = calcEconomyPrice(baseFee, context.economicIndex);
+  const price = quoteHospitalCafeteria(context);
 
   if (nextPlayer.money < price) {
     return {
