@@ -276,9 +276,11 @@ describe('WeekendScreen', () => {
       expect(screen.getByText('$15 – $55')).toBeInTheDocument();
       expect(screen.getByText('$50 – $100')).toBeInTheDocument();
 
-      // Click second card to select it
-      const mediumCardFluff = screen.getByText(/"Dinner with colleagues\."/);
-      fireEvent.click(mediumCardFluff);
+      // The "Select" button of another card only selects it
+      const [selectMedium] = screen.getAllByRole('button', { name: 'Select' });
+      fireEvent.click(selectMedium);
+      expect(onSelectCard).not.toHaveBeenCalled();
+      expect(selectMedium).toHaveTextContent(/Choose This Activity/i);
 
       // Confirm selection
       const chooseBtn = screen.getByText(/Lock In Weekend/i);

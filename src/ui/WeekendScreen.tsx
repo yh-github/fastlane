@@ -203,7 +203,7 @@ function GeneratedWeekendScreen({ player, turn, onStartWeek, onSelectCard, rules
                 card={card}
                 isSelected={isSelected}
                 onSelect={() => scrollToCard(card.id)}
-                onConfirm={() => handleConfirm(card.id)}
+                onConfirm={() => isSelected ? handleConfirm(card.id) : scrollToCard(card.id)}
                 compact={isCompact}
               />
             );
