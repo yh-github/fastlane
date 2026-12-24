@@ -2884,6 +2884,7 @@ button:disabled {
   position: absolute;
   top: 0;
   left: 0;
+  direction: ltr; /* "+2", never "2+" */
   font-size: 2rem;
   will-change: transform, opacity;
   text-shadow: 0 2px 4px rgba(0,0,0,0.5);
