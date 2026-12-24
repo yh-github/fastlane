@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { StatModification, WeekendResult } from '../engine/gameState';
 import { StatModifierPills } from './StatModifierPills';
@@ -20,7 +21,8 @@ export const WeekendBreakdownModal: React.FC<WeekendBreakdownModalProps> = ({
   const maintenanceMods: StatModification[] = weekendResult?.maintenanceModifications || [];
   const netMods: StatModification[] = weekendResult?.modifications || [];
 
-  return (
+  // Outside the board, or the stats bar of a phone in portrait would cover the close button
+  return createPortal(
     <div
       className="building-modal-overlay"
       data-testid="weekend-breakdown-modal"
@@ -182,6 +184,7 @@ export const WeekendBreakdownModal: React.FC<WeekendBreakdownModalProps> = ({
           {t('common.gotIt', { defaultValue: 'Got It!' })}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

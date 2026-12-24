@@ -804,6 +804,11 @@ body {
     padding: 6px 8px !important;
   }
 
+  /* Its 220px basis is a width, meant for the row layout */
+  .arcade-corner > div {
+    flex-basis: auto !important;
+  }
+
   .arcade-corner button {
     width: 100% !important;
     text-align: center !important;
@@ -1506,6 +1511,7 @@ button:disabled {
 
 @media (max-width: 420px) {
   .work-console-popup {
+    left: 6px !important;
     width: calc(100vw - 12px) !important;
   }
 }
@@ -3845,7 +3851,7 @@ button:disabled {
 @media (max-width: 640px) or (max-height: 520px) {
   .hud-info-card {
     width: 96vw !important;
-    max-height: 90vh !important;
+    max-height: 100% !important; /* Of the space next to the stats */
   }
 }
 
@@ -3912,14 +3918,149 @@ button:disabled {
     text-overflow: ellipsis;
     font-size: 0.5rem;
   }
+  .home-docked-actions {
+    gap: 5px !important;
+  }
+  .home-docked-actions button {
+    padding-inline: 8px !important;
+    font-size: 0.7rem !important;
+    letter-spacing: 0;
+  }
+}
 
-  /* The board is too small here to hold a window */
+/* ─────────────────────────────────────────────────────────────
+   GAME WINDOWS ON A PHONE: the board is too small to hold them,
+   so they take the whole space next to the stats. What hangs
+   outside the window on a larger screen moves inside.
+   ───────────────────────────────────────────────────────────── */
+@media ((orientation: portrait) and (max-width: 600px)) or ((orientation: landscape) and (max-height: 520px)) {
   .building-modal:not(.building-modal--authentic):not(.settings-modal-content):not(.debug-events-modal-content) {
-    left: 6px !important;
-    top: 14px !important;
-    width: calc(100% - 12px) !important;
-    height: calc(100% - 20px) !important;
+    --window-top: 6px;
+    --window-bottom: 6px;
+    --window-end: 6px;
+    inset: var(--window-top) auto auto auto !important;
+    inset-inline-start: 6px !important;
+    width: calc(100% - 6px - var(--window-end)) !important;
+    height: calc(100% - var(--window-top) - var(--window-bottom)) !important;
     max-width: none !important;
     max-height: none !important;
+  }
+  /* Room for the tabs above the window */
+  .building-modal:has(> .building-modal__tab-ears):not(.building-modal--authentic) {
+    --window-top: 36px !important;
+  }
+  /* Room for the buttons on its bottom border */
+  .building-modal:has(> .home-docked-actions, > .home-relax-bottom-dock, > .university-enroll-bottom-dock):not(.building-modal--authentic) {
+    --window-bottom: 22px !important;
+  }
+
+  .home-wing-left,
+  .home-wing-right {
+    top: 6px !important;
+    width: min(230px, calc(100% - 12px)) !important;
+    max-height: calc(100% - 28px) !important;
+    padding: 6px;
+    border-radius: 8px;
+    background: rgba(10, 10, 26, 0.97);
+    box-shadow: 0 0 16px rgba(0, 0, 0, 0.9);
+  }
+  .home-wing-left {
+    left: 6px !important;
+    right: auto !important;
+  }
+  .home-wing-right {
+    left: auto !important;
+    right: 6px !important;
+  }
+
+  .building-modal__close:not(.settings-modal__close, .debug-events-modal__close, .resume-prompt__close) {
+    min-width: 40px;
+    min-height: 40px;
+    top: 0 !important;
+    inset-inline-end: 0 !important;
+  }
+
+  .notice-card {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  /* The clock and the money stay in sight, in a column beside the window */
+  .building-modal:not(.building-modal--authentic):not(.settings-modal-content):not(.debug-events-modal-content) {
+    --window-end: 84px;
+  }
+  .game-viewport:has(> .building-modal) > .bottom-center-clock:not(.bottom-center-clock--authentic) {
+    position: absolute;
+    inset: auto auto 44px auto;
+    inset-inline-end: 4px;
+    width: 76px;
+    transform: none;
+    flex-direction: column;
+  }
+  .game-viewport:has(> .building-modal) > .dynamic-money-badge {
+    position: absolute;
+    inset: auto auto 8px auto;
+    inset-inline-end: 4px;
+    width: 76px;
+    padding: 3px 2px;
+    justify-content: center;
+    border-width: 1px;
+  }
+  .game-viewport:has(> .building-modal) > .dynamic-money-badge .dynamic-money-badge__icon {
+    display: none;
+  }
+  .game-viewport:has(> .building-modal) > .dynamic-money-badge .dynamic-money-badge__value {
+    font-size: 0.85rem;
+  }
+
+  .side-hud .stat-badge__value {
+    font-size: 0.7rem;
+  }
+
+  /* All choices of the weekend in one row, whatever width the stats leave */
+  .weekend-screen--selection {
+    padding: 8px 12px !important;
+  }
+  /* Tapping a card selects it, and the bar below confirms */
+  .weekend-screen--selection > h2,
+  .weekend-cards-container .card-action-btn {
+    display: none;
+  }
+  .weekend-cards-container {
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    margin: 4px 0 8px !important;
+  }
+  .weekend-cards-container .weekend-card {
+    flex: 1 1 0;
+    min-width: 0 !important;
+  }
+
+  .modal-overlay:has(> .notice-card) {
+    padding: 8px !important;
+  }
+  .notice-card {
+    max-width: 600px !important;
+    padding: 8px 20px !important;
+    gap: 5px !important;
+  }
+  .notice-card__icon {
+    width: 44px !important;
+    height: 44px !important;
+    margin-bottom: 0 !important;
+    font-size: 26px !important;
+  }
+  .building-modal-content > .notice-card__icon {
+    width: auto !important;
+    height: auto !important;
+  }
+  .notice-card > p {
+    margin: 8px 0 !important;
+    font-size: 0.95rem !important;
+  }
+  .notice-card > div {
+    margin-bottom: 8px !important;
   }
 }

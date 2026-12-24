@@ -82,7 +82,7 @@ export const ParkHazardModal: React.FC<ParkHazardModalProps> = ({
       }}
     >
       <div
-        className="park-hazard-card"
+        className="park-hazard-card notice-card"
         style={{
           background: 'linear-gradient(145deg, #1f1b24, #141218)',
           border: '2px solid #ef4444',
@@ -122,7 +122,9 @@ export const ParkHazardModal: React.FC<ParkHazardModalProps> = ({
 
         {/* Hazard Big Emoji Art */}
         <div
+          className="notice-card__icon"
           style={{
+            flexShrink: 0,
             width: '84px',
             height: '84px',
             borderRadius: '50%',

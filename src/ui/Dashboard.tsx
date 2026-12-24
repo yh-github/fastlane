@@ -82,7 +82,8 @@ function AdvancedStatsStrip({
         gap: '15px',
         flexWrap: 'wrap',
         padding: '5px 10px',
-        backgroundColor: '#eef',
+        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+        color: '#e2e8f0',
         borderRadius: '4px',
         fontSize: '0.9em',
         marginTop: '6px',
@@ -532,7 +533,7 @@ export function Dashboard({
       />
 
       {(gameState.rules as any).showDetailedStats && !isAdvancedStatRules(campaign?.config.statRules) && (
-        <div className="hud-advanced-stats" style={{ display: 'flex', gap: '15px', padding: '5px 10px', backgroundColor: '#eef', borderRadius: '4px', fontSize: '0.9em', marginTop: '10px' }}>
+        <div className="hud-advanced-stats" style={{ display: 'flex', gap: '15px', padding: '5px 10px', backgroundColor: 'rgba(0, 0, 0, 0.4)', color: '#e2e8f0', borderRadius: '4px', fontSize: '0.9em', marginTop: '10px' }}>
           <div 
             title={`${t('stat.dependability', { defaultValue: 'Dependability' })}: ${Math.floor(player.dependability)} / ${maxDep}`}
             style={{ cursor: 'pointer' }}

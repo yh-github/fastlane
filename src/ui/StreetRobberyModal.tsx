@@ -66,7 +66,7 @@ function GeneratedStreetRobberyModal({
       }}
     >
       <div 
-        className="building-modal-content" 
+        className="building-modal-content notice-card"
         onClick={e => e.stopPropagation()}
         style={{
         background: 'linear-gradient(135deg, #2c3e50 0%, #1a252f 100%)',
@@ -80,7 +80,7 @@ function GeneratedStreetRobberyModal({
         textAlign: 'center',
         animation: 'popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards'
       }}>
-        <div style={{ fontSize: '3em', marginBottom: '10px' }}>🏃💨 👤</div>
+        <div className="notice-card__icon" style={{ fontSize: '3em', marginBottom: '10px' }}>🏃💨 👤</div>
         <h2 style={{ marginTop: 0, color: '#e74c3c', textTransform: 'uppercase', letterSpacing: '1px' }}>
           ⚠️ Street Robbery!
         </h2>
