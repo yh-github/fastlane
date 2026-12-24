@@ -1,9 +1,8 @@
 import { test, expect } from '@playwright/test';
-import path from 'path';
 import { startNewLife } from './helpers';
 
 test.describe('Character Center Walking Animation E2E', () => {
-  test('displays Jones in center stage when not in a location and animates walk on movement', async ({ page }) => {
+  test('displays Jones in center stage when not in a location and animates walk on movement', async ({ page }, testInfo) => {
     // 1. Navigate to root and start game
     await page.goto('/');
     await startNewLife(page);
@@ -22,8 +21,7 @@ test.describe('Character Center Walking Animation E2E', () => {
     await page.waitForTimeout(500);
 
     // Save screenshot for artifact documentation
-    const screenshotPath = path.resolve('/home/yoavh/.gemini/antigravity/brain/baba78ec-dc3f-47a6-8d0c-8fcc6a50339a/walking_idle.png');
-    await page.screenshot({ path: screenshotPath });
+    await page.screenshot({ path: testInfo.outputPath('walking_idle.png') });
 
     // 4. Test clothing switch via inventory / state
     // Let's take a screenshot while moving or changing clothes
@@ -37,7 +35,7 @@ test.describe('Character Center Walking Animation E2E', () => {
 
     // Capture walking frame
     await page.waitForTimeout(300);
-    await page.screenshot({ path: '/home/yoavh/.gemini/antigravity/brain/baba78ec-dc3f-47a6-8d0c-8fcc6a50339a/walking_active.png' });
+    await page.screenshot({ path: testInfo.outputPath('walking_active.png') });
 
     // 5. Test entering a building
     // Click on pawn shop node or home node to open building modal
@@ -84,7 +82,7 @@ test.describe('Character Center Walking Animation E2E', () => {
     await expect(canvas).toBeVisible();
   });
 
-  test('toggles Graphics settings (Remove Background and Smooth Rendering)', async ({ page }) => {
+  test('toggles Graphics settings (Remove Background and Smooth Rendering)', async ({ page }, testInfo) => {
     await page.goto('/');
     await startNewLife(page);
 
@@ -114,7 +112,7 @@ test.describe('Character Center Walking Animation E2E', () => {
     await page.waitForTimeout(400);
 
     // Save screenshot of solid background
-    await page.screenshot({ path: '/home/yoavh/.gemini/antigravity/brain/baba78ec-dc3f-47a6-8d0c-8fcc6a50339a/walking_solid_bg.png' });
+    await page.screenshot({ path: testInfo.outputPath('walking_solid_bg.png') });
 
     // 4. Toggle it back ON and test folding Interface category
     await settingsBtn.click();
@@ -132,7 +130,7 @@ test.describe('Character Center Walking Animation E2E', () => {
     await page.waitForTimeout(400);
 
     // Save screenshot of transparent background
-    await page.screenshot({ path: '/home/yoavh/.gemini/antigravity/brain/baba78ec-dc3f-47a6-8d0c-8fcc6a50339a/walking_transparent_bg.png' });
+    await page.screenshot({ path: testInfo.outputPath('walking_transparent_bg.png') });
 
     // 5. Open Settings again and toggle Crisp Pixel Art off (Smooth on)
     await settingsBtn.click();
@@ -151,6 +149,6 @@ test.describe('Character Center Walking Animation E2E', () => {
     await page.waitForTimeout(400);
 
     // Save screenshot of smooth rendering with transparent background
-    await page.screenshot({ path: '/home/yoavh/.gemini/antigravity/brain/baba78ec-dc3f-47a6-8d0c-8fcc6a50339a/walking_smooth_rendering.png' });
+    await page.screenshot({ path: testInfo.outputPath('walking_smooth_rendering.png') });
   });
 });
