@@ -144,6 +144,7 @@ export function explainLockedMode(mode: WorkShiftOption, job: JobDef, player: Pl
     if (isInitiative(mode.id)) {
       return t('workStation.initiativeNeedExp', {
         reqExp,
+        current: player.experience ?? 0,
         defaultValue: `Requires at least ${reqExp} experience to show initiative (you have ${player.experience ?? 0}).`,
       });
     }

@@ -462,7 +462,7 @@ export function Dashboard({
         <div 
           style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}
           onClick={() => handleOpenAttributeCard('time')}
-          title={t('hudInfo.timeHover', { defaultValue: `Hours: ${formatHours(player.hoursRemaining)} / ${hoursPerTurn} hrs` })}
+          title={t('hudInfo.timeHover', { hours: formatHours(player.hoursRemaining), max: hoursPerTurn, defaultValue: `Hours: ${formatHours(player.hoursRemaining)} / ${hoursPerTurn} hrs` })}
           data-testid="hud-top-clock"
         >
           <div style={{

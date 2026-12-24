@@ -209,7 +209,8 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Your remaining action budget for this week. Every action—traveling across town, working shifts, attending classes, shopping, or relaxing—consumes hours.'
         }),
         maxExplanation: t('hudInfo.timeMax', {
-          defaultValue: `You receive ${hoursPerTurn} hours at the start of each new week after weekend recap.`
+          hours: hoursPerTurn,
+          defaultValue: `You receive${hoursPerTurn} hours at the start of each new week after weekend recap.`
         }),
         increases: [
           t('hudInfo.timeInc1', { defaultValue: 'Hours are fully replenished to maximum at the start of every new week' }),
@@ -238,6 +239,9 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Measures your workplace reliability, punctuality, and work ethic. Higher dependability protects against being fired and unlocks promotion opportunities.'
         }),
         maxExplanation: t('hudInfo.dependabilityMax', {
+          max: maxDep,
+          job: jobReqDep,
+          degrees: player.degreeDepBoost || 0,
           defaultValue: `Capped at ${maxDep}. Your cap is set by your current job requirement (${jobReqDep}) plus degree boosts (+${player.degreeDepBoost || 0}) and career bonuses.`
         }),
         increases: [
@@ -269,6 +273,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Practical on-the-job mastery. Required to meet qualifications for senior careers and advanced vocational tracks.'
         }),
         maxExplanation: t('hudInfo.experienceMax', {
+          max: maxExp,
           defaultValue: `Capped at ${maxExp}. Your cap scales with your current job tier and is boosted by completing university degrees.`
         }),
         increases: [
@@ -329,6 +334,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Proficiency with electronics, hardware, coding, and mechanical systems. Unlocks high-paying technical careers and freelance computer repairs.'
         }),
         maxExplanation: t('hudInfo.skillTechMax', {
+          max: maxTech.toFixed(1),
           defaultValue: `Maximum cap is ${maxTech.toFixed(1)}. Expand your cap by completing technical courses and degrees at Hi-Tech University.`
         }),
         increases: [
@@ -359,6 +365,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Management, leadership, and supervisory aptitude. Crucial for qualifying for corporate management, executive roles, and appraisal negotiations.'
         }),
         maxExplanation: t('hudInfo.skillMgmtMax', {
+          max: maxMgmt.toFixed(1),
           defaultValue: `Maximum cap is ${maxMgmt.toFixed(1)}. Increase your cap by completing Business Administration and Management degrees.`
         }),
         increases: [
@@ -394,6 +401,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Your bodily energy, health, and stamina. If your condition drops into critical levels, you risk medical collapse, doctor bills, and work penalties.'
         }),
         maxExplanation: t('hudInfo.physicalMax', {
+          max: player.physicalConditionMax || 50,
           defaultValue: `Maximum vitality is ${player.physicalConditionMax || 50}. Neglect or starvation can reduce your maximum cap until treated.`
         }),
         increases: [
@@ -432,6 +440,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Psychological well-being, focus, and stress resistance. Low morale causes burnout, work mistakes, and demerits.'
         }),
         maxExplanation: t('hudInfo.mentalMax', {
+          max: player.mentalConditionMax || 50,
           defaultValue: `Maximum mental capacity is ${player.mentalConditionMax || 50}. Persistent stress and untreated mistakes can depress this cap.`
         }),
         increases: [
@@ -537,10 +546,12 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
         statusBadge: isHighCoffee
           ? t('hudInfo.caffeineSprint', { defaultValue: 'Sprint Ready' })
           : (buf > 0
-          ? t('hudInfo.caffeineShield', { defaultValue: `Shield +${buf}` })
+          ? t('hudInfo.caffeineShield', { buffer: buf, defaultValue: `Shield +${buf}` })
           : undefined),
         statusColor: buf > 0 ? '#2ecc71' : undefined,
-        description: t('hudInfo.caffeineDesc', {
+        description: t(isHighCoffee ? 'hudInfo.caffeineDescSprint' : 'hudInfo.caffeineDescMore', {
+          cups,
+          buffer: buf,
           defaultValue: `Cups this week: ${cups} | Mistake Buffer: +${buf}/10.${isHighCoffee ? ' High coffee intake achieved: Special Weekend Sprint unlocked!' : ' Drink 2+ cups to unlock a Special Weekend Sprint.'}`
         }),
         maxExplanation: t('hudInfo.caffeineMax', {
@@ -576,6 +587,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Classic stress buffer metric. Falling below the safety threshold forces emergency medical care and hospital expenses.'
         }),
         maxExplanation: t('hudInfo.relaxationMax', {
+          max: relaxationMax,
           defaultValue: `Max relaxation is ${relaxationMax}.`
         }),
         increases: [
@@ -606,6 +618,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Your financial milestone toward winning the game. Reflects liquid assets, net worth, savings, and investments.'
         }),
         maxExplanation: t('hudInfo.wealthMax', {
+          target: targetWealth,
           defaultValue: `Target: Reach ${targetWealth} wealth points to complete this victory goal.`
         }),
         increases: [
@@ -635,6 +648,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Your personal satisfaction and quality of life milestone toward victory.'
         }),
         maxExplanation: t('hudInfo.happinessMax', {
+          target: targetHappiness,
           defaultValue: `Target: Reach ${targetHappiness} happiness points to complete this victory goal.`
         }),
         increases: [
@@ -664,6 +678,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Your academic attainment goal. Earn certificates and diplomas from Hi-Tech University to fulfill this milestone.'
         }),
         maxExplanation: t('hudInfo.educationMax', {
+          target: targetEducation,
           defaultValue: `Target: Complete ${targetEducation} degree milestones to satisfy this victory condition.`
         }),
         increases: [
@@ -701,12 +716,17 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
         maxExplanation: isTiered
           ? (currentJob
               ? t('hudInfo.careerTieredMax', {
+                  tier,
+                  cap: tierCap,
+                  target: targetCareer,
                   defaultValue: `Current Job: Tier ${tier}/5 (Max ${tierCap} pts). Target: ${targetCareer} career points.`
                 })
               : t('hudInfo.careerTieredUnemployed', {
+                  target: targetCareer,
                   defaultValue: `Unemployed (0 pts). Target: ${targetCareer} career points.`
                 }))
           : t('hudInfo.careerMax', {
+              target: targetCareer,
               defaultValue: `Target: Reach ${targetCareer} career points to complete this victory goal.`
             }),
         increases: isTiered
@@ -741,6 +761,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Measures your living conditions, apartment prestige, durables, curios, and high-society Social standing.'
         }),
         maxExplanation: t('hudInfo.lifestyleMax', {
+          target: targetLifestyle,
           defaultValue: `Target: ${targetLifestyle} lifestyle points.`
         }),
         increases: [
@@ -771,6 +792,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Harmonic balance between Physical condition and Mental condition in advanced rules.'
         }),
         maxExplanation: t('hudInfo.wellbeingMax', {
+          target: targetWellbeing,
           defaultValue: `Target: Reach ${targetWellbeing} wellbeing points. Both Physical and Mental health must be nurtured; if either drops, your wellbeing suffers.`
         }),
         increases: [
@@ -799,6 +821,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
           defaultValue: 'Overall progress toward winning the game across all assigned goal categories. Reach 100% to trigger victory!'
         }),
         maxExplanation: t('hudInfo.victoryMax', {
+          goals: winConditions.map(w => t(`dashboard.${w.stat}`, { defaultValue: w.label })).join(', '),
           defaultValue: `Aggregated from your progress in all assigned win conditions (${winConditions.map(w => w.label).join(', ')}).`
         }),
         increases: [
