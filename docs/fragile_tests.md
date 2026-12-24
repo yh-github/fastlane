@@ -6,14 +6,14 @@ This registry tracks fragile pieces of code and tests in the codebase. Its purpo
 
 ## 1. The Tiered Testing Methodology
 
-To prevent redundant full test runs (which take ~27 seconds each) while maintaining complete code safety:
+To prevent redundant full test runs (which take minutes) while maintaining complete code safety:
 
 | Tier | Command | Runtime | When to Run | Purpose |
 |---|---|---|---|---|
 | **Tier 0** | `git status` | ~0.05s | At start of any sequential task | If working tree is clean and previous task passed, **skip baseline tests**. |
 | **Tier 1 (Inner Loop)** | `npx vitest run <file>.test.ts` or `npx vitest related <file.ts> --run` | **~0.5s - 1.5s** | During active code edits | Rapid feedback on the code directly being changed. |
-| **Tier 2 (Unit Suite)** | `npm run test:unit` | **~10s** | Before completing a multi-file task | Validates all 48 vitest test files across the engine and UI without e2e overhead. |
-| **Tier 3 (Delivery Gate)** | `npm test` | **~27s** | Only once before final delivery/commit | Full sanity gate: `tsc --noEmit`, `vite build`, `vitest run`, and Playwright E2E. |
+| **Tier 2 (Unit Suite)** | `npm run test:unit` | **~75s** | Before completing a multi-file task | Validates all vitest test files across the engine and UI without e2e overhead. |
+| **Tier 3 (Delivery Gate)** | `npm run test:all` | **~3 min** | Only once before final delivery/commit | Full sanity gate: `tsc --noEmit`, `vite build`, `vitest run`, and Playwright E2E. |
 
 ---
 
@@ -53,12 +53,12 @@ The following tests are sensitive to changes in specific areas. Check this table
 - **Why It's Fragile**:
   - Adding a translation key with a parameter in code without defining both English and Hebrew keys or passing missing parameters will trigger an instant failure.
 - **Triage & Handling**:
-  - Always update `public/locales/en.json` and `public/locales/he.json` together.
+  - Always update `src/locales/en.json` and `src/locales/he.json` together.
   - Test with `npx vitest run src/locales/translationInterpolation.test.tsx`.
 
 ### D. Campaign Referential & Structural Integrity
 - **File**: [`tests/campaignIntegrity.test.ts`](file:///home/yoavh/code/antigravity/fastlane/tests/campaignIntegrity.test.ts)
-- **Mechanism**: Loads all 4 campaigns (`1990_classic_floppy`, `1990_classic_cdrom`, `qol_improved`, `advanced`) and runs:
+- **Mechanism**: Loads all campaigns and runs:
   - Bidirectional map connectivity & BFS shortest-path graph reachability
   - Foreign key checks for housing &rarr; `homeNodeId`, jobs &rarr; building IDs, store inventory &rarr; item IDs
   - Education prerequisite DAG cycle detection
@@ -69,7 +69,7 @@ The following tests are sensitive to changes in specific areas. Check this table
 
 ### E. Domain State Invariant Fuzzing
 - **File**: [`tests/stateInvariantsFuzz.test.ts`](file:///home/yoavh/code/antigravity/fastlane/tests/stateInvariantsFuzz.test.ts)
-- **Mechanism**: Simulates 20 turns of autonomous AI gameplay + 12 turns of randomized fuzzing across all 4 campaigns, checking:
+- **Mechanism**: Simulates 20 turns of autonomous AI gameplay + 12 turns of randomized fuzzing across the campaigns, checking:
   - No `NaN` in any stat or money balance
   - Hours remaining bounded \([0, \text{hoursPerTurn}]\)
   - Financials (savings, loan, rent debt) \(\ge 0\)

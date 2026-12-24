@@ -1,5 +1,5 @@
-/// <reference types="vitest" />
-import { defineConfig, type Plugin } from 'vite';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { execSync } from 'child_process';
 import crypto from 'crypto';
@@ -131,13 +131,27 @@ export default defineConfig({
       },
     },
   },
-  // @ts-ignore
   test: {
     globals: true,
-    exclude: ['tests/e2e/**', 'node_modules/**'],
-    environmentMatchGlobs: [
-      ['**/*.test.tsx', 'jsdom']
+    setupFiles: ['./src/setupTests.ts'],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'engine',
+          environment: 'node',
+          include: ['{src,tests}/**/*.test.ts'],
+          exclude: ['tests/e2e/**'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'views',
+          environment: 'jsdom',
+          include: ['{src,tests}/**/*.test.tsx'],
+        },
+      },
     ],
-    setupFiles: ['./src/setupTests.ts']
-  }
+  },
 });

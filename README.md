@@ -57,12 +57,19 @@ Campaigns are organized into two families (registered in [`public/campaigns/camp
 | `public/campaigns/` | Campaign JSON bundles (`1990_classic_floppy`, `1990_classic_cdrom`, `qol_improved`, `advanced`, `advanced_2000`, `scrubs`) |
 | `docs/` | Game Design Documents and Developer Code Guide |
 
-## Sprint Roadmap
+## Status
 
-1. **Sprint 1 (Current):** Engine loop — JSON parsing, time progression, stat decay/growth
-2. **Sprint 2:** PixiJS map rendering, pathfinding, click-to-move
-3. **Sprint 3:** Full game flow — job system, education, shopping, events
-4. **Sprint 4:** Polish — UI, animations, sound, win conditions
+All campaigns are playable from start to finish, alone or with up to four players, in English and Hebrew, and the game can be installed as an app that works offline. Ideas for later are in [`docs/ideas.md`](./docs/ideas.md).
+
+## Checks
+
+```bash
+npm run lint
+npm run test:unit
+npm run test:e2e     # needs: npx playwright install chromium
+```
+
+GitHub Actions runs the same checks for `master` and for every pull request ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
 ## License
 

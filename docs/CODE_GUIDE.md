@@ -66,7 +66,7 @@ The project enforces a strict boundary between **Engine Logic**, **Campaign Data
 
 ### Core Design Rules
 1. **Immutable State**: State is never mutated in place. All reducers and engine functions take current state and return a new state object.
-2. **Data-Driven Logic**: Base prices, job requirements, degree requirements, map coordinates, and items reside in JSON files under `campaigns/classic_1990/` (or future campaign variants), not hardcoded in TypeScript.
+2. **Data-Driven Logic**: Base prices, job requirements, degree requirements, map coordinates, and items reside in JSON files under `campaigns/1990_classic_floppy/` (or future campaign variants), not hardcoded in TypeScript.
 3. **Deterministic Randomness**: All random decisions use the `Random` class with seed state preserved in `GameState.rngState` and recorded in `ReplayContext`.
 4. **One Source of Outcomes**: Every action, from people, AI players and replays, goes through `processControllerAction` in `src/engine/gameController.ts`. The hook animates what the engine returns and never works out results itself. `src/hooks/guiParity.test.ts` checks this.
 5. **Prices Come From the Engine**: Actions say *what* is bought, never at which price. Views show the same `src/engine/quotes.ts` functions that the action handlers charge.
@@ -120,27 +120,27 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
 
 | Game Concept / Mechanic | Engine Logic | UI Component | Data / Config |
 | :--- | :--- | :--- | :--- |
-| **Job Application / Hiring / Wages** | `src/engine/actions/jobActions.ts`<br>`src/engine/jobEngine.ts` | `src/ui/buildings/JobBoard.tsx` | `campaigns/classic_1990/jobs.json` |
+| **Job Application / Hiring / Wages** | `src/engine/actions/jobActions.ts`<br>`src/engine/jobEngine.ts` | `src/ui/buildings/JobBoard.tsx` | `campaigns/1990_classic_floppy/jobs.json` |
 | **Work Shifts / Raises / Overtime** | `src/engine/actions/jobActions.ts` | `src/ui/buildings/JobBoard.tsx` (WorkStation) | `config.json` (`timeRules`) |
-| **Education / Classes / Degrees** | `src/engine/actions/educationActions.ts`<br>`src/engine/educationEngine.ts` | `src/ui/buildings/UniversityRegistry.tsx` | `campaigns/classic_1990/education.json` |
-| **Housing / Rent / Eviction / Moving** | `src/engine/actions/housingActions.ts`<br>`src/engine/turn/housingAndLoanPhase.ts` | `src/ui/buildings/RentOffice.tsx` | `campaigns/classic_1990/housing.json` |
+| **Education / Classes / Degrees** | `src/engine/actions/educationActions.ts`<br>`src/engine/educationEngine.ts` | `src/ui/buildings/UniversityRegistry.tsx` | `campaigns/1990_classic_floppy/education.json` |
+| **Housing / Rent / Eviction / Moving** | `src/engine/actions/housingActions.ts`<br>`src/engine/turn/housingAndLoanPhase.ts` | `src/ui/buildings/RentOffice.tsx` | `campaigns/1990_classic_floppy/housing.json` |
 | **Home Activities (Relax / Clean / Social)** | `src/engine/actions/homeActions.ts` | `src/ui/buildings/HomeRelax.tsx` | `config.json` (`statRules`) |
-| **Shopping / Purchasing Items** | `src/engine/actions/shoppingActions.ts`<br>`src/engine/shoppingEngine.ts` | `src/ui/buildings/StoreFront.tsx` | `campaigns/classic_1990/items.json` |
-| **Space Limits (Appliance/Book caps)** | `src/engine/spaceCapping.ts` | `src/ui/buildings/StoreFront.tsx` | `campaigns/classic_1990/housing.json` |
+| **Shopping / Purchasing Items** | `src/engine/actions/shoppingActions.ts`<br>`src/engine/shoppingEngine.ts` | `src/ui/buildings/StoreFront.tsx` | `campaigns/1990_classic_floppy/items.json` |
+| **Space Limits (Appliance/Book caps)** | `src/engine/math/housingMath.ts`<br>`src/engine/shoppingEngine.ts` | `src/ui/buildings/StoreFront.tsx` | `campaigns/1990_classic_floppy/housing.json` |
 | **Food Storage / Spoilage / Starvation** | `src/engine/turn/healthAndFoodPhase.ts`<br>`src/engine/eventEngine.ts` | `src/ui/Dashboard.tsx` | `config.json` (`timeRules.starvationPenalty`) |
-| **Clothing Durability & Decay** | `src/engine/clothingDecay.ts`<br>`src/engine/turn/housingAndLoanPhase.ts` | `src/ui/buildings/HomeRelax.tsx`<br>`src/ui/InventoryModal.tsx` | `config.json` (`statRules`) |
-| **Banking (Savings / Loans / T-Bills)** | `src/engine/actions/financeActions.ts` | `src/ui/buildings/BankInterface.tsx` | `campaigns/classic_1990/stocks.json` |
-| **Stock Market (Buy/Sell/Dividends)** | `src/engine/actions/financeActions.ts`<br>`src/engine/economyEngine.ts` | `src/ui/buildings/BankInterface.tsx` | `campaigns/classic_1990/stocks.json` |
+| **Clothing Durability & Decay** | `src/engine/turn/housingAndLoanPhase.ts` | `src/ui/buildings/HomeRelax.tsx`<br>`src/ui/InventoryModal.tsx` | `config.json` (`statRules`) |
+| **Banking (Savings / Loans / T-Bills)** | `src/engine/actions/financeActions.ts` | `src/ui/buildings/BankInterface.tsx` | `campaigns/1990_classic_floppy/stocks.json` |
+| **Stock Market (Buy/Sell/Dividends)** | `src/engine/actions/financeActions.ts`<br>`src/engine/economyEngine.ts` | `src/ui/buildings/BankInterface.tsx` | `campaigns/1990_classic_floppy/stocks.json` |
 | **Pawn Shop (Pawn / Redeem / Forfeit)** | `src/engine/actions/pawnActions.ts`<br>`src/engine/turn/pawnTurnPhase.ts` | `src/ui/buildings/PawnShop.tsx` | `config.json` |
 | **Health, Doctor Visits, Physical/Mental** | `src/engine/turn/healthAndFoodPhase.ts`<br>`src/engine/statMath.ts` | `src/ui/Dashboard.tsx` | `config.json` (`statRules`) |
 | **Apartment Robbery (Wild Willy)** | `src/engine/eventEngine.ts`<br>`src/engine/turn/maintenanceAndDecayPhase.ts` | `src/ui/TurnEventsQueue.tsx` | `config.json` (`eventRules`) |
 | **Street Robbery (Map Interception)** | `src/engine/eventEngine.ts`<br>`src/hooks/useGameEngine.ts` | `src/ui/StreetRobberyModal.tsx`<br>`src/graphics/mapRenderer.ts` | `config.json` (`eventRules`) |
 | **Macroeconomy (Fluctuation, Crash, Boom)** | `src/engine/turn/economicTurnPhase.ts`<br>`src/engine/economyEngine.ts` | `src/ui/Dashboard.tsx` | `config.json` (`eventRules`) |
-| **Item Synergies & Passive Effects** | `src/engine/synergyEngine.ts` | `src/ui/Dashboard.tsx` | `campaigns/classic_1990/synergies.json` |
-| **Weekend Activities** | `src/engine/weekendEngine.ts` | `src/ui/WeekendScreen.tsx` | `campaigns/classic_1990/weekends.json` |
+| **Item Synergies & Passive Effects** | `src/engine/synergyEngine.ts` | `src/ui/Dashboard.tsx` | `campaigns/1990_classic_floppy/synergies.json` |
+| **Weekend Activities** | `src/engine/weekendEngine.ts` | `src/ui/WeekendScreen.tsx` | `campaigns/1990_classic_floppy/weekends.json` |
 | **Win Conditions & Scoring** | `src/engine/statMath.ts`<br>`src/engine/turn/maintenanceAndDecayPhase.ts` | `src/ui/GameOverScreen.tsx` | `config.json` (`winConditions`) |
 | **AI Opponent Decision Logic** | `src/engine/aiEngine.ts` | `src/hooks/useGameEngine.ts` (`runAiTurn`)<br>`src/hooks/gameEngine/aiPacing.ts` | Engine heuristics |
-| **Movement, Graph & Map Animation** | `src/engine/pathfinding.ts`<br>`src/engine/actions/movementActions.ts` | `src/ui/GameMap.tsx`<br>`src/graphics/mapRenderer.ts` | `campaigns/classic_1990/map.json` |
+| **Movement, Graph & Map Animation** | `src/engine/pathfinding.ts`<br>`src/engine/actions/movementActions.ts` | `src/ui/GameMap.tsx`<br>`src/graphics/mapRenderer.ts` | `campaigns/1990_classic_floppy/map.json` |
 | **Clerk NPC Dialogue & Avatars** | `src/ui/buildingModal/clerkDialogue.ts` | `src/ui/BuildingModal.tsx`<br>`src/ui/SpeechBubble.tsx` | `src/locales/en.json` (`clerkDialogs`) |
 
 ---
@@ -150,29 +150,29 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
   - `src/engine/actions/jobActions.ts`: Handles `apply` and `work` actions, wage calculations, raise checks, fatigue penalties.
   - `src/engine/jobEngine.ts`: Helper methods for checking job qualifications (`canApplyForJob`), promotion eligibility, experience/dependability bounds.
   - `src/ui/buildings/JobBoard.tsx`: Renders the Job Board listing available jobs, interview feedback modal, and the interactive WorkStation shift buttons.
-  - `campaigns/classic_1990/jobs.json`: Definitions of job titles, hourly wages, requirements (experience, dependability, degrees, dress code), and workplace node IDs.
+  - `campaigns/1990_classic_floppy/jobs.json`: Definitions of job titles, hourly wages, requirements (experience, dependability, degrees, dress code), and workplace node IDs.
 
 ### 3.2 Education, Studying & Degrees
 - **Files to Change**:
   - `src/engine/actions/educationActions.ts`: Handles `enroll` and `study` actions, study hour costs, lesson increments, degree completion triggers.
   - `src/engine/educationEngine.ts`: Qualification checks, tuition costs, degree stat boosts calculation (`degreeExpBoost`, `degreeDepBoost`).
   - `src/ui/buildings/UniversityRegistry.tsx`: Degree catalog, enrollment buttons, study progress bars, graduation modal.
-  - `campaigns/classic_1990/education.json`: Degree curriculum, lessons required, tuition costs, prerequisite degrees.
+  - `campaigns/1990_classic_floppy/education.json`: Degree curriculum, lessons required, tuition costs, prerequisite degrees.
 
 ### 3.3 Housing, Rent, Relocation & Eviction
 - **Files to Change**:
   - `src/engine/actions/housingActions.ts`: Handles `rent_transaction`, `move_apartment`, `pay_rent_advance`, `ask_rent_extension`.
   - `src/engine/turn/housingAndLoanPhase.ts`: Turn-start rent checks, 4-week lease cycle deductions, extension expiry, rent debt accumulation, and eviction triggers.
   - `src/ui/buildings/RentOffice.tsx`: Rent payment dialogs, landlord negotiations, apartment upgrade selections.
-  - `campaigns/classic_1990/housing.json`: Base rent prices, max appliance capacities, max book limits, robbery immunity flags (`isRobberyImmune`), home node positions.
+  - `campaigns/1990_classic_floppy/housing.json`: Base rent prices, max appliance capacities, max book limits, robbery immunity flags (`isRobberyImmune`), home node positions.
 
 ### 3.4 Shopping, Items, Food, Clothing & Storage Limits
 - **Files to Change**:
   - `src/engine/actions/shoppingActions.ts`: Handles `buy` actions for appliances, clothing, food, tickets, lottery.
-  - `src/engine/spaceCapping.ts`: Enforces housing inventory capacity limits (`canStoreItem`, `getStorageCapacity`).
+  - `src/engine/math/housingMath.ts`: Housing storage limits (`calcUsedSpace`, `calcHousingSpaceCap`).
   - `src/engine/turn/healthAndFoodPhase.ts`: Fresh food spoilage when exceeding refrigerator capacity, fast food consumption.
   - `src/ui/buildings/StoreFront.tsx`: Store inventory display, pricing with economic inflation, purchase confirmation.
-  - `campaigns/classic_1990/items.json`: Item categories (`appliance`, `clothes`, `food`, `ticket`, `book`), base prices, tags, lifestyle values.
+  - `campaigns/1990_classic_floppy/items.json`: Item categories (`appliance`, `clothes`, `food`, `ticket`, `book`), base prices, tags, lifestyle values.
 
 ### 3.5 Banking, Loans, Interest & Stock Portfolio
 - **Files to Change**:
@@ -180,7 +180,7 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
   - `src/engine/turn/housingAndLoanPhase.ts`: Loan payment deadline tracking (week 4 reminder, week 1 default penalties).
   - `src/engine/economyEngine.ts`: Stock price fluctuation based on economic trend, dividend payouts.
   - `src/ui/buildings/BankInterface.tsx`: Bank teller interface, loan application wizard, stock broker trading desk. Its dialogs and stock rows live in `src/ui/buildings/bank/`.
-  - `campaigns/classic_1990/stocks.json`: Stock definitions (T-Bills, Blue Chip, Penny Stocks, Volatility factors).
+  - `campaigns/1990_classic_floppy/stocks.json`: Stock definitions (T-Bills, Blue Chip, Penny Stocks, Volatility factors).
 
 ### 3.6 Pawn Shop & Forfeiture System
 - **Files to Change**:
@@ -238,7 +238,7 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
   - `src/engine/pathfinding.ts`: `buildAdjacencyMap`, `findShortestPath` (BFS-based shortest route between nodes).
   - `src/graphics/mapRenderer.ts`: PixiJS rendering of player tokens, walking path interpolation (`animatePlayerPath`), pulse highlights.
   - `src/ui/GameMap.tsx`: React wrapper for the PixiJS canvas.
-  - `campaigns/classic_1990/map.json`: Node coordinates, connections/edges, building placement IDs.
+  - `campaigns/1990_classic_floppy/map.json`: Node coordinates, connections/edges, building placement IDs.
 
 ### 3.14 UI Components, Building Dialogs & Clerk NPC Dialogue
 - **Files to Change**:
@@ -269,7 +269,7 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
   - `src/engine/sierraRules.ts`: Behaviour of the 1990 scripts that only the two replica campaigns follow (`exactSierraRules`). See `docs/authentic_rules_review.md`.
   - `src/engine/displaySettings.ts`: The display half of a campaign's `gameRules`. To add a setting, add it here, give it a storage key in `src/hooks/useDisplaySettings.ts` and a row in `src/ui/settings/settingItems.ts`.
   - `src/engine/stateFactories.ts`: Default player and game state initializers.
-  - `campaigns/classic_1990/config.json`: Campaign metadata, time rules, stat rules, event rules.
+  - `campaigns/1990_classic_floppy/config.json`: Campaign metadata, time rules, stat rules, event rules.
 
 ---
 
@@ -286,7 +286,7 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
 6. **Add Unit Tests**: Write unit tests in `src/engine/gameReducer.test.ts`.
 
 ### Recipe B: Adding a New Building or Interactive Station
-1. **Add Building to Campaign**: Add the building entry to `campaigns/classic_1990/buildings.json` and associate a map node in `map.json`.
+1. **Add Building to Campaign**: Add the building entry to `campaigns/1990_classic_floppy/buildings.json` and associate a map node in `map.json`.
 2. **Create UI Component**: Create `src/ui/buildings/NewBuildingInterface.tsx` implementing `InteractionProps`.
 3. **Export from Barrel**: Export it from `src/ui/buildings/index.ts`.
 4. **Add to Modal Switch**: Add the rendering case in `src/ui/BuildingModal.tsx` (`renderBuildingServices`).
@@ -295,8 +295,8 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
    - Add clerk dialogue keys in `src/locales/en.json` under `clerkDialogs.<building_id>`.
 
 ### Recipe C: Adding a New Item, Appliance, or Synergy
-1. **Add Item Definition**: Add the item to `campaigns/classic_1990/items.json` with appropriate `category`, `basePrice`, `lifestyleValue`, and `effects`.
-2. **Add Synergy (Optional)**: If item participates in a set bonus, define it in `campaigns/classic_1990/synergies.json`.
+1. **Add Item Definition**: Add the item to `campaigns/1990_classic_floppy/items.json` with appropriate `category`, `basePrice`, `lifestyleValue`, and `effects`.
+2. **Add Synergy (Optional)**: If item participates in a set bonus, define it in `campaigns/1990_classic_floppy/synergies.json`.
 3. **Verify Passive Calculations**: If introducing new effect types, handle them in `src/engine/synergyEngine.ts` (`recalculatePlayerEffects` or `collectItemEffects`).
 4. **Add Translation**: Add item name and description to `src/locales/en.json` under `item.<item_id>`.
 
