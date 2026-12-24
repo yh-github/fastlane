@@ -9,6 +9,7 @@ import {
   determineNewspaperMover,
   generatePredictiveStockTip
 } from '../economyEngine';
+import { pickSierraHeadline } from '../sierraRules';
 import type { EconomicTurnResult } from './types';
 
 export function processEconomicTurnPhase(
@@ -245,7 +246,9 @@ export function processEconomicTurnPhase(
   const newEconomy = Math.max(minReading, newSim.goods.reading - 100);
   const newTrend = newSim.goods.index;
 
-  if (!currentHeadline) {
+  if (!currentHeadline && state.rules.exactSierraRules) {
+    currentHeadline = pickSierraHeadline(newSim, rng, replay);
+  } else if (!currentHeadline) {
     const mover = !state.rules.predictiveNewspaperStockTips ? determineNewspaperMover(newSim) : null;
     if (mover) {
       currentHeadline = { key: mover.moverKey };

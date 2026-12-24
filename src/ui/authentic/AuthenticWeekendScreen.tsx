@@ -3,6 +3,8 @@ import type { PlayerState, GameRules, StatModification } from '../../engine/game
 import { useTranslation } from 'react-i18next';
 import { StatModifierPills } from '../StatModifierPills';
 import { WeekendBreakdownModal } from '../WeekendBreakdownModal';
+import { AuthenticButton } from './AuthenticWindow';
+import { SIERRA_TEXT } from './sierraStyle';
 
 interface AuthenticWeekendScreenProps {
   player: PlayerState;
@@ -235,7 +237,8 @@ export function AuthenticWeekendScreen({
       }}
     >
       <div
-        className="weekend-player-summary authentic-weekend-viewport"
+        dir="ltr"
+        className="sierra-window authentic-weekend-viewport"
         data-testid="weekend-summary-card"
         style={{
           position: 'relative',
@@ -247,21 +250,11 @@ export function AuthenticWeekendScreen({
           backgroundSize: '183px 112px',
           backgroundRepeat: 'no-repeat',
           imageRendering: 'pixelated',
-          fontFamily: "'Courier New', monospace",
-          color: '#1a1e24',
+          ...SIERRA_TEXT.notice,
+          color: '#000',
         }}
       >
-        {/* Help & Close buttons at top right */}
-        <div
-          style={{
-            position: 'absolute',
-            top: '3px',
-            right: '4px',
-            display: 'flex',
-            gap: '3px',
-            zIndex: 10,
-          }}
-        >
+        {isHelpfulUI && (
           <button
             type="button"
             data-testid="weekend-breakdown-help-btn"
@@ -269,96 +262,16 @@ export function AuthenticWeekendScreen({
             title={t('weekendScreen.helpTooltip', { defaultValue: 'Stat Breakdown' })}
             aria-label={t('weekendScreen.helpTooltip', { defaultValue: 'Stat Breakdown' })}
             style={{
-              width: '10px',
-              height: '8px',
-              lineHeight: '7px',
-              fontSize: '6px',
-              fontWeight: 'bold',
-              padding: 0,
-              backgroundColor: '#d8c4a0',
-              border: '1px solid #5a3c1e',
-              borderRadius: '1px',
-              cursor: 'pointer',
-              color: '#301808',
+              ...SIERRA_TEXT.notice, position: 'absolute', left: '168px', top: '35px', width: '10px', height: '11px', padding: 0,
+              border: '1px solid #000', background: '#287850', color: '#a0f8e0', cursor: 'pointer', zIndex: 10,
             }}
           >
             ?
           </button>
-          <button
-            type="button"
-            data-testid="weekend-close-btn"
-            onClick={onStartWeek}
-            title={t('weekendScreen.close', { defaultValue: 'Close' })}
-            aria-label={t('weekendScreen.close', { defaultValue: 'Close' })}
-            style={{
-              width: '10px',
-              height: '8px',
-              lineHeight: '7px',
-              fontSize: '6px',
-              fontWeight: 'bold',
-              padding: 0,
-              backgroundColor: '#d8c4a0',
-              border: '1px solid #5a3c1e',
-              borderRadius: '1px',
-              cursor: 'pointer',
-              color: '#301808',
-            }}
-          >
-            &times;
-          </button>
-        </div>
-
-        {/* Player Name Display (Sierra SCI Display call 1 at x=13, y=35) */}
-        <div
-          style={{
-            position: 'absolute',
-            left: '13px',
-            top: '26px',
-            fontSize: '8px',
-            fontWeight: 'bold',
-            color: '#10223a',
-            letterSpacing: '0.2px',
-          }}
-        >
-          {player.name}
-        </div>
-
-        {/* Weekend Fluff Narrative (Sierra SCI Display call 2 at x=13, y=47) */}
-        {player.weekendResult ? (
-          <div
-            style={{
-              position: 'absolute',
-              left: '13px',
-              top: '38px',
-              width: '156px',
-              maxHeight: '44px',
-              fontSize: '6.5px',
-              lineHeight: '8.5px',
-              fontWeight: 'bold',
-              color: '#1a1e24',
-              overflow: 'hidden',
-              wordWrap: 'break-word',
-            }}
-          >
-            {eventFluff}
-          </div>
-        ) : (
-          <p
-            className="weekend-summary-empty"
-            style={{
-              position: 'absolute',
-              left: '13px',
-              top: '38px',
-              width: '156px',
-              fontSize: '6.5px',
-              lineHeight: '8.5px',
-              fontWeight: 'bold',
-              color: '#555',
-            }}
-          >
-            {t('weekendScreen.nothingSpecial', { defaultValue: 'You stayed home and did absolutely nothing this weekend.' })}
-          </p>
         )}
+
+        <div style={{ position: 'absolute', left: '13px', top: '35px' }}>{player.name}</div>
+        <div style={{ position: 'absolute', left: '13px', top: '47px', width: '155px' }}>{eventFluff}</div>
 
         {/* Stat Modifiers / Helpful UI Pills */}
         {isHelpfulUI && rawModifications.length > 0 && (
@@ -382,18 +295,8 @@ export function AuthenticWeekendScreen({
           </div>
         )}
 
-        {/* Spending Cost Text (Sierra SCI Display call 3: "You spent $%d.") */}
         {cost > 0 && (
-          <div
-            style={{
-              position: 'absolute',
-              left: '13px',
-              top: isHelpfulUI && rawModifications.length > 0 ? '75px' : '84px',
-              fontSize: '6.5px',
-              fontWeight: 'bold',
-              color: '#8b0000',
-            }}
-          >
+          <div style={{ position: 'absolute', left: '59px', top: '100px', whiteSpace: 'pre' }}>
             {`You spent $${cost}.`}
           </div>
         )}
@@ -405,10 +308,7 @@ export function AuthenticWeekendScreen({
             style={{
               position: 'absolute',
               left: '13px',
-              bottom: '10px',
-              fontSize: '6.5px',
-              fontWeight: 'bold',
-              color: '#2d4b1f',
+              top: '73px',
               display: 'flex',
               alignItems: 'center',
               gap: '2px',
@@ -420,37 +320,7 @@ export function AuthenticWeekendScreen({
           </div>
         )}
 
-        {/* Sierra SCI Done Button (view.250 at nsLeft $8f=143, nsTop $6c=108 -> top: 101px) */}
-        <button
-          type="button"
-          data-testid="weekend-start-week-btn"
-          onClick={onStartWeek}
-          style={{
-            position: 'absolute',
-            left: '143px',
-            top: '101px',
-            width: '30px',
-            height: '7px',
-            padding: 0,
-            border: 'none',
-            background: 'transparent',
-            cursor: 'pointer',
-            outline: 'none',
-            imageRendering: 'pixelated',
-          }}
-          aria-label={t('weekendScreen.startWeek', { turn })}
-        >
-          <img
-            src="/assets/authentic/weekend/buttons/done.png"
-            alt="Done"
-            style={{
-              width: '30px',
-              height: '7px',
-              display: 'block',
-              imageRendering: 'pixelated',
-            }}
-          />
-        </button>
+        <AuthenticButton testId="weekend-start-week-btn" name="done" left={143} onClick={onStartWeek} label={t('weekendScreen.startWeek', { turn })} />
       </div>
 
       {showBreakdownModal && (

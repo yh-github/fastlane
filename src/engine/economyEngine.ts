@@ -101,6 +101,7 @@ export function calcSectorPrice(basePrice: number, reading: number, economyRules
  * @param economicIndex The current economic index
  * @param turn The current turn
  * @param economySimulation Optional authentic multi-sector simulation state
+ * @param rules Optional game rules: `exactSierraRules` also takes off unpaid rent, as script 1 does
  * @returns Total liquid assets in dollars
  */
 export function calcLiquidAssets(
@@ -108,10 +109,12 @@ export function calcLiquidAssets(
   campaign: CampaignBundle | undefined,
   economicIndex: number,
   turn: number,
-  economySimulation?: EconomySimulationState
+  economySimulation?: EconomySimulationState,
+  rules?: Partial<GameRules>
 ): number {
   let assets = player.money + player.bankSavings;
   assets -= (player.loanDebt || 0);
+  if (rules?.exactSierraRules) assets -= (player.rentDebt || 0);
 
   assets += (player.inventory.stocks.tBills || 0) * 100;
 
@@ -359,16 +362,18 @@ export interface CommodityMoverResult {
  *   Tracks sector with lowest index (loser) and highest index (gainer).
  *   If |loser.index| > |gainer.index| and |loser.index| >= 2, reports negative headline.
  *   Else if |gainer.index| >= 2, reports positive headline.
+ * Between equal movers the first in Sierra's order wins.
  */
 export function determineNewspaperMover(sim: EconomySimulationState): CommodityMoverResult | null {
   const sectors: Array<{ key: string; sector: SectorState; upKey: string; downKey: string }> = [
+    { key: 'main', sector: sim.main, upKey: 'newspaper.stocks.economy_up', downKey: 'newspaper.stocks.economy_down' },
+    { key: 'investments', sector: sim.investments, upKey: 'newspaper.stocks.investments_up', downKey: 'newspaper.stocks.investments_down' },
+    { key: 'goods', sector: sim.goods, upKey: 'newspaper.stocks.economy_up', downKey: 'newspaper.stocks.economy_down' },
     { key: 'gold', sector: sim.stocks.gold, upKey: 'newspaper.stocks.gold_up', downKey: 'newspaper.stocks.gold_down' },
     { key: 'silver', sector: sim.stocks.silver, upKey: 'newspaper.stocks.silver_up', downKey: 'newspaper.stocks.silver_down' },
     { key: 'pork', sector: sim.stocks.pork, upKey: 'newspaper.stocks.pork_up', downKey: 'newspaper.stocks.pork_down' },
     { key: 'blue_chip', sector: sim.stocks.blueChip, upKey: 'newspaper.stocks.blue_chip_up', downKey: 'newspaper.stocks.blue_chip_down' },
     { key: 'penny_stocks', sector: sim.stocks.penny, upKey: 'newspaper.stocks.penny_up', downKey: 'newspaper.stocks.penny_down' },
-    { key: 'investments', sector: sim.investments, upKey: 'newspaper.stocks.investments_up', downKey: 'newspaper.stocks.investments_down' },
-    { key: 'goods', sector: sim.goods, upKey: 'newspaper.stocks.economy_up', downKey: 'newspaper.stocks.economy_down' },
   ];
 
   let loser = sectors[0];

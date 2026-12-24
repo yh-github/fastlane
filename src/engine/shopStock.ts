@@ -7,6 +7,7 @@
 import { type BuildingDef, type CampaignBundle, type ItemDef, getCampaignShopItemIds } from './dataLoader';
 import type { GameState } from './gameState';
 import { CURIO_CATALOG } from './curioCatalog';
+import { calcDurableHappiness, isDurable } from './shoppingEngine';
 
 /** The seed that decides each week's shop displays. */
 export function getShopSeed(state: Pick<GameState, 'gameSeed' | 'rngState'>): number | undefined {
@@ -107,10 +108,10 @@ export function getAvailableItemsForBuilding(
     .map(inv => {
       const baseItem = campaign.items.find(i => i.id === inv.itemId);
       if (!baseItem) return null;
-      let happinessBonus = inv.happinessBonusOverride ?? baseItem.happinessBonus;
-      if (baseItem.id === 'microwave' && inv.happinessBonusOverride === undefined) {
-        happinessBonus = building.id === 'socket_city' ? 2 : 1;
-      }
+      const listed = { ...baseItem, store: building.id, happinessBonus: inv.happinessBonusOverride ?? baseItem.happinessBonus };
+      const happinessBonus = isDurable(baseItem)
+        ? calcDurableHappiness(listed, campaign.config?.gameRules)
+        : listed.happinessBonus;
       return {
         ...baseItem,
         name: inv.nameOverride ?? baseItem.name,

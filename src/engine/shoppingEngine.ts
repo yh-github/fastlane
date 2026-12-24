@@ -5,6 +5,7 @@ import { applyMentalChange, applyMoraleEffect } from './statEffects';
 import { calcUsedSpace, calcHousingSpaceCap } from './statMath';
 import { addApplianceCardToDeck } from './weekendEngine';
 import { spendHours, canAffordAction } from './timeManager';
+import { SIERRA_TICKET_WEEKS } from './sierraRules';
 
 import type { FastFoodEatMode } from './actions/types';
 
@@ -23,6 +24,37 @@ export function supportsFastFoodCards(item: ItemDef, rules?: Partial<GameRules>)
   return item.category === 'food' && item.subcategory === 'fast_food' && Boolean(rules?.usePhysicalMentalConditions);
 }
 
+/** Appliances and books: what a player buys once and keeps. */
+export function isDurable(item: Pick<ItemDef, 'category'>): boolean {
+  return item.category === 'appliance' || item.category === 'book';
+}
+
+/** Worth +2 at Socket City instead of the +1 of Z-Mart, like the microwave (scripts 208 and 211). */
+const CHEERIER_WHEN_NEW = ['color_tv', 'vcr', 'stereo'];
+
+/**
+ * Happiness for buying an appliance or a book. The scripts mean to reward only the
+ * first of a kind, but look for one after adding the new one, so the reward never
+ * comes. The replicas keep that; QoL Improved pays it as intended. Where mental
+ * condition replaces happiness, only the microwave is limited to the first.
+ */
+export function calcDurableHappiness(
+  item: ItemDef,
+  rules?: Partial<GameRules>,
+  player?: Pick<PlayerState, 'inventory'>
+): number {
+  if (rules?.exactSierraRules && !rules.fixSierraBugs) return 0;
+
+  const isMicrowave = item.id === 'microwave';
+  const tracksHappiness = !rules?.usePhysicalMentalConditions;
+  if (!isMicrowave && !tracksHappiness) return item.happinessBonus || 0;
+
+  const isOwned = player?.inventory.appliances?.some(a => a.id === item.id) || player?.inventory.books?.includes(item.id);
+  if (isOwned) return 0;
+  if (item.store === 'socket_city' && (isMicrowave || CHEERIER_WHEN_NEW.includes(item.id))) return 2;
+  return item.happinessBonus || (isMicrowave ? 1 : 0);
+}
+
 export function buyItem(
   player: PlayerState,
   item: ItemDef,
@@ -36,7 +68,8 @@ export function buyItem(
     return { updated: player, success: false, message: { key: 'action.error.notEnoughMoney' } };
   }
 
-  if (item.id === 'computer' && player.inventory.appliances.some(a => a.id === 'computer')) {
+  const isExact = Boolean(rules?.exactSierraRules);
+  if (!isExact && item.id === 'computer' && player.inventory.appliances.some(a => a.id === 'computer')) {
     return { updated: player, success: false, message: { key: 'action.error.alreadyOwnComputer' } };
   }
 
@@ -97,13 +130,8 @@ export function buyItem(
   let mentalBonus = item.mentalBonus || 0;
   let newTurnFlags = { ...player.turnFlags };
 
-  if (item.id === 'microwave') {
-    const alreadyOwnsMicrowave = player.inventory.appliances?.some(a => a.id === 'microwave');
-    if (alreadyOwnsMicrowave) {
-      happinessBonus = 0;
-    } else {
-      happinessBonus = item.store === 'socket_city' ? 2 : (item.happinessBonus || 1);
-    }
+  if (isDurable(item)) {
+    happinessBonus = calcDurableHappiness(item, rules, player);
   } else if (item.id === 'dress_clothes') {
     happinessBonus = item.store === 'qt_clothing' ? 1 : (item.store === 'z_mart' ? 0 : (item.happinessBonus || 0));
   } else if (item.id === 'lottery_tickets') {
@@ -154,7 +182,7 @@ export function buyItem(
       happinessBonus = 0;
       mentalBonus = 0;
     }
-  } else if (item.category === 'junk' && (item.id === 'colas' || item.id === 'shakes')) {
+  } else if (item.category === 'junk' && (item.id === 'colas' || item.id === 'shakes' || (isExact && (item.id === 'cola' || item.id === 'shake')))) {
     if (!player.turnFlags?.drinkHappinessGranted) {
       newTurnFlags.drinkHappinessGranted = true;
     } else {
@@ -173,6 +201,10 @@ export function buyItem(
         happinessBonus = 0;
         mentalBonus = 0;
       }
+    } else if (isExact) {
+      const enjoyed = player.turnFlags?.ticketKindsEnjoyed ?? [];
+      if (enjoyed.includes(item.id)) happinessBonus = 0;
+      else newTurnFlags.ticketKindsEnjoyed = [...enjoyed, item.id];
     } else {
       if (!player.turnFlags?.ticketHappinessGranted) {
         newTurnFlags.ticketHappinessGranted = true;
@@ -305,6 +337,7 @@ export function buyItem(
       if (rules?.autoEquipBestClothes) {
         updated.inventory.selectedClothes = bestAvailableClothes(updated.inventory);
       }
+      if (isExact) updated.nakedTurns = 0;
       break;
     case 'appliance': {
       const source = (item.store as 'socket_city' | 'z_mart' | 'pawnshop') || 'z_mart';
@@ -346,17 +379,19 @@ export function buyItem(
         updated.turnFlags = { ...updated.turnFlags, bookSetCompletedThisTurn: true };
       }
       break;
-    case 'ticket':
+    case 'ticket': {
+      const added = isExact ? SIERRA_TICKET_WEEKS : 1;
       if (item.id === 'lottery_tickets') {
         updated.inventory.lotteryTickets += 10 * quantity;
       } else if (item.id === 'baseball_tickets') {
-        updated.inventory.tickets = { ...updated.inventory.tickets, baseball: updated.inventory.tickets.baseball + 1 };
+        updated.inventory.tickets = { ...updated.inventory.tickets, baseball: updated.inventory.tickets.baseball + added };
       } else if (item.id === 'theatre_tickets') {
-        updated.inventory.tickets = { ...updated.inventory.tickets, theatre: updated.inventory.tickets.theatre + 1 };
+        updated.inventory.tickets = { ...updated.inventory.tickets, theatre: updated.inventory.tickets.theatre + added };
       } else if (item.id === 'concert_tickets') {
-        updated.inventory.tickets = { ...updated.inventory.tickets, concert: updated.inventory.tickets.concert + 1 };
+        updated.inventory.tickets = { ...updated.inventory.tickets, concert: updated.inventory.tickets.concert + added };
       }
       break;
+    }
     case 'junk':
       if (item.id === 'knick_knack') {
         updated.inventory.uninspectedKnickKnacks = (updated.inventory.uninspectedKnickKnacks || 0) + 1;

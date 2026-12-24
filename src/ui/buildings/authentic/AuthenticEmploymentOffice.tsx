@@ -1,385 +1,173 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import type { ControllerAction } from '../../../engine/gameController';
 import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
 import { quoteWage } from '../../../engine/quotes';
-import { EMPLOYMENT_OFFICE_DIALOGUE } from './employmentOfficeData';
+import { canAffordAction } from '../../../engine/timeManager';
+import {
+  AuthenticButton, AuthenticListLine, AuthenticSpeechBubble, AuthenticWindow, Sprite, useAuthenticKeys
+} from '../../authentic/AuthenticWindow';
+import { listStyle } from '../../authentic/sierraStyle';
+import { EMPLOYMENT_OFFICE_DIALOGUE as LINES, placeEmployers } from './employmentOfficeData';
 import { useAuthenticBuilding } from './useAuthenticBuilding';
+
+const FOLDER = 'buildings/employment_office';
+const COLORS = { color: '#000000', shadow: '#58a070' };
+const JOB_COLORS = { color: '#000000', shadow: '#b89868' };
+const JOB_WIDTH = 128;
+
+/** The engine's reasons in the words of the agency. */
+const REASONS: [pattern: RegExp, line: string][] = [
+  [/education|degree/i, 'Not enough Education'],
+  [/experience/i, 'Not enough Experience.'],
+  [/history|dependability/i, 'Poor work History.'],
+];
+
+const ANSWERS: Record<string, string> = {
+  'action.job.gotJob': LINES.gotJob,
+  'action.job.raiseSuccess': LINES.gotRaise,
+  'action.job.raiseSame': LINES.askedForSame,
+  'action.job.raiseLess': LINES.askedForLess,
+  'action.job.noOpenings': LINES.rejected + LINES.noOpenings,
+  'action.job.noOpeningsProbation': LINES.rejected + LINES.noOpenings,
+  'action.error.notEnoughTimeInterview': LINES.closing,
+};
+
+function describeAnswer(log: { key?: string; params?: { reasons?: string } } | undefined): string {
+  if (log?.key !== 'action.job.rejected') return ANSWERS[log?.key ?? ''] ?? LINES.raiseDenied;
+  const given = log.params?.reasons ?? '';
+  const reasons = REASONS.filter(([pattern]) => pattern.test(given)).map(([, line]) => line);
+  return LINES.rejected + (reasons.length > 0 ? reasons.join('\n') : given);
+}
 
 interface AuthenticEmploymentOfficeProps {
   player: PlayerState;
-  onAction: (action: ControllerAction) => Promise<any> | any;
+  onAction: (action: ControllerAction) => any;
   onClose: () => void;
   campaign: CampaignBundle;
   economicIndex?: number;
   rules?: GameRules;
 }
 
-export const AuthenticEmploymentOffice: React.FC<AuthenticEmploymentOfficeProps> = ({
-  player,
-  onAction,
-  onClose,
-  campaign,
-  economicIndex = 0,
-  rules,
-}) => {
-  const isCdrom = campaign.id === '1990_classic_cdrom';
-  const basePath = '/assets/authentic/buildings/employment_office';
-
-  const {
-    activeSpeech,
-    talkerCel,
-    talkerFolder,
-    triggerSpeech,
-  } = useAuthenticBuilding({
-    isCdrom,
-    greetings: EMPLOYMENT_OFFICE_DIALOGUE.welcomeGreetings,
-    defaultDurationMs: 3200,
-    greetingDurationMs: 3500,
+/** Script 206 and, for each employer's jobs, 216-224. Views 706 and 356. */
+export function AuthenticEmploymentOffice({
+  player, onAction, onClose, campaign, economicIndex = 0, rules
+}: AuthenticEmploymentOfficeProps) {
+  const { activeSpeech, talkerCel, talkerFolder, triggerSpeech, clearSpeech } = useAuthenticBuilding({
+    isCdrom: campaign.id === '1990_classic_cdrom',
+    greetings: LINES.greetings,
   });
-  const [selectedBldId, setSelectedBldId] = useState<string | null>(null);
-  const [hoveredEmployerId, setHoveredEmployerId] = useState<string | null>(null);
-  const [hoveredJobId, setHoveredJobId] = useState<string | null>(null);
+  const [employerId, setEmployerId] = useState<string | null>(null);
 
-  const employers = campaign.buildings.filter(b => campaign.jobs.some(j => j.locationId === b.id));
-  const selectedBuilding = employers.find(b => b.id === selectedBldId);
-  const jobsForBld = selectedBldId
-    ? campaign.jobs
-        .filter(j => j.locationId === selectedBldId)
-        .sort((a, b) => {
-          if (a.baseWage !== b.baseWage) return a.baseWage - b.baseWage;
-          if (a.requirements.experience !== b.requirements.experience) return a.requirements.experience - b.requirements.experience;
-          if (a.requirements.dependability !== b.requirements.dependability) return a.requirements.dependability - b.requirements.dependability;
-          return a.id.localeCompare(b.id);
-        })
-    : [];
+  const employers = placeEmployers(campaign.buildings.filter(b => campaign.jobs.some(j => j.locationId === b.id)));
+  const employer = employers.find(e => e.buildingId === employerId);
+  const jobs = campaign.jobs
+    .filter(job => job.locationId === employerId)
+    .sort((a, b) => a.baseWage - b.baseWage || a.requirements.experience - b.requirements.experience);
 
-  const handleApply = async (job: any) => {
-    if ((player.hoursRemaining ?? 0) < 4) {
-      triggerSpeech(EMPLOYMENT_OFFICE_DIALOGUE.closingSoon, 3000);
+  const apply = async (jobId: string) => {
+    setEmployerId(null);
+    // The 1990 scripts hear anyone who still has time; the other editions want the full interview
+    if (!canAffordAction(player, campaign.config?.timeRules?.jobApplicationCost ?? 4, !rules?.exactSierraRules)) {
+      triggerSpeech(LINES.closing);
       return;
     }
-
-    if (player.currentJobId === job.id) {
-      triggerSpeech('You currently hold this position!', 2500);
-      return;
-    }
-
-    const actionResult: any = await onAction({ type: 'apply', jobId: job.id });
-
-    const actionLog = actionResult?.actionLog ?? actionResult;
-    const logKey = actionLog?.key;
-
-    if (logKey === 'action.job.gotJob') {
-      triggerSpeech(EMPLOYMENT_OFFICE_DIALOGUE.congratsJob, 3200);
-    } else if (logKey === 'action.job.raiseSuccess') {
-      triggerSpeech(EMPLOYMENT_OFFICE_DIALOGUE.congratsRaise, 3200);
-    } else if (logKey === 'action.job.rejected') {
-      const reasons = actionLog?.params?.reasons || '';
-      if (reasons.toLowerCase().includes('education') || reasons.toLowerCase().includes('degree')) {
-        triggerSpeech(EMPLOYMENT_OFFICE_DIALOGUE.notEnoughEdu, 2800);
-      } else if (reasons.toLowerCase().includes('experience')) {
-        triggerSpeech(EMPLOYMENT_OFFICE_DIALOGUE.notEnoughExp, 2800);
-      } else if (reasons.toLowerCase().includes('history') || reasons.toLowerCase().includes('dependability')) {
-        triggerSpeech(EMPLOYMENT_OFFICE_DIALOGUE.poorHistory, 2800);
-      } else {
-        triggerSpeech(reasons || EMPLOYMENT_OFFICE_DIALOGUE.requestDenied, 2800);
-      }
-    } else if (logKey === 'action.job.noOpenings' || logKey === 'action.job.noOpeningsProbation') {
-      triggerSpeech(EMPLOYMENT_OFFICE_DIALOGUE.noOpenings, 2800);
-    } else if (logKey === 'action.error.notEnoughTimeInterview') {
-      triggerSpeech("Sorry. We're closing. You'll have to come back next week.", 2800);
-    } else {
-      if (player.currentJobId === job.id) {
-        triggerSpeech(EMPLOYMENT_OFFICE_DIALOGUE.congratsJob, 3200);
-      } else {
-        triggerSpeech(EMPLOYMENT_OFFICE_DIALOGUE.requestDenied, 2800);
-      }
-    }
+    const result = await onAction({ type: 'apply', jobId });
+    const log = result?.actionLog ?? result;
+    triggerSpeech(describeAnswer(Array.isArray(log) ? log[0] : log), 4000);
   };
 
-  const handleDone = () => {
-    if (selectedBldId) {
-      setSelectedBldId(null);
-    } else {
-      onClose();
-    }
+  const goBack = () => {
+    if (employer) setEmployerId(null);
+    else onClose();
   };
 
-  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
-  useEffect(() => {
-    keyHandlerRef.current = (e: KeyboardEvent) => {
-      const key = e.key.toUpperCase();
-      if (key === 'ESCAPE' || key === 'D') {
-        e.preventDefault();
-        if (key === 'ESCAPE') {
-          e.stopImmediatePropagation();
-        }
-        handleDone();
-      }
-    };
+  useAuthenticKeys(event => {
+    const key = event.key.toUpperCase();
+    const index = Number(key) - 1;
+    if (key === 'ESCAPE' || key === 'D') {
+      event.preventDefault();
+      if (key === 'ESCAPE') event.stopImmediatePropagation();
+      goBack();
+    } else if (employer && jobs[index]) {
+      event.preventDefault();
+      apply(jobs[index].id);
+    } else if (!employer && employers[index]) {
+      event.preventDefault();
+      setEmployerId(employers[index].buildingId);
+    }
   });
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, []);
 
   return (
-    <div
-      data-testid="authentic-employment-office"
-      style={{
-        width: '100%',
-        height: '100%',
-        position: 'relative',
-        imageRendering: 'pixelated',
-        userSelect: 'none',
-        overflow: 'visible',
-        backgroundColor: '#000000',
-      }}
-    >
-      <div
-        style={{
-          width: '183px',
-          height: '112px',
-          position: 'absolute',
-          left: '50%',
-          top: '50%',
-          transform: 'translate(-50%, -50%) scale(calc(var(--board-scale, 1) * 3.75))',
-          transformOrigin: 'center center',
-          imageRendering: 'pixelated',
-        }}
-      >
-        {/* Background (view.706) */}
-        <img
-          src={`${basePath}/bg.png`}
-          alt="Employment Office Backdrop"
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: 0,
-            width: '183px',
-            height: '112px',
-            display: 'block',
-            pointerEvents: 'none',
-          }}
-        />
-
-        {/* Talker (view.356 at x=115, y=17) */}
-        <img
-          data-testid="employment-office-talker"
-          src={`${basePath}/${talkerFolder}/talker_${talkerCel}.png`}
-          alt="Agent"
-          style={{
-            position: 'absolute',
-            left: '115px',
-            top: '17px',
-            width: '68px',
-            height: '55px',
-            display: 'block',
-            pointerEvents: 'none',
-            zIndex: 3,
-          }}
-        />
-
-        {/* Speech Bubble on left with pointer tail pointing to agent's face */}
-        {activeSpeech && (
-          <div
-            data-testid="employment-speech-bubble"
-            style={{
-              position: 'absolute',
-              left: '6px',
-              top: '4px',
-              width: '102px',
-              minHeight: '22px',
-              backgroundColor: '#ffffea',
-              border: '1px solid #000',
-              borderRadius: '2px',
-              padding: '2px 4px',
-              boxSizing: 'border-box',
-              fontFamily: 'monospace, "Courier New"',
-              fontSize: '5.5px',
-              lineHeight: '6.5px',
-              color: '#000',
-              zIndex: 15,
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'break-word',
-            }}
+    <AuthenticWindow testId="authentic-employment-office">
+      <Sprite src={`${FOLDER}/${employer ? 'bg_jobs' : 'bg'}.png`} left={0} top={0} width={183} height={112} />
+      {employer ? (
+        <div data-testid="employment-jobs-container">
+          <span
+            data-testid="employment-jobs-header"
+            style={{ ...listStyle(JOB_COLORS), position: 'absolute', left: `${employer.jobs.titleLeft}px`, top: `${employer.jobs.titleTop}px` }}
           >
-            <div
-              data-testid="speech-tail-right"
-              style={{
-                position: 'absolute',
-                right: '-7px',
-                top: '10px',
-                width: 0,
-                height: 0,
-                borderTop: '3px solid transparent',
-                borderBottom: '3px solid transparent',
-                borderLeft: '7px solid #000',
-              }}
-            >
-              <div
-                style={{
-                  position: 'absolute',
-                  left: '-7px',
-                  top: '-2px',
-                  width: 0,
-                  height: 0,
-                  borderTop: '2px solid transparent',
-                  borderBottom: '2px solid transparent',
-                  borderLeft: '5.5px solid #ffffea',
-                }}
-              />
-            </div>
-            {activeSpeech}
-          </div>
-        )}
-
-        {/* View 1: Employer Locations List (when selectedBldId === null) */}
-        {!selectedBldId && (
-          <div
-            data-testid="employment-employers-container"
-            style={{
-              position: 'absolute',
-              left: '14px',
-              top: '32px',
-              width: '95px',
-              overflow: 'hidden',
-              zIndex: 4,
-            }}
-          >
-            {employers.map((bld) => {
-              const isHovered = hoveredEmployerId === bld.id;
-              return (
-                <div
-                  key={bld.id}
-                  data-testid={`employer-${bld.id}`}
-                  onClick={() => {
-                    setSelectedBldId(bld.id);
-                    triggerSpeech(`${bld.name} jobs. Click a position to apply!`, 2500);
-                  }}
-                  onMouseEnter={() => setHoveredEmployerId(bld.id)}
-                  onMouseLeave={() => setHoveredEmployerId(null)}
-                  style={{
-                    cursor: 'pointer',
-                    fontFamily: 'monospace, "Courier New"',
-                    fontSize: '5.5px',
-                    lineHeight: '7px',
-                    fontWeight: 'bold',
-                    color: isHovered ? '#ffffff' : '#000000',
-                    backgroundColor: isHovered ? '#1e3a8a' : 'transparent',
-                    padding: '0.5px 2px',
-                    marginBottom: '1px',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    userSelect: 'none',
-                  }}
-                  title={bld.name}
-                >
-                  {bld.name}
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* View 2: Jobs at Selected Employer (when selectedBldId !== null) */}
-        {selectedBldId && (
-          <div
-            data-testid="employment-jobs-container"
-            style={{
-              position: 'absolute',
-              left: '14px',
-              top: '24px',
-              width: '95px',
-              overflow: 'hidden',
-              zIndex: 4,
-            }}
-          >
-            {/* Header */}
-            <div
-              data-testid="employment-jobs-header"
-              style={{
-                fontFamily: 'monospace, "Courier New"',
-                fontSize: '5.5px',
-                lineHeight: '7px',
-                fontWeight: 'bold',
-                color: '#000000',
-                marginBottom: '4px',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {selectedBuilding?.name || 'Store'} Jobs Available:
-            </div>
-
-            {/* Jobs List (0 scrollbars, fits neatly into VGA screen) */}
-            <div style={{ overflow: 'hidden' }}>
-              {jobsForBld.map((job) => {
-                const isCurrent = player.currentJobId === job.id;
-                const isHovered = hoveredJobId === job.id;
-                const wage = quoteWage(job, { campaign, rules, economicIndex });
-
-                return (
-                  <div
-                    key={job.id}
-                    data-testid={`job-${job.id}`}
-                    onClick={() => handleApply(job)}
-                    onMouseEnter={() => setHoveredJobId(job.id)}
-                    onMouseLeave={() => setHoveredJobId(null)}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      cursor: 'pointer',
-                      fontFamily: 'monospace, "Courier New"',
-                      fontSize: '5.5px',
-                      lineHeight: '7px',
-                      fontWeight: 'bold',
-                      color: isCurrent ? '#15803d' : isHovered ? '#ffffff' : '#000000',
-                      backgroundColor: isHovered ? '#1e3a8a' : 'transparent',
-                      padding: '0.5px 2px',
-                      marginBottom: '1px',
-                      whiteSpace: 'nowrap',
-                      userSelect: 'none',
-                    }}
-                    title={`${job.title} ($${wage}/hr) - Click to Apply`}
-                  >
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {isCurrent ? '★ ' : ''}{job.title}
-                    </span>
-                    <span style={{ flexShrink: 0, marginLeft: '4px' }}>
-                      ${wage}/hr
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Done Action Button (view.250 Loop 0 Cel 0 at nsLeft: 143, nsTop: 108 sticking 3px out) */}
-        <img
-          data-testid="btn-employment-done"
-          src={`${basePath}/buttons/done.png`}
-          alt="Done"
-          onClick={handleDone}
-          style={{
-            position: 'absolute',
-            left: '143px',
-            top: '108px',
-            width: '30px',
-            height: '7px',
-            cursor: 'pointer',
-            zIndex: 10,
-          }}
-          title={selectedBldId ? 'Back to Employers List (Esc / D)' : 'Done / Exit (Esc / D)'}
-        />
-      </div>
-    </div>
+            {employer.jobs.title}
+          </span>
+          {jobs.map((job, i) => (
+            <AuthenticListLine
+              key={job.id}
+              testId={`job-${job.id}`}
+              left={25}
+              top={employer.jobs.top + i * employer.jobs.step}
+              width={JOB_WIDTH}
+              label={job.title}
+              leader="space"
+              price={`$${quoteWage(job, { campaign, rules, economicIndex })} Hr.`}
+              colors={JOB_COLORS}
+              onClick={() => apply(job.id)}
+            />
+          ))}
+        </div>
+      ) : (
+        <div data-testid="employment-employers-container">
+          <Sprite
+            testId="employment-office-talker"
+            src={`${FOLDER}/${talkerFolder}/talker_${talkerCel}.png`}
+            alt="Agent"
+            left={115}
+            top={17}
+            width={68}
+            height={55}
+            zIndex={3}
+          />
+          {employers.map(({ buildingId, label, left, top }) => (
+            <AuthenticListLine
+              key={buildingId}
+              testId={`employer-${buildingId}`}
+              left={left}
+              top={top}
+              label={label}
+              colors={COLORS}
+              onClick={() => setEmployerId(buildingId)}
+            />
+          ))}
+        </div>
+      )}
+      <AuthenticButton
+        testId="btn-employment-done"
+        name="done"
+        left={143}
+        onClick={goBack}
+        label="Done"
+        title={employer ? 'Back to Employers List (Esc / D)' : 'Done / Exit (Esc / D)'}
+      />
+      {activeSpeech && !employer && (
+        <AuthenticSpeechBubble
+          testId="employment-speech-bubble"
+          speaker="right"
+          speakerTop={17}
+          isWide={activeSpeech.startsWith(LINES.rejected)}
+          onClick={clearSpeech}
+        >
+          {activeSpeech}
+        </AuthenticSpeechBubble>
+      )}
+    </AuthenticWindow>
   );
-};
+}

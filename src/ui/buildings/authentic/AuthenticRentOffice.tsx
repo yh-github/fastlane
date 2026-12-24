@@ -1,408 +1,196 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useRef } from 'react';
 import type { ControllerAction } from '../../../engine/gameController';
 import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
-import { quoteRentPayment } from '../../../engine/quotes';
 import { isRentOfficeOpen } from '../../../engine/buildingRules';
-import { RENT_OFFICE_DIALOGUE } from './rentOfficeData';
+import { quoteApartmentMove, quoteRentAdvance, quoteRentPayment } from '../../../engine/quotes';
+import { AuthenticButton, AuthenticListLine, AuthenticWindow, Sprite, useAuthenticKeys } from '../../authentic/AuthenticWindow';
+import { pickLine, sierraLine, sierraLines } from '../../authentic/sierraText';
 import { useAuthenticBuilding } from './useAuthenticBuilding';
+import { TimeClock, useAuthenticWork } from './useAuthenticWork';
+import { useQuestion } from './useQuestion';
+
+const FOLDER = 'buildings/rent_office';
+const COLORS = { color: '#000000', shadow: '#b8b8b8' };
+const GREETINGS = sierraLines('201', 0, 7);
+const THANKS = sierraLines('201', 18, 22);
+const NOT_ENOUGH_CASH = sierraLine('201', 23);
+/** The landlord's answers to someone who keeps asking for more time, from first to last. */
+const REFUSALS = [sierraLine('201', 25), ...sierraLines('201', 27, 30)];
+
+/** What the landlord says about each apartment (script 201). */
+const APARTMENTS = {
+  low_cost: { alreadyHere: sierraLine('201', 32), welcome: sierraLines('201', 13, 17), prepaidLine: 33 },
+  security: { alreadyHere: sierraLine('201', 36), welcome: sierraLines('201', 8, 12), prepaidLine: 37 },
+};
 
 interface AuthenticRentOfficeProps {
   player: PlayerState;
-  onAction: (action: ControllerAction) => Promise<any> | void;
+  onAction: (action: ControllerAction) => any;
   onClose: () => void;
   campaign: CampaignBundle;
   rules?: GameRules;
   turn?: number;
+  economicIndex?: number;
 }
 
-export const AuthenticRentOffice: React.FC<AuthenticRentOfficeProps> = ({
-  player,
-  onAction,
-  onClose,
-  campaign,
-  rules,
-  turn = 4,
-}) => {
-  const isCdrom = campaign.id === '1990_classic_cdrom';
-  const basePath = '/assets/authentic/buildings/rent_office';
-
+/** Script 201, views 701, 351 and, for the closed office, 697. */
+export function AuthenticRentOffice({
+  player, onAction, onClose, campaign, rules, turn = 4, economicIndex = 0
+}: AuthenticRentOfficeProps) {
   const isOpen = isRentOfficeOpen(player, turn, campaign, rules);
-
   const {
-    activeSpeech,
-    talkerCel,
-    talkerFolder,
-    triggerSpeech: rawTriggerSpeech,
-    addAnimTimer,
+    activeSpeech, talkerCel, talkerFolder, triggerSpeech, clearSpeech, addAnimTimer
   } = useAuthenticBuilding({
-    isCdrom,
-    defaultDurationMs: 3200,
-    greetingDurationMs: 3500,
+    isCdrom: campaign.id === '1990_classic_cdrom',
+    greetings: isOpen ? GREETINGS : undefined,
   });
-  const [isPunchingCard, setIsPunchingCard] = useState<boolean>(false);
-  const [punchCel, setPunchCel] = useState<number>(0);
+  const { job, clockCel, work } = useAuthenticWork({
+    player, campaign, buildingId: 'apartment_complex', onAction, triggerSpeech, addAnimTimer
+  });
+  const { ask, handleQuestionKey, renderSpeech } = useQuestion();
+  const refusals = useRef(0);
 
-  const triggerSpeech = useCallback((text: string, durationMs: number = 3200) => {
-    if (!isOpen) return;
-    rawTriggerSpeech(text, durationMs);
-  }, [isOpen, rawTriggerSpeech]);
+  const debt = player.rentDebt ?? 0;
+  const payDebt = () => pay({ type: 'rent_transaction' }, sierraLine('201', 38));
+  const payRent = () => pay(debt > 0 ? { type: 'pay_rent_advance' } : { type: 'rent_transaction' }, pickLine(THANKS));
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const greetings = RENT_OFFICE_DIALOGUE.welcomeGreetings;
-    const greeting = greetings[Math.floor(Math.random() * greetings.length)];
-    rawTriggerSpeech(greeting, 3500);
-  }, [isOpen, rawTriggerSpeech]);
-
-  const rentCost = quoteRentPayment(player);
-  const isDebt = player.rentDebt > 0;
-
-  const handlePayRent = async () => {
-    const res: any = await onAction({ type: 'rent_transaction' });
-    const log = Array.isArray(res) ? res[0] : res;
-    if (log?.key === 'action.error.notEnoughMoneyRent') {
-      triggerSpeech(RENT_OFFICE_DIALOGUE.notEnoughCash, 2800);
-      return;
-    }
-    triggerSpeech(RENT_OFFICE_DIALOGUE.paidThankYou, 3200);
+  const pay = async (action: ControllerAction, thanks: string) => {
+    const log = firstLog(await onAction(action));
+    triggerSpeech(log?.key?.startsWith('action.error.') ? NOT_ENOUGH_CASH : thanks);
   };
 
-  const handleMoreTime = async () => {
-    const res: any = await onAction({ type: 'ask_rent_extension' });
-    const log = Array.isArray(res) ? res[0] : res;
-    if (log?.key === 'action.rent.extensionApproved' || log?.key === 'action.rent.extensionGranted') {
-      triggerSpeech(RENT_OFFICE_DIALOGUE.extensionYes, 3200);
-    } else if (log?.key === 'rentOffice.notNeeded') {
-      triggerSpeech("You don't need an extension.", 3200);
-    } else if (log?.key === 'action.rent.alreadyGranted') {
-      triggerSpeech("I already gave you an extension! You must pay by next week.", 3200);
+  const askForTime = async () => {
+    const log = firstLog(await onAction({ type: 'ask_rent_extension' }));
+    if (log?.key === 'rentOffice.notNeeded') {
+      triggerSpeech(sierraLine('201', 31));
+    } else if (log?.key === 'action.rent.extensionApproved') {
+      triggerSpeech(sierraLine('201', 24));
+    } else if (player.rentExtensionActive) {
+      triggerSpeech(sierraLine('201', 26));
     } else {
-      triggerSpeech(RENT_OFFICE_DIALOGUE.extensionNo, 3200);
+      // The engine says "already" to someone who was refused earlier this week
+      if (log?.key === 'action.rent.alreadyGranted') refusals.current = Math.max(1, refusals.current);
+      triggerSpeech(REFUSALS[Math.min(refusals.current, REFUSALS.length - 1)]);
+      refusals.current += 1;
     }
   };
 
-  const handleRentApartment = async (housingId: string) => {
+  const move = async (housingId: keyof typeof APARTMENTS) => {
+    const log = firstLog(await onAction({ type: 'move_apartment', housingId }));
+    triggerSpeech(log?.key?.startsWith('action.error.') ? NOT_ENOUGH_CASH : pickLine(APARTMENTS[housingId].welcome));
+  };
+
+  const askToMove = (housingId: keyof typeof APARTMENTS) => {
+    const { alreadyHere, prepaidLine } = APARTMENTS[housingId];
+    const rent = apartmentRent(housingId);
     if (player.currentHousingId === housingId) {
-      triggerSpeech('You already live in that building!', 2500);
-      return;
+      triggerSpeech(alreadyHere);
+    } else if (rent !== undefined && player.money < rent) {
+      triggerSpeech(NOT_ENOUGH_CASH);
+    } else if (player.rentPaidUntilWeek > turn) {
+      ask({
+        text: sierraLine('201', prepaidLine, player.rentPaidUntilWeek - turn),
+        slug: 'move',
+        onYes: () => move(housingId),
+        onNo: () => triggerSpeech(sierraLine('201', 35)),
+      });
+    } else {
+      move(housingId);
     }
-    const res: any = await onAction({ type: 'move_apartment', housingId });
-    const log = Array.isArray(res) ? res[0] : res;
-    if (log?.key === 'action.error.notEnoughMoneyMove') {
-      triggerSpeech(RENT_OFFICE_DIALOGUE.notEnoughCash, 2800);
-      return;
-    }
-    const banter = RENT_OFFICE_DIALOGUE.clerkBanter[
-      Math.floor(Math.random() * RENT_OFFICE_DIALOGUE.clerkBanter.length)
-    ];
-    triggerSpeech(banter, 3200);
   };
 
-  const playerJobHere = player.currentJobId
-    ? campaign.jobs.find(j => j.id === player.currentJobId && j.locationId === 'apartment_complex')
-    : null;
-
-  const handleWorkShift = () => {
-    if (!playerJobHere) return;
-
-    if ((player.hoursRemaining ?? 0) <= 0) {
-      if (isOpen) {
-        triggerSpeech('You do not have enough time left to work today.', 2800);
-      }
-      return;
-    }
-
-    setIsPunchingCard(true);
-    setPunchCel(0);
-
-    addAnimTimer(() => setPunchCel(1), 120);
-    addAnimTimer(() => setPunchCel(2), 240);
-    addAnimTimer(() => setPunchCel(3), 360);
-    addAnimTimer(() => {
-      // Keep punch card in the window after work
-      setPunchCel(3);
-      onAction({ type: 'work', jobId: playerJobHere.id });
-      if (isOpen) {
-        triggerSpeech('Shift ended. Time to count the rent checks!', 3000);
-      }
-    }, 550);
+  const apartmentRent = (housingId: string): number | undefined => {
+    const housing = campaign.housing.find(h => h.id === housingId);
+    return housing && quoteApartmentMove(player, housing, { campaign, rules, economicIndex }).total;
   };
+  const priceTag = (amount: number | undefined) => (amount === undefined ? '' : `$${amount}`);
 
-  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
-  useEffect(() => {
-    keyHandlerRef.current = (e: KeyboardEvent) => {
-      const key = e.key.toUpperCase();
-      if (key === 'ESCAPE' || key === 'D') {
-        e.preventDefault();
-        if (key === 'ESCAPE') {
-          e.stopImmediatePropagation();
-        }
-        onClose();
-      } else if (key === 'W' && playerJobHere) {
-        e.preventDefault();
-        handleWorkShift();
-      } else if (isOpen) {
-        if (key === '1') {
-          e.preventDefault();
-          handlePayRent();
-        } else if (key === '2') {
-          e.preventDefault();
-          handleMoreTime();
-        } else if (key === '3') {
-          e.preventDefault();
-          handleRentApartment('low_cost');
-        } else if (key === '4') {
-          e.preventDefault();
-          handleRentApartment('security');
-        }
-      }
+  useAuthenticKeys(event => {
+    if (handleQuestionKey(event)) return;
+    const key = event.key.toUpperCase();
+    const choices: Record<string, () => void> = {
+      1: payRent,
+      2: askForTime,
+      3: () => askToMove('low_cost'),
+      4: () => askToMove('security'),
+      5: () => { if (debt > 0) payDebt(); },
     };
+    if (key === 'ESCAPE' || key === 'D') {
+      event.preventDefault();
+      if (key === 'ESCAPE') event.stopImmediatePropagation();
+      onClose();
+    } else if (key === 'W' && job) {
+      event.preventDefault();
+      work();
+    } else if (isOpen && choices[key]) {
+      event.preventDefault();
+      choices[key]();
+    }
   });
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, []);
+  const isStaffed = isOpen || Boolean(job);
+  const line = { left: 20, colors: COLORS };
 
   return (
-    <div
-      data-testid="authentic-rent-office"
-      style={{
-        width: '100%',
-        height: '100%',
-        position: 'relative',
-        imageRendering: 'pixelated',
-        userSelect: 'none',
-        overflow: 'visible',
-        backgroundColor: '#000000',
-      }}
-    >
-      <div
-        style={{
-          width: '183px',
-          height: '112px',
-          position: 'absolute',
-          left: '50%',
-          top: '50%',
-          transform: 'translate(-50%, -50%) scale(calc(var(--board-scale, 1) * 3.75))',
-          transformOrigin: 'center center',
-          imageRendering: 'pixelated',
-        }}
-      >
-        {/* Background (view.701 open vs view.697 closed) */}
-        <img
-          data-testid={isOpen ? "rent-office-bg-open" : "rent-office-bg-closed"}
-          src={isOpen ? `${basePath}/bg.png` : `${basePath}/bg_closed.png`}
-          alt={isOpen ? "Rent Office Backdrop" : "Rent Office Closed"}
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: 0,
-            width: '183px',
-            height: '112px',
-            display: 'block',
-            pointerEvents: 'none',
-          }}
-        />
-
-        {isOpen && (
-          <>
-            {/* Talker (view.351 at x=115, y=0) */}
-            <img
-              data-testid="rent-office-talker"
-              src={`${basePath}/${talkerFolder}/talker_${talkerCel}.png`}
-              alt="Landlord"
-              style={{
-                position: 'absolute',
-                left: '115px',
-                top: '0px',
-                width: '68px',
-                height: '55px',
-                display: 'block',
-                pointerEvents: 'none',
-                zIndex: 3,
-              }}
-            />
-
-            {/* Speech Bubble on left with pointer tail pointing to landlord's face */}
-            {activeSpeech && (
-              <div
-                data-testid="rent-office-speech-bubble"
-                style={{
-                  position: 'absolute',
-                  left: '6px',
-                  top: '4px',
-                  width: '102px',
-                  minHeight: '26px',
-                  backgroundColor: '#ffffea',
-                  border: '1px solid #000',
-                  borderRadius: '2px',
-                  padding: '2px 4px',
-                  boxSizing: 'border-box',
-                  fontFamily: 'monospace, "Courier New"',
-                  fontSize: '5px',
-                  lineHeight: '7.5px',
-                  color: '#000',
-                  zIndex: 10,
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-word',
-                }}
-              >
-                <div
-                  data-testid="speech-tail-right"
-                  style={{
-                    position: 'absolute',
-                    right: '-7px',
-                    top: '12px',
-                    width: 0,
-                    height: 0,
-                    borderTop: '3.5px solid transparent',
-                    borderBottom: '3.5px solid transparent',
-                    borderLeft: '7px solid #000',
-                  }}
-                >
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: '-7px',
-                      top: '-2.5px',
-                      width: 0,
-                      height: 0,
-                      borderTop: '2.5px solid transparent',
-                      borderBottom: '2.5px solid transparent',
-                      borderLeft: '5.5px solid #ffffea',
-                    }}
-                  />
-                </div>
-                {activeSpeech}
-              </div>
-            )}
-
-            {/* Rent Office Options */}
-            <div style={{ position: 'absolute', left: '16px', top: '48px', zIndex: 4 }}>
-              <div
-                data-testid="btn-pay-rent"
-                onClick={handlePayRent}
-                style={{
-                  cursor: 'pointer',
-                  fontFamily: 'monospace, "Courier New"',
-                  fontSize: '5px',
-                  fontWeight: 'bold',
-                  color: '#000',
-                  marginBottom: '4px',
-                }}
-                title={isDebt ? `Pay Rent Arrears ($${rentCost}) - Press 1` : `Pay 1 month rent ($${rentCost}) - Press 1`}
-              >
-                1. {isDebt ? `Pay Rent Arrears ($${rentCost})` : `Pay Rent (1 Month: $${rentCost})`}
-              </div>
-
-              <div
-                data-testid="btn-more-time"
-                onClick={handleMoreTime}
-                style={{
-                  cursor: 'pointer',
-                  fontFamily: 'monospace, "Courier New"',
-                  fontSize: '5px',
-                  fontWeight: 'bold',
-                  color: '#000',
-                  marginBottom: '4px',
-                }}
-                title="Ask for More Time - Press 2"
-              >
-                2. Ask For More Time
-              </div>
-
-              <div
-                data-testid="btn-rent-low-cost"
-                onClick={() => handleRentApartment('low_cost')}
-                style={{
-                  cursor: 'pointer',
-                  fontFamily: 'monospace, "Courier New"',
-                  fontSize: '5px',
-                  fontWeight: 'bold',
-                  color: '#000',
-                  marginBottom: '4px',
-                }}
-                title="Rent Low-Cost Apartment - Press 3"
-              >
-                3. Rent Low-Cost Apt
-              </div>
-
-              <div
-                data-testid="btn-rent-security"
-                onClick={() => handleRentApartment('security')}
-                style={{
-                  cursor: 'pointer',
-                  fontFamily: 'monospace, "Courier New"',
-                  fontSize: '5px',
-                  fontWeight: 'bold',
-                  color: '#000',
-                }}
-                title="Rent Security Apartment - Press 4"
-              >
-                4. Rent Security Apt
-              </div>
-            </div>
-          </>
-        )}
-
-      {/* Work & Done Action Buttons (view.250 at nsTop: 108 sticking 3px out of 112px window) */}
-      {playerJobHere && (
-        <img
-          data-testid="btn-rent-office-work"
-          src={`${basePath}/buttons/work.png`}
-          alt="Work"
-          onClick={handleWorkShift}
-          style={{
-            position: 'absolute',
-            left: '75px',
-            top: '108px',
-            width: '30px',
-            height: '7px',
-            cursor: 'pointer',
-            zIndex: 10,
-          }}
-          title="Work shift (W)"
-        />
-      )}
-
-      <img
-        data-testid="btn-rent-office-done"
-        src={`${basePath}/buttons/done.png`}
-        alt="Done"
-        onClick={onClose}
-        style={{
-          position: 'absolute',
-          left: '143px',
-          top: '108px',
-          width: '30px',
-          height: '7px',
-          cursor: 'pointer',
-          zIndex: 10,
-        }}
-        title="Done / Exit (Esc / D)"
+    <AuthenticWindow testId="authentic-rent-office">
+      <Sprite
+        testId={isStaffed ? 'rent-office-bg-open' : 'rent-office-bg-closed'}
+        src={`${FOLDER}/${isStaffed ? 'wall' : 'bg_closed'}.png`}
+        alt={isStaffed ? '' : 'The rent office is closed'}
+        left={0}
+        top={0}
+        width={183}
+        height={112}
       />
-
-      {/* Time Clock Punch Card Animation */}
-      {isPunchingCard && (
-        <img
-          data-testid="punch-card-anim"
-          src={`/assets/authentic/punch_card/punch_${punchCel}.png`}
-          alt="Punching Card"
-          style={{
-            position: 'absolute',
-            left: '0px',
-            top: '0px',
-            width: '68px',
-            height: '55px',
-            zIndex: 20,
-            pointerEvents: 'none',
-          }}
-        />
+      {isStaffed && (
+        <>
+          {isOpen
+            ? <Sprite src={`${FOLDER}/title_long.png`} alt="Rent Office" left={0} top={0} width={116} height={16} />
+            : <Sprite src={`${FOLDER}/title_short.png`} alt="Rent Office" left={67} top={0} width={49} height={30} />}
+          <Sprite
+            testId="rent-office-talker"
+            src={`${FOLDER}/${talkerFolder}/talker_${talkerCel}.png`}
+            alt="Landlord"
+            left={115}
+            top={0}
+            width={68}
+            height={55}
+            zIndex={3}
+          />
+        </>
       )}
-      </div>
-    </div>
+      {isOpen && (
+        <>
+          <AuthenticListLine
+            testId="btn-pay-rent" {...line} top={60} onClick={payRent}
+            label={`Pay rent for 1 month.  ${priceTag(debt > 0 ? quoteRentAdvance(player) : quoteRentPayment(player))}`}
+          />
+          <AuthenticListLine testId="btn-more-time" {...line} top={70} onClick={askForTime} label="Ask For More Time." />
+          <AuthenticListLine
+            testId="btn-rent-low-cost" {...line} top={80} onClick={() => askToMove('low_cost')}
+            label={`Rent Low-Cost Apartment  ${priceTag(apartmentRent('low_cost'))}`}
+          />
+          <AuthenticListLine
+            testId="btn-rent-security" {...line} top={90} onClick={() => askToMove('security')}
+            label={`Rent Security Apartment  ${priceTag(apartmentRent('security'))}`}
+          />
+          {debt > 0 && (
+            <AuthenticListLine
+              testId="btn-pay-garnishment" {...line} top={100} onClick={payDebt}
+              label={`Pay Garnishment Balance  ${priceTag(debt)}`}
+            />
+          )}
+        </>
+      )}
+      <TimeClock cel={clockCel} left={0} top={0} />
+      {job && <AuthenticButton testId="btn-rent-office-work" name="work" left={75} onClick={work} label="Work" title="Work shift (W)" />}
+      <AuthenticButton testId="btn-rent-office-done" name="done" left={143} onClick={onClose} label="Done" title="Done / Exit (Esc / D)" />
+      {renderSpeech({ testId: 'rent-office-speech-bubble', speaker: 'right', speech: activeSpeech, onDismiss: clearSpeech })}
+    </AuthenticWindow>
   );
-};
+}
+
+function firstLog(result: any): { key?: string } | undefined {
+  return Array.isArray(result) ? result[0] : result;
+}

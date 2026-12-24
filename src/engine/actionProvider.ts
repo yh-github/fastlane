@@ -77,7 +77,7 @@ export function getAvailableActions(
       options.push({ label: withdrawLabel, action: { type: 'bank_transaction', amount: -100 } });
       
       if (helpful) {
-        const assessment = calcLoanAssessment(player, campaign, state.turn, state.rules);
+        const assessment = calcLoanAssessment(player, campaign, state.turn, state.rules, state);
         const takeLoanLabel = assessment.eligible
           ? `Take Loan (+$${assessment.estimatedAmount})`
           : `Take Loan (Refused)`;

@@ -1,4 +1,5 @@
 import type { PlayerState } from '../gameState';
+import type { GameRules } from '../rules';
 
 /**
  * Calculate current Wealth stat (0-100) based on Liquid Assets.
@@ -14,9 +15,11 @@ export function calcWealthProgress(liquidAssets: number, hasEarnedIncome: boolea
  * Calculate current Education stat (0-100) based on Degrees.
  * 11 Degrees = 100 Education.
  * Strictly 0 when no degrees have been earned.
+ * Script 207 counts `1 + 9 * degrees` instead (`exactSierraRules`).
  */
-export function calcEducationProgress(numDegrees: number): number {
+export function calcEducationProgress(numDegrees: number, rules?: Partial<GameRules>): number {
   if (numDegrees <= 0) return 0;
+  if (rules?.exactSierraRules) return Math.min(100, 1 + 9 * numDegrees);
   return Math.min(100, Math.round((numDegrees / 11) * 100));
 }
 

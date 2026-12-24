@@ -4,7 +4,10 @@ import { ErrorBoundary } from './ui/ErrorBoundary';
 import { TitleScreen } from './ui/TitleScreen';
 import { SetupScreen } from './ui/SetupScreen';
 import { GameOverScreen } from './ui/GameOverScreen';
-import { GameSession } from './ui/GameSession';
+import { GameSession, type GameOverInfo } from './ui/GameSession';
+import { AuthenticSetupScreen } from './ui/authentic/AuthenticSetupScreen';
+import { AuthenticWinnerScreen } from './ui/authentic/AuthenticWinnerScreen';
+import { loadDisplayChoices, resolveDisplaySettings } from './hooks/useDisplaySettings';
 import { OrientationPrompt } from './ui/OrientationPrompt';
 import { ResumePromptModal } from './ui/ResumePromptModal';
 import { attemptLockLandscape } from './hooks/useScreenOrientation';
@@ -16,7 +19,7 @@ import { generateRandomSeed } from './utils/rng';
 import type { ReplayData } from './engine/replayTypes';
 import type { LogEntry } from './hooks/gameEngine';
 import type { ActiveModal } from './types/modal';
-import { loadAutoSave, clearAutoSave, type AutoSaveData } from './utils/saveManager';
+import { loadAutoSave, clearAutoSave, exportReplayToFile, type AutoSaveData } from './utils/saveManager';
 
 export default function App() {
   const { t } = useTranslation();
@@ -34,11 +37,7 @@ export default function App() {
   const [savedGame, setSavedGame] = useState<AutoSaveData | null>(null);
   const [showResumeModal, setShowResumeModal] = useState<boolean>(false);
   const [gameSessionKey, setGameSessionKey] = useState(0);
-  const [gameOverInfo, setGameOverInfo] = useState<{
-    playerName: string;
-    turn: number;
-    replayData: ReplayData | null;
-  } | null>(null);
+  const [gameOverInfo, setGameOverInfo] = useState<GameOverInfo | null>(null);
   const { updateAvailable, applyUpdate } = usePwaUpdate();
   const [dismissedUpdateBanner, setDismissedUpdateBanner] = useState(false);
   const autoAppliedTitleUpdateRef = useRef(false);
@@ -155,6 +154,15 @@ export default function App() {
     setScreen('playing');
   };
 
+  const handlePlayAgain = () => {
+    clearAutoSave();
+    setSavedGame(null);
+    setIsResumed(false);
+    setScreen('title');
+    setInitialGameState(null);
+  };
+
+  const isAuthentic = campaign !== null && resolveDisplaySettings(campaign, loadDisplayChoices()).guiStyle === 'authentic';
   let screenContent = null;
 
   if (isLoadingCampaign) {
@@ -168,7 +176,11 @@ export default function App() {
       />
     );
   } else if (screen === 'setup') {
-    if (campaign) {
+    const { exactSierraRules, fixSierraBugs } = campaign?.config.gameRules ?? {};
+    if (campaign && isAuthentic && exactSierraRules && !fixSierraBugs) {
+      // QoL Improved and later editions allow named players and several opponents, which the original screens cannot ask for
+      screenContent = <AuthenticSetupScreen key={campaign.id} onConfirm={handleSetupConfirm} />;
+    } else if (campaign) {
       screenContent = (
         <SetupScreen
           key={campaign.id}
@@ -178,18 +190,20 @@ export default function App() {
       );
     }
   } else if (screen === 'game-over') {
-    screenContent = (
+    const { winner = { name: 'Player 1' }, turn = 1, replayData = null } = gameOverInfo ?? {};
+    screenContent = isAuthentic ? (
+      <AuthenticWinnerScreen
+        winner={winner}
+        turn={turn}
+        onPlayAgain={handlePlayAgain}
+        onExportReplay={replayData ? () => exportReplayToFile(replayData) : undefined}
+      />
+    ) : (
       <GameOverScreen
-        playerName={gameOverInfo?.playerName || 'Player 1'}
-        turn={gameOverInfo?.turn || 1}
-        replayData={gameOverInfo?.replayData || null}
-        onPlayAgain={() => {
-          clearAutoSave();
-          setSavedGame(null);
-          setIsResumed(false);
-          setScreen('title');
-          setInitialGameState(null);
-        }}
+        playerName={winner.name || 'Player 1'}
+        turn={turn}
+        replayData={replayData}
+        onPlayAgain={handlePlayAgain}
       />
     );
   } else if (screen === 'playing' && campaign && initialGameState) {
@@ -210,13 +224,7 @@ export default function App() {
           setGameOverInfo(info);
           setScreen('game-over');
         }}
-        onQuitToTitle={() => {
-          clearAutoSave();
-          setSavedGame(null);
-          setIsResumed(false);
-          setScreen('title');
-          setInitialGameState(null);
-        }}
+        onQuitToTitle={handlePlayAgain}
       />
     );
   }

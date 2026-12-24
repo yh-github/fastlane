@@ -8,7 +8,7 @@ test.describe('Headless E2E Multi-Turn Gameplay Flows', () => {
     // 1. Navigate to root
     await page.goto('/');
     const titleLogo = page.locator('.title-screen__logo');
-    await expect(titleLogo).toBeVisible({ timeout: 5000 });
+    await expect(titleLogo).toBeVisible();
 
     // 2. Start game from Title Screen (select Advanced campaign)
     await page.locator('select:has(option[value="advanced"])').selectOption('advanced');
@@ -17,12 +17,12 @@ test.describe('Headless E2E Multi-Turn Gameplay Flows', () => {
 
     // 3. Confirm goals on Setup Screen
     const startLifeBtn = page.locator('.action-panel__btn').filter({ hasText: /Start Life|התחל חיים/i }).first();
-    await expect(startLifeBtn).toBeVisible({ timeout: 5000 });
+    await expect(startLifeBtn).toBeVisible();
     await startLifeBtn.click();
 
     // 4. Verify HUD Dashboard badges loaded and Turn 1 indicator
     const moneyBadge = page.locator('.stat-badge, .dynamic-money-badge').first();
-    await expect(moneyBadge).toBeVisible({ timeout: 5000 });
+    await expect(moneyBadge).toBeVisible();
 
     const dashboard = page.locator('.dashboard, .side-hud');
     await expect(dashboard).toBeVisible();
@@ -61,7 +61,7 @@ test.describe('Headless E2E Multi-Turn Gameplay Flows', () => {
 
     // 7. Verify Home Building Modal is open on turn start
     const buildingModal = page.locator('.building-modal');
-    await expect(buildingModal).toBeVisible({ timeout: 5000 });
+    await expect(buildingModal).toBeVisible();
 
     // In advanced home apartment view, actions are organized in docked category decks
     const leisureBtn = page.getByRole('button', { name: /Leisure|פנאי/i });
@@ -107,18 +107,18 @@ test.describe('Headless E2E Multi-Turn Gameplay Flows', () => {
 
     // 10. Verify Weekend Screen appears for Turn 2
     const weekendScreen = page.locator('.weekend-screen');
-    await expect(weekendScreen).toBeVisible({ timeout: 5000 });
+    await expect(weekendScreen).toBeVisible();
     await expect(weekendScreen).toContainText(/Weekend|סוף שבוע/i);
 
     // 11. Click Start Week 2 on Weekend Screen (wait for anti-accidental-click arming delay if in selection mode)
     const lockInBtn = page.locator('[data-testid="btn-lock-in-weekend"]');
     if (await lockInBtn.isVisible()) {
-      await expect(lockInBtn).toBeEnabled({ timeout: 3000 });
+      await expect(lockInBtn).toBeEnabled();
       await lockInBtn.click();
     }
 
     const startWeek2Btn = page.locator('.weekend-screen button').filter({ hasText: /Start Week|התחל שבוע/i }).first();
-    await expect(startWeek2Btn).toBeVisible({ timeout: 5000 });
+    await expect(startWeek2Btn).toBeVisible();
     await startWeek2Btn.click();
 
     // 12. Verify Week 2 begins: Dashboard displays Week 2 and hours reset
@@ -176,10 +176,10 @@ test.describe('Headless E2E Multi-Turn Gameplay Flows', () => {
         // No event modal
       }
 
-      await expect(weekendScreen).toBeVisible({ timeout: 5000 });
+      await expect(weekendScreen).toBeVisible();
       const lockIn3Btn = page.locator('[data-testid="btn-lock-in-weekend"]');
       if (await lockIn3Btn.isVisible()) {
-        await expect(lockIn3Btn).toBeEnabled({ timeout: 3000 });
+        await expect(lockIn3Btn).toBeEnabled();
         await lockIn3Btn.click();
       }
       const startWeek3Btn = page.locator('.weekend-screen button').filter({ hasText: /Start Week|התחל שבוע/i }).first();

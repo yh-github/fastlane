@@ -243,6 +243,6 @@ describe('GameSession global Escape precedence', () => {
         isResumed={true}
       />
     );
-    expect(onGameOver).toHaveBeenCalledWith(expect.objectContaining({ playerName: 'Alice' }));
+    expect(onGameOver).toHaveBeenCalledWith(expect.objectContaining({ winner: expect.objectContaining({ name: 'Alice' }) }));
   });
 });

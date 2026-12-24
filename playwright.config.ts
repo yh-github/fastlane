@@ -7,7 +7,13 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   reporter: 'list',
+  // Ceilings for a busy machine, not waiting times: every wait ends as soon as its condition holds.
+  // Do not add shorter timeouts to single assertions, they only make a slow machine look like a bug.
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
   use: {
+    // Windows open in place, so tests see the final state and not a moment of an animation.
+    contextOptions: { reducedMotion: 'reduce' },
     baseURL: 'http://localhost:5178',
     headless: true,
     trace: 'off',

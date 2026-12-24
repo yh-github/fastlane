@@ -1,5 +1,6 @@
-import type { PlayerState } from '../gameState';
+import type { EconomySimulationState, PlayerState } from '../gameState';
 import type { CampaignBundle } from '../dataLoader';
+import { calcLiquidAssets } from '../economyEngine';
 import type { GameRules } from '../rules';
 
 /**
@@ -54,16 +55,23 @@ export interface LoanAssessment {
  *   Liquidity = currentWage + (liquidAssets / 1000)
  *   Risk = 5 + timesDefaulted + (loanDebt / 100) + (1 if loanDebt > 0)
  *   Loan Size = Math.floor(100 * (Liquidity - Risk))
+ *
+ * With `exactSierraRules` the assets include investments (at the prices in `market`),
+ * debts can pull the liquidity below the wage, and an overdue loan is no bar to more.
  */
 export function calcLoanAssessment(
   player: PlayerState,
   campaign: CampaignBundle | null | undefined,
   turn: number,
-  rules?: GameRules
+  rules?: GameRules,
+  market?: { economicIndex: number; economySimulation?: EconomySimulationState }
 ): LoanAssessment {
-  const liquidAssets = (player.money || 0) + (player.bankSavings || 0) - (player.rentDebt || 0) - (player.loanDebt || 0);
+  const isExact = Boolean(rules?.exactSierraRules);
+  const liquidAssets = isExact && market
+    ? calcLiquidAssets(player, campaign ?? undefined, market.economicIndex, turn, market.economySimulation, rules)
+    : (player.money || 0) + (player.bankSavings || 0) - (player.rentDebt || 0) - (player.loanDebt || 0);
   const wage = player.currentWage || 0;
-  const liquidity = wage + Math.trunc(Math.max(0, liquidAssets) / 1000);
+  const liquidity = wage + Math.trunc((isExact ? liquidAssets : Math.max(0, liquidAssets)) / 1000);
   
   let risk = 5;
   const timesDefaulted = player.timesDefaulted || 0;
@@ -72,7 +80,7 @@ export function calcLoanAssessment(
     risk = 5 + timesDefaulted + Math.floor(loanDebt / 100) + (loanDebt > 0 ? 1 : 0);
   }
 
-  const isDefaulted = (player.loanPaymentDeadline || 0) > 0 && (player.loanPaymentDeadline || 0) < turn;
+  const isDefaulted = !isExact && (player.loanPaymentDeadline || 0) > 0 && (player.loanPaymentDeadline || 0) < turn;
   const requireJob = rules?.requireJobForLoan ?? campaign?.config?.gameRules?.requireJobForLoan ?? false;
   const hasJob = player.currentJobId !== null && player.currentJobId !== undefined;
 

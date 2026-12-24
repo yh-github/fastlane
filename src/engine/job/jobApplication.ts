@@ -38,7 +38,25 @@ export function calculateJobEmployability(player: PlayerState): number {
   return calcEmployabilityScore(player.dependability, player.experience, player.degrees.length, 0, player.social);
 }
 
-export function applyForJob(
+/**
+ * Apply for a job. In the 1990 scripts (206) an interview takes whatever time is
+ * left, a rejection stings, and a new job lifts the spirits.
+ */
+export function applyForJob(...args: Parameters<typeof judgeApplication>): JobApplicationResult {
+  const [player, job, , , , , rules, , , statRules] = args;
+  if (!rules?.exactSierraRules) return judgeApplication(...args);
+
+  const isRaise = player.currentJobId === job.id;
+  const result = judgeApplication(...args);
+  if (isRaise || result.message.key === 'action.error.notEnoughTimeInterview') return result;
+  const change = result.success ? 3 : -1;
+  const reason = result.success ? 'job_hired' : 'job_rejected';
+  const updated = applyMoraleEffect(result.updated, change, reason, rules, statRules);
+  if (result.success) updated.lastUniform = job.requirements.uniform;
+  return { ...result, updated };
+}
+
+function judgeApplication(
   player: PlayerState,
   job: JobDef,
   timeCost: number,
@@ -59,12 +77,13 @@ export function applyForJob(
     return m;
   };
 
-  if (player.hoursRemaining < timeCost) {
+  const isExact = Boolean(rules?.exactSierraRules);
+  if (isExact ? player.hoursRemaining <= 0 : player.hoursRemaining < timeCost) {
     return { updated: player, success: false, message: { key: 'action.error.notEnoughTimeInterview' } };
   }
 
   if (player.turnFlags.jobsRejectedThisTurn?.includes(job.id)) {
-    return { updated: player, success: false, message: { key: 'action.job.noOpenings' } };
+    return { updated: isExact ? spendHours(player, timeCost) : player, success: false, message: { key: 'action.job.noOpenings' } };
   }
 
   const isAdvanced = isAdvancedVersion(rules);
@@ -156,7 +175,7 @@ export function applyForJob(
   const effectiveDep = updated.dependability + (decoupleSkills ? 0 : (techSkill + mgmtSkill));
 
   const shouldMask = rules?.maskEarlyJobRejections !== undefined 
-    ? (rules.maskEarlyJobRejections && turn <= 4)
+    ? (rules.maskEarlyJobRejections && turn <= (isExact ? 3 : 4))
     : (turn <= 4 && !rules?.helpfulUI);
 
   const missingDep = effectiveDep < reqDepTarget;

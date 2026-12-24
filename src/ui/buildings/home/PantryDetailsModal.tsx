@@ -5,6 +5,7 @@ import { type PlayerState, type GameRules, isPlayerFed } from '../../../engine/g
 import { calcKitchenMealParameters } from '../../../engine/actions/homeActions';
 import type { CampaignBundle } from '../../../engine/dataLoader';
 import type { GameAction } from '../../../engine/actions/types';
+import { describeColdStorage } from './homeStatus';
 
 interface PantryDetailsModalProps {
   player: PlayerState;
@@ -36,9 +37,8 @@ export const PantryDetailsModal: React.FC<PantryDetailsModalProps> = ({
   }, [onClose]);
 
   const kitchen = calcKitchenMealParameters(player, campaign);
+  const { hasFridge, hasFreezer, capacity } = describeColdStorage(player, campaign);
   const {
-    hasFridge,
-    hasFreezer,
     hasStove,
     hasMicrowave,
     hasDishwasher,
@@ -225,8 +225,8 @@ export const PantryDetailsModal: React.FC<PantryDetailsModalProps> = ({
             }}
           >
             <span style={{ color: '#94a3b8' }}>Appliance Status:</span>
-            <span style={{ fontWeight: 'bold', color: hasFridge ? '#2ecc71' : (hasFreezer ? '#38bdf8' : '#e67e22'), fontSize: '0.8rem' }}>
-              {hasFridge && hasFreezer ? '🧊 Fridge + Freezer' : hasFridge ? '🧊 Refrigerator Active' : hasFreezer ? '❄️ Frozen storage (6 wks, +thaw time)' : '⚠️ No Cold Storage'}
+            <span style={{ fontWeight: 'bold', color: hasFridge ? '#2ecc71' : (capacity > 0 ? '#38bdf8' : '#e67e22'), fontSize: '0.8rem' }}>
+              {hasFridge && hasFreezer ? '🧊 Fridge + Freezer' : hasFridge ? '🧊 Refrigerator Active' : capacity > 0 ? '❄️ Frozen storage (6 wks, +thaw time)' : '⚠️ No Cold Storage'}
             </span>
           </div>
 

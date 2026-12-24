@@ -193,7 +193,9 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
   - `src/engine/turn/healthAndFoodPhase.ts`: Doctor visit triggers (forced or probabilistic based on low condition), starvation penalties.
   - `src/engine/statMath.ts`: Mess growth formula (`messGrowth`), mental condition ceilings (`calcMaxMental`), wellbeing composite score.
   - `src/engine/actions/homeActions.ts`: Relaxing at home, cleaning mess, hiring cleaning service, socializing.
-  - `src/ui/buildings/HomeRelax.tsx`: Home relaxation dashboard, TV/music interactions, cleaning controls.
+  - `src/ui/buildings/HomeRelax.tsx`: Connects the home views to the player's actions and picks the simple (`home/BasicHomePanel.tsx`) or the apartment view (`home/HomeApartmentView.tsx`).
+  - `src/ui/buildings/home/homeStatus.ts`: What each home action would cost and give, as pure functions. `homeStatus.test.ts` checks these forecasts against what the engine really does.
+  - `src/ui/buildings/home/wings/`: The action cards beside the apartment (relax, host, clean, cleaning service, pantry).
 
 ### 3.8 Crime, Street Robberies & Apartment Burglary
 - **Files to Change**:
@@ -244,13 +246,27 @@ Use this table as a quick cheat-sheet for where to find and edit game mechanics:
   - `src/engine/shopStock.ts`: What each shop has on its shelves this week.
   - `src/ui/buildingModal/clerkDialogue.ts`: `getClerkFace` avatar selector and `computeClerkResponse` dialogue generator.
   - `src/ui/buildings/`: Directory containing all specific building sub-components.
-  - `src/ui/SpeechBubble.tsx`: Comic-style speech bubble overlay for clerk messages.
+  - `src/ui/buildings/work/WorkShiftCards.tsx`: Picks the layout for working a shift: `WorkConsolePopup.tsx`, `ShiftModeWings.tsx`, `ShiftModeGrid.tsx` or `ClassicShiftCard.tsx`.
+  - `src/ui/buildings/work/workShift.ts`: What all those layouts show (mode names, take-home pay, dress code, why a mode is locked), as pure functions. `workModeGuide.ts` holds the text of the strategy guides.
+  - `src/ui/buildings/work/AppraisalDilemmaModal.tsx`: The "choose a card" dialog. `dilemmaOption.tsx` turns an option's effects into chips, colours and explanations.
+  - `src/ui/SpeechBubble.tsx`: Comic-style speech bubble overlay for clerk messages. `src/ui/hooks/useTypewriter.ts` types the text when the `typeClerkText` display setting is on (off by default).
   - `src/locales/en.json`: All translation strings, building names, clerk greetings, and responses.
+
+### 3.14b The Authentic GUI (`guiStyle: 'authentic'`)
+- **Files to Change**:
+  - `src/ui/authentic/AuthenticWindow.tsx`: Windows, overlays, buttons, sprites and text, placed in original pixels. `sierraStyle.ts` has the typefaces, `sierraText.json` the original texts.
+  - `src/ui/buildingModal/AuthenticBuildingRouter.tsx`: Picks the view of a building from `src/ui/buildings/authentic/`. The shops share `AuthenticShop.tsx`, and `useAuthenticWork.tsx` runs the time clock.
+  - `src/ui/authentic/AuthenticSetupScreen.tsx`, `AuthenticWinnerScreen.tsx`: Before and after the game, chosen in `App.tsx`. The setup is used by the two replicas only.
+  - `src/ui/authentic/AuthenticTurnNotices.tsx`: Notices at the start of a turn. Events without an original picture show their text.
+  - `src/engine/goalProgress.ts`: How far a player is with each goal, for both the winning check and the goals window.
+  - `scripts/extract_authentic_views.py`, `scripts/extract_authentic_text.py`: Take pictures, fonts and texts from `original_resources/`.
+  - `docs/authentic_rules_review.md`: What was compared with the original scripts, and what still differs.
 
 ### 3.15 Campaign Data, JSON Schemas & Rule Configs
 - **Files to Change**:
   - `src/engine/dataLoader.ts`: Schema validator and loader for campaign bundles (`loadCampaign`).
   - `src/engine/rules.ts`: Game rule presets and default options (`DEFAULT_GAME_RULES`).
+  - `src/engine/sierraRules.ts`: Behaviour of the 1990 scripts that only the two replica campaigns follow (`exactSierraRules`). See `docs/authentic_rules_review.md`.
   - `src/engine/displaySettings.ts`: The display half of a campaign's `gameRules`. To add a setting, add it here, give it a storage key in `src/hooks/useDisplaySettings.ts` and a row in `src/ui/settings/settingItems.ts`.
   - `src/engine/stateFactories.ts`: Default player and game state initializers.
   - `campaigns/classic_1990/config.json`: Campaign metadata, time rules, stat rules, event rules.

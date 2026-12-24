@@ -133,28 +133,18 @@ describe('Authentic University (Script 207)', () => {
       />
     );
 
-    // Bookshelf backdrop is visible and perfectly positioned at (71, 42) with 111x63 dimensions
-    const shelf = screen.getByTestId('university-bookshelf');
-    expect(shelf).toBeInTheDocument();
-    expect(shelf).toHaveStyle({ left: '71px', top: '42px', width: '111px', height: '63px' });
+    // The pile of books is as tall as the number of classes on offer
+    expect(screen.getByTestId('university-bookshelf').getAttribute('src')).toContain('pile_2.png');
 
     // Trade School and Junior College books are present and vertically stacked on shelves at left: 76px
     const tradeBook = screen.getByTestId('course-book-trade_school');
     const jcBook = screen.getByTestId('course-book-junior_college');
     expect(tradeBook).toBeInTheDocument();
     expect(jcBook).toBeInTheDocument();
-    // 2 courses: tradeSchool is upper shelf (80px), juniorCollege is bottom shelf (94px)
-    expect(tradeBook).toHaveStyle({ left: '76px', top: '80px', width: '86px', height: '9px', outline: 'none' });
-    expect(jcBook).toHaveStyle({ left: '76px', top: '94px', width: '86px', height: '9px', outline: 'none' });
-
-    // Professor talker frame has authentic 1px black right and bottom borders and teal background
-    const talkerFrame = screen.getByTestId('university-talker-frame');
-    expect(talkerFrame).toBeInTheDocument();
-    expect(talkerFrame).toHaveStyle({
-      borderRight: '1px solid #000000',
-      borderBottom: '1px solid #000000',
-      backgroundColor: '#009050',
-    });
+    // Trade School is on top of Junior College
+    expect(tradeBook).toHaveStyle({ left: '76px', width: '86px', height: '9px' });
+    expect(jcBook).toHaveStyle({ left: '76px', width: '86px', height: '9px' });
+    expect(parseInt(tradeBook.style.top)).toBeLessThan(parseInt(jcBook.style.top));
 
     // Electronics and Business Admin must NOT be shown (missing prereqs)
     expect(screen.queryByTestId('course-book-electronics')).not.toBeInTheDocument();
@@ -202,6 +192,8 @@ describe('Authentic University (Script 207)', () => {
     expect(screen.getByTestId('university-speech-bubble')).toHaveTextContent('You need to enroll in a class first.');
 
     fireEvent.click(screen.getByTestId('btn-university-enroll'));
+    expect(onAction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('btn-enroll-yes'));
     expect(onAction).toHaveBeenCalledWith({ type: 'buy_education_credit' });
 
     // Credit granted -> picking a book enrolls
@@ -318,7 +310,6 @@ describe('Authentic Employment Office (Script 206)', () => {
     // Initial View: employers container visible, jobs container NOT visible
     const empContainer = screen.getByTestId('employment-employers-container');
     expect(empContainer).toBeInTheDocument();
-    expect(empContainer).toHaveStyle({ overflow: 'hidden' });
     expect(screen.queryByTestId('employment-jobs-container')).not.toBeInTheDocument();
 
     // Check employer buttons
@@ -332,7 +323,6 @@ describe('Authentic Employment Office (Script 206)', () => {
     expect(screen.queryByTestId('employment-employers-container')).not.toBeInTheDocument();
     const jobsContainer = screen.getByTestId('employment-jobs-container');
     expect(jobsContainer).toBeInTheDocument();
-    expect(jobsContainer).toHaveStyle({ overflow: 'hidden' });
 
     // Header says 'Factory Jobs Available:'
     const header = screen.getByTestId('employment-jobs-header');

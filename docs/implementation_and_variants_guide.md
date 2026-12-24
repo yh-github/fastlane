@@ -141,11 +141,11 @@ graph TD
 
 #### Early Job Rejection Masking (`maskEarlyJobRejections`)
 * **Authentic Sierra Quirk (Script 206)**:
-  * In weeks 1 through 4, if a player applied for a job and failed due to low dependability (which starts at 20, while many entry jobs require 30+), the clerk masked the rejection with the generic message `"There are no openings in that position right now."`
+  * In weeks 1 through 3 of the floppy release, if a player applied for a job and failed due to low dependability (which starts at 20, while many entry jobs require 30+), the clerk masked the rejection with the generic message `"There are no openings in that position right now."`
   * This was intended to avoid overwhelming new players with hidden stats, but caused immense frustration because players believed job availability was random.
 * **Variant Resolution**:
-  * `1990_classic_floppy` & `1990_classic_cdrom`: `maskEarlyJobRejections: true` (authentic masking).
-  * `qol_improved` & `advanced`: `maskEarlyJobRejections: false` (the clerk explicitly tells you what stat or credential you are missing).
+  * `1990_classic_floppy`: `maskEarlyJobRejections: true` (authentic masking).
+  * `1990_classic_cdrom`, `qol_improved` & `advanced`: `maskEarlyJobRejections: false` (Sierra dropped the masking from the CD-ROM release; the clerk explicitly tells you what stat or credential you are missing).
 
 #### Job Switch Experience Bonus (`grantExpOnJobSwitch`)
 * **Authentic Sierra Mechanics**:
@@ -172,8 +172,16 @@ graph TD
 * **Authentic Sierra Quirk**:
   * Purchasing a complete 3-book set (Trade, Business, Academic) grants a 1-lesson discount on courses. In Sierra SCI bytecode, this credit was only tallied at the start of the *next* turn.
 * **Variant Resolution**:
-  * `1990_classic_floppy` & `1990_classic_cdrom`: `delayBookSetCredit: true` (delayed credit).
+  * `1990_classic_floppy` & `1990_classic_cdrom`: `delayBookSetCredit: true` (delayed credit). `exactSierraRules` goes further: the credits for the books and the computer are both counted once, at the start of the turn.
   * `qol_improved` & `advanced`: `delayBookSetCredit: false` (instant credit on purchase).
+
+#### Happiness for a First Appliance or Book
+* **Authentic Sierra Bug (Scripts 104, 208, 211)**:
+  * The scripts mean to reward the first purchase of each kind, but check for ownership after adding the item, so the reward never comes. See `docs/authentic_rules_review.md`.
+* **Variant Resolution**:
+  * `1990_classic_floppy` & `1990_classic_cdrom`: No reward.
+  * `qol_improved`: The intended +1 to +3, for the first of each kind only.
+  * `advanced`: Tracks mental condition instead of happiness, and keeps its own boosts.
 
 ---
 
@@ -239,9 +247,12 @@ graph TD
 | `minEconomicReading` | Lowest possible economic reading index | `-90` (reading 10) | `-30` (reading 70) | `-30` (reading 70) | `-30` (reading 70) |
 | `economicUpsideBonus` | Fixes Sierra bytecode bug to enable upper-range momentum bonus | `false` | `false` | **`true`** | **`true`** |
 | `preventPawnArbitrage` | Scales pawn redemption/clearance with economy to block infinite money loop | `false` | `false` | **`true`** | **`true`** |
-| `maskEarlyJobRejections` | Masks low dependability rejections as "No openings" in weeks 1–4 | `true` | `true` | **`false`** | **`false`** |
+| `exactSierraRules` | Follows the 1990 scripts, see [authentic_rules_review.md](authentic_rules_review.md) | `true` | `true` | `true` | **`false`** |
+| `fixSierraBugs` | With `exactSierraRules`, leaves out plain bugs of the scripts, such as the unpaid happiness for a first appliance | `false` | `false` | **`true`** | No effect |
+| `maskEarlyJobRejections` | Masks low dependability rejections as "No openings" in weeks 1–3 | `true` | `false` | **`false`** | **`false`** |
 | `helpfulUI` | Displays exact prices, fees, and specific clothing wear warnings in UI | `false` | `false` | **`true`** | **`true`** |
 | `enableAnimations` | Enables transaction popups and UI animations | `false` | `false` | **`true`** | **`true`** |
+| `typeClerkText` | Types clerks' words letter by letter instead of showing them at once | `false` | `false` | `false` | `false` |
 | `predictiveNewspaperStockTips`| Enables predictive stock market tips in the weekly newspaper | `false` | `false` | **`true`** | **`true`** |
 | `reenterCurrentLocationCost` | Charges 2 hours travel cost to re-enter current building | `true` | `true` | **`false`** | **`false`** |
 | `delayBookSetCredit` | Requires waiting until next turn for 3-book set lesson discount | `true` | `true` | **`false`** | **`false`** |
@@ -263,7 +274,7 @@ graph TD
 | `autoEquipBestClothes` | Automatically equips the best clothes in inventory for current job | `true` | `true` | `true` | **`false`** |
 | `bypassDoctorIfBroke` | Waives mandatory doctor visit if player has no cash or savings | `true` | `true` | `true` | **`false`** |
 | `marketCrashStartWeek` | Earliest turn week when market crashes can occur | `4` | `8` | `8` | `8` |
-| `economicBoomStartWeek` | Earliest turn week when economic booms can occur | `4` | `8` | `8` | `8` |
+| `economicBoomStartWeek` | Earliest turn week when economic booms can occur | `0` | `8` | `8` | `8` |
 | `willyRobberyStartWeek` | Earliest turn week when Willy muggings can occur | `1` | `4` | `4` | `4` |
 
 ### Additional Rules in `advanced_2000` & `scrubs`

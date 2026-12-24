@@ -74,25 +74,31 @@ export function buyEducationCredit(player: PlayerState, tuitionFee: number): Edu
   };
 }
 
-export function calcRequiredLessons(player: PlayerState, degree: EducationDef, rules?: GameRules): number {
-  let required = degree.lessonsRequired ?? (degree as any).unitsRequired ?? (degree as any).lessons ?? 10;
-  let reduction = 0;
-  
-  if (player.inventory?.appliances?.some(a => a.id === 'computer')) reduction += 1;
-  
-  const hasAllBooks = player.inventory?.books?.includes('dictionary') && 
-                      player.inventory?.books?.includes('encyclopedia') && 
+/** Lessons saved by what the player owns now: one for a computer, one for all three books. */
+export function calcExtraCredits(player: PlayerState, rules?: Partial<GameRules>): number {
+  let credits = 0;
+
+  if (player.inventory?.appliances?.some(a => a.id === 'computer')) credits += 1;
+
+  const hasAllBooks = player.inventory?.books?.includes('dictionary') &&
+                      player.inventory?.books?.includes('encyclopedia') &&
                       player.inventory?.books?.includes('atlas');
   if (hasAllBooks) {
     const isCompletedThisTurn = !!player.turnFlags?.bookSetCompletedThisTurn;
     if (!rules?.delayBookSetCredit || !isCompletedThisTurn) {
-      reduction += 1;
+      credits += 1;
     }
   }
-  
-  // Cumulative up to -2 lessons
-  reduction = Math.min(2, reduction);
-  required -= reduction;
+
+  return credits;
+}
+
+export function calcRequiredLessons(player: PlayerState, degree: EducationDef, rules?: GameRules): number {
+  let required = degree.lessonsRequired ?? (degree as any).unitsRequired ?? (degree as any).lessons ?? 10;
+
+  // Script 111 counts the credits once, as the turn starts
+  const isCountedAtTurnStart = rules?.exactSierraRules && rules.delayBookSetCredit;
+  required -= isCountedAtTurnStart ? (player.turnFlags?.extraCredits ?? 0) : calcExtraCredits(player, rules);
 
   // Ensure we don't drop requirement below 1, just in case
   return Math.max(1, required);

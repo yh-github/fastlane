@@ -10,6 +10,7 @@ const ON_OFF = ['true', 'false'] as const;
 /** Where each choice is kept in this browser, and the values it may have. */
 const STORAGE: Record<keyof DisplaySettings, { key: string; values: readonly string[] }> = {
   enableAnimations: { key: 'fastlane_animations', values: ON_OFF },
+  typeClerkText: { key: 'fastlane_type_clerk_text', values: ON_OFF },
   showItemImages: { key: 'fastlane_item_images', values: ON_OFF },
   hudLayout: { key: 'fastlane_hud_layout', values: ['auto', 'side', 'top'] },
   guiStyle: { key: 'fastlane_gui_style', values: ['generated', 'authentic'] },

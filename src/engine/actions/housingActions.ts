@@ -5,6 +5,7 @@ import { calcUsedSpace, calcLandlordStanding } from '../statMath';
 import { resolveDecision } from '../replayTypes';
 import { quoteApartmentMove, quoteMarketRent, quoteRentAdvance, quoteRentPayment } from '../quotes';
 import { applyHappinessChange, applyMentalChange } from '../statEffects';
+import { extendSierraRent } from '../sierraRules';
 import { spendHours, canAffordAction } from '../timeManager';
 
 export function handleRentTransactionAction(
@@ -21,12 +22,19 @@ export function handleRentTransactionAction(
   }
   if (nextPlayer.money >= amount) {
     nextPlayer.money -= amount;
+    if (context.rules.exactSierraRules && nextPlayer.rentDebt > 0) {
+      // The garnishment balance is for a month that already began. The next one is paid apart.
+      nextPlayer.rentDebt = 0;
+      return { nextPlayer, actionLog: { key: 'action.rent.paid', params: { amount } } };
+    }
     nextPlayer.rentDebt = 0;
     nextPlayer.turnFlags.rentPaidThisTurn = true;
     nextPlayer.rentPaymentsMade = (nextPlayer.rentPaymentsMade || 0) + 1;
     nextPlayer.rentPaymentsAtCurrentRate = (nextPlayer.rentPaymentsAtCurrentRate || 0) + 1;
     // Actually extend the rentPaidUntilWeek counter
-    if (nextPlayer.rentPaidUntilWeek <= context.turn) {
+    if (context.rules.exactSierraRules) {
+      nextPlayer.rentPaidUntilWeek = extendSierraRent(nextPlayer.rentPaidUntilWeek, context.turn);
+    } else if (nextPlayer.rentPaidUntilWeek <= context.turn) {
       // If they were behind, paying resets them to end of current month
       nextPlayer.rentPaidUntilWeek = context.turn + 4;
     } else {
@@ -86,7 +94,8 @@ export function handleMoveApartmentAction(
 
 export function handlePayRentAdvanceAction(
   player: PlayerState,
-  _action: { type: 'pay_rent_advance' }
+  _action: { type: 'pay_rent_advance' },
+  context: ReducerContext
 ): ActionHandlerResult {
   let nextPlayer = structuredClone(player);
   let actionLog;
@@ -97,7 +106,9 @@ export function handlePayRentAdvanceAction(
   }
   if (nextPlayer.money >= amount) {
     nextPlayer.money -= amount;
-    nextPlayer.rentPaidUntilWeek += 4;
+    nextPlayer.rentPaidUntilWeek = context.rules.exactSierraRules
+      ? extendSierraRent(nextPlayer.rentPaidUntilWeek, context.turn)
+      : nextPlayer.rentPaidUntilWeek + 4;
     nextPlayer.rentExtensionActive = false;
     nextPlayer.turnFlags.rentPaidThisTurn = true;
     nextPlayer.rentPaymentsMade = (nextPlayer.rentPaymentsMade || 0) + 1;

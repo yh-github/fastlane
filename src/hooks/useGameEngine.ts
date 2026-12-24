@@ -143,7 +143,10 @@ export function useGameEngine(
     const player = getActivePlayer();
     addLog({ key: 'log.robbery' }, undefined, player.id);
     showRobberyEffects({ location, lostAmount, modifications }, displayRef.current, triggerAnim);
-    await animateRobberInterception(activePlayerIndexRef.current);
+    // The original's own chase is part of the notice below
+    if (player.isAi || displayRef.current.guiStyle !== 'authentic') {
+      await animateRobberInterception(activePlayerIndexRef.current);
+    }
 
     if (!player.isAi) {
       await new Promise<void>(resolve => {
@@ -295,6 +298,10 @@ export function useGameEngine(
 
     if (actionLog) {
       const entries = asLogArray(actionLog);
+      const graduation = entries.find(entry => entry.key === 'action.education.graduated');
+      if (graduation && display.guiStyle === 'authentic') {
+        openModal({ type: 'diploma', degreeName: String(graduation.params?.name ?? '') });
+      }
       const diff = calculateStatDiffsAndAnimate(after, before, display, triggerAnim);
       showOutcomeEffects(action, entries, display, triggerAnim, triggerScreenShake);
       entries.forEach((log, index) => {

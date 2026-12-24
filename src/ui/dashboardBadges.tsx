@@ -81,7 +81,7 @@ export function buildDashboardBadges(params: BuildDashboardBadgesParams): Dashbo
     t,
   } = params;
 
-  const education = calcEducationProgress(player.degrees.length);
+  const education = calcEducationProgress(player.degrees.length, rules);
   const currentJob = player.currentJobId ? campaign?.jobs?.find(j => j.id === player.currentJobId) : null;
   const career = calcCareerProgress(player.dependability, player.currentJobId !== null, {
     job: currentJob,
@@ -92,7 +92,7 @@ export function buildDashboardBadges(params: BuildDashboardBadgesParams): Dashbo
   });
   const hasEarnedIncome = player.hasEarnedIncome ?? (turn > 1 || !!player.turnFlags?.hasWorked);
   const wealth = calcWealthProgress(
-    calcLiquidAssets(player, campaign, economicIndex, turn, gameState?.economySimulation),
+    calcLiquidAssets(player, campaign, economicIndex, turn, gameState?.economySimulation, rules),
     hasEarnedIncome
   );
   const lifestyle = player.lifestyle || 0;

@@ -83,7 +83,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
   const maxDep = calcMaxDependability(jobReqDep, player.degreeDepBoost || 0, player.depMaxBonus || 0);
   const maxExp = calcMaxExperience(jobReqExp, player.degreeExpBoost || 0, player.xpMaxBonus || 0);
 
-  const education = calcEducationProgress(player.degrees?.length || 0);
+  const education = calcEducationProgress(player.degrees?.length || 0, rules);
   const statRules = campaign?.config?.statRules;
   const career = calcCareerProgress(player.dependability || 0, player.currentJobId !== null, {
     job: currentJob,
@@ -93,7 +93,7 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
     statRules,
   });
   const hasEarnedIncome = player.hasEarnedIncome ?? (turn > 1 || !!player.turnFlags?.hasWorked);
-  const liquidAssets = calcLiquidAssets(player, campaign, economicIndex, turn, gameState?.economySimulation);
+  const liquidAssets = calcLiquidAssets(player, campaign, economicIndex, turn, gameState?.economySimulation, rules);
   const wealth = calcWealthProgress(liquidAssets, hasEarnedIncome);
   const lifestyle = player.lifestyle || 0;
   const wellbeing = calcWellbeingScore(player.physicalCondition ?? 50, player.mentalCondition ?? 25);

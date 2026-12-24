@@ -78,7 +78,12 @@ describe("HomeRelax", () => {
       housing: [{ id: 'low_cost', name: 'Low Cost' }],
       config: {
         timeRules: { relaxCost: 6, cleaningServiceCost: 1, socializeCost: 6 },
-        economyRules: { cleaningServiceBasePrice: 100 },
+        economyRules: {
+          cleaningServiceBasePrice: 100,
+          socializeLowCostCashCost: 25,
+          socializeSecurityCashCost: 50,
+          socializePenthouseCashCost: 100
+        },
         statRules: {}
       }
     } as any;
@@ -90,7 +95,7 @@ describe("HomeRelax", () => {
         player={messyPlayer}
         onAction={mockOnAction}
         campaign={mockCampaign}
-        rules={{ trackMess: true, usePhysicalMentalConditions: true } as any}
+        rules={{ trackMess: true, trackSocial: true, usePhysicalMentalConditions: true } as any}
         economicIndex={0}
       />
     );
@@ -200,6 +205,7 @@ describe("HomeRelax", () => {
     const mockPlayer = {
       id: 'p1',
       hoursRemaining: 6,
+      activeEffects: { set_food_storage: 6 },
       inventory: {
         freshFoodUnits: 4,
         fastFoodItems: [{ itemId: 'cheeseburger', happinessBonus: 3 }],
@@ -274,6 +280,7 @@ describe("HomeRelax", () => {
     const mockPlayer = {
       id: 'p1',
       hoursRemaining: 6,
+      activeEffects: { set_food_storage: 6 },
       inventory: {
         freshFoodUnits: 4,
         fastFoodItems: [{ itemId: 'cheeseburger', happinessBonus: 3 }],

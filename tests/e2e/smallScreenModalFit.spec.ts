@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { dismissGreeting, startNewLife, turnToPortrait } from './helpers';
 
 test.describe('Small Screen Modal Fit & Interactions E2E', () => {
   test('verifies University and Bank modals fit on small screen viewports (800x600 and 1024x640)', async ({ page }) => {
@@ -7,30 +8,16 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
 
     // 2. Load root page and start new game
     await page.goto('/');
-    const startGameBtn = page.locator('.title-screen__btn').first();
-    await expect(startGameBtn).toBeVisible({ timeout: 5000 });
-    await startGameBtn.click();
-
-    const startLifeBtn = page.locator('.action-panel__btn').filter({ hasText: /Start Life|התחל חיים/i }).first();
-    await expect(startLifeBtn).toBeVisible({ timeout: 5000 });
-    await startLifeBtn.click();
-
-    // 3. Verify HUD loads and close initial apartment modal
-    const dashboard = page.locator('.dashboard, .side-hud');
-    await expect(dashboard).toBeVisible({ timeout: 5000 });
+    await startNewLife(page);
 
     const buildingModal = page.locator('.building-modal');
-    if (await buildingModal.isVisible()) {
-      await page.locator('.building-modal__close').click();
-      await expect(buildingModal).toBeHidden({ timeout: 3000 });
-    }
 
     // 4. Open University via __openBuilding
     await page.evaluate(() => {
       (window as any).__openBuilding('university');
     });
 
-    await expect(buildingModal).toBeVisible({ timeout: 5000 });
+    await expect(buildingModal).toBeVisible();
     await expect(buildingModal).toContainText(/Hi-Tech U|University/i);
 
     // Verify folder tab ears above University modal
@@ -68,9 +55,10 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
     }
 
     // Click unenrolled class card -> triggers clerk speech bubble
+    await dismissGreeting(page);
     await unenrolledCard.click();
     const clerkBubble = page.locator('.speech-bubble');
-    await expect(clerkBubble).toBeVisible({ timeout: 3000 });
+    await expect(clerkBubble).toBeVisible();
     await expect(clerkBubble).toContainText(/not enrolled in this class/i);
 
     // Switch to Class Tree tab ear
@@ -88,14 +76,14 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
 
     // Close University modal
     await page.locator('.building-modal__close').click();
-    await expect(buildingModal).toBeHidden({ timeout: 3000 });
+    await expect(buildingModal).toBeHidden();
 
     // 5. Open Bank via __openBuilding
     await page.evaluate(() => {
       (window as any).__openBuilding('bank');
     });
 
-    await expect(buildingModal).toBeVisible({ timeout: 5000 });
+    await expect(buildingModal).toBeVisible();
     await expect(buildingModal).toContainText(/Bank/i);
 
     // Verify folder tab ears above Bank modal
@@ -150,7 +138,7 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
 
       // Console wing opens
       const workWing = page.locator('.work-card-wing');
-      await expect(workWing).toBeVisible({ timeout: 3000 });
+      await expect(workWing).toBeVisible();
 
       // Bottom WORK dock button should now be completely hidden
       await expect(workDockBtn).toBeHidden();
@@ -167,7 +155,7 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
 
     // Close Bank modal
     await page.locator('.building-modal__close').click();
-    await expect(buildingModal).toBeHidden({ timeout: 3000 });
+    await expect(buildingModal).toBeHidden();
 
     // 7. Test in 1024x640 viewport
     await page.setViewportSize({ width: 1024, height: 640 });
@@ -197,7 +185,7 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
 
     // Close Bank modal
     await page.locator('.building-modal__close').click();
-    await expect(buildingModal).toBeHidden({ timeout: 3000 });
+    await expect(buildingModal).toBeHidden();
 
     // 8. Test Settings modal on small screen: does not shrink to board scale and can be full screen
     await page.setViewportSize({ width: 800, height: 600 });
@@ -234,7 +222,7 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
     await page.evaluate(() => {
       (window as any).__openBuilding('pawn_shop');
     });
-    await expect(buildingModal).toBeVisible({ timeout: 5000 });
+    await expect(buildingModal).toBeVisible();
     await expect(buildingModal).toContainText(/Pawn/i);
 
     // Verify tabs are sticky and visible
@@ -252,6 +240,7 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
     }
 
     // Switch to Pawn & Redeem tab
+    await dismissGreeting(page);
     await pawnPawnTab.click();
     await expect(buildingModal).toContainText(/Sell Items|Buy Back/i);
 
@@ -265,14 +254,14 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
 
     // Close Pawn Shop modal
     await page.locator('.building-modal__close').click();
-    await expect(buildingModal).toBeHidden({ timeout: 3000 });
+    await expect(buildingModal).toBeHidden();
 
     // 10. Test Pawn Shop Mini Game Cards (Appraisal Dilemma) on 800x600
     await page.evaluate(() => {
       (window as any).__triggerAppraisalDilemma();
     });
     const dilemmaModal = page.locator('[data-testid="appraisal-dilemma-modal"]');
-    await expect(dilemmaModal).toBeVisible({ timeout: 5000 });
+    await expect(dilemmaModal).toBeVisible();
     const dilemmaContent = page.locator('[data-testid="appraisal-dilemma-content"]');
     await expect(dilemmaContent).toBeVisible();
 
@@ -290,25 +279,14 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
 
     // Click first option to resolve dilemma
     await page.locator('[data-testid="appraisal-option-0"]').click();
-    await expect(dilemmaModal).toBeHidden({ timeout: 3000 });
+    await expect(dilemmaModal).toBeHidden();
 
     // 11. Test Pawn Shop Mini Game Cards on mobile viewport (390x844)
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(400);
-    // Dismiss orientation prompt if it appears on portrait mobile viewport
-    const orientationDismissPortrait = page.locator('.orientation-prompt-btn-dismiss');
-    if (await orientationDismissPortrait.isVisible()) {
-      await orientationDismissPortrait.click();
-      await expect(orientationDismissPortrait).toBeHidden({ timeout: 3000 });
-    }
+    await turnToPortrait(page, { width: 390, height: 844 });
     await page.evaluate(() => {
       (window as any).__triggerAppraisalDilemma();
     });
-    await expect(dilemmaModal).toBeVisible({ timeout: 5000 });
-    if (await orientationDismissPortrait.isVisible()) {
-      await orientationDismissPortrait.click();
-      await expect(orientationDismissPortrait).toBeHidden({ timeout: 3000 });
-    }
+    await expect(dilemmaModal).toBeVisible();
 
     // Verify carousel mode is active and pills exist
     const carouselEl = page.locator('.appraisal-cards-carousel');
@@ -324,13 +302,13 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
     const confirmBtn = page.locator('[data-testid="btn-confirm-appraisal-choice"]');
     await expect(confirmBtn).toBeVisible();
     await confirmBtn.click();
-    await expect(dilemmaModal).toBeHidden({ timeout: 3000 });
+    await expect(dilemmaModal).toBeHidden();
 
     // Reset back to 800x600 for clean state
     await page.setViewportSize({ width: 800, height: 600 });
     if (await buildingModal.isVisible()) {
       await page.locator('.building-modal__close').click();
-      await expect(buildingModal).toBeHidden({ timeout: 3000 });
+      await expect(buildingModal).toBeHidden();
     }
   });
 
@@ -340,30 +318,16 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
 
     // 2. Load root page and start new game
     await page.goto('/');
-    const startGameBtn = page.locator('.title-screen__btn').first();
-    await expect(startGameBtn).toBeVisible({ timeout: 5000 });
-    await startGameBtn.click();
-
-    const startLifeBtn = page.locator('.action-panel__btn').filter({ hasText: /Start Life|התחל חיים/i }).first();
-    await expect(startLifeBtn).toBeVisible({ timeout: 5000 });
-    await startLifeBtn.click();
-
-    // 3. Verify HUD loads and close initial apartment modal
-    const dashboard = page.locator('.dashboard, .side-hud');
-    await expect(dashboard).toBeVisible({ timeout: 5000 });
+    await startNewLife(page);
 
     const buildingModal = page.locator('.building-modal');
-    if (await buildingModal.isVisible()) {
-      await page.locator('.building-modal__close').click();
-      await expect(buildingModal).toBeHidden({ timeout: 3000 });
-    }
 
     // 4. Open Bank on large screen
     await page.evaluate(() => {
       (window as any).__openBuilding('bank');
     });
 
-    await expect(buildingModal).toBeVisible({ timeout: 5000 });
+    await expect(buildingModal).toBeVisible();
     await expect(buildingModal).not.toHaveClass(/building-modal--compact/);
 
     // Verify avatar face is prominent (height >= 40px)
@@ -388,32 +352,32 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
 
     // Close Bank modal
     await page.locator('.building-modal__close').click();
-    await expect(buildingModal).toBeHidden({ timeout: 3000 });
+    await expect(buildingModal).toBeHidden();
 
     // 5. Open Pawn Shop on large screen
     await page.evaluate(() => {
       (window as any).__openBuilding('pawn_shop');
     });
-    await expect(buildingModal).toBeVisible({ timeout: 5000 });
+    await expect(buildingModal).toBeVisible();
     await expect(buildingModal).not.toHaveClass(/building-modal--compact/);
 
     // Close Pawn Shop modal
     await page.locator('.building-modal__close').click();
-    await expect(buildingModal).toBeHidden({ timeout: 3000 });
+    await expect(buildingModal).toBeHidden();
 
     // 6. Test Pawn Shop Mini Game Cards on large screen (1440x900)
     await page.evaluate(() => {
       (window as any).__triggerAppraisalDilemma();
     });
     const largeDilemma = page.locator('[data-testid="appraisal-dilemma-modal"]');
-    await expect(largeDilemma).toBeVisible({ timeout: 5000 });
+    await expect(largeDilemma).toBeVisible();
     // Verify spacious mode: not compact cards
     await expect(page.locator('.appraisal-card--compact')).toHaveCount(0);
     await expect(page.locator('.appraisal-cards-carousel')).toHaveCount(0);
 
     // Resolve dilemma
     await page.locator('[data-testid="appraisal-option-0"]').click();
-    await expect(largeDilemma).toBeHidden({ timeout: 3000 });
+    await expect(largeDilemma).toBeHidden();
     if (await buildingModal.isVisible()) {
       await page.locator('.building-modal__close').click();
     }
@@ -424,20 +388,7 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto('/');
 
-    const startGameBtn = page.locator('.title-screen__btn').first();
-    await expect(startGameBtn).toBeVisible({ timeout: 5000 });
-    await startGameBtn.click();
-
-    const startLifeBtn = page.locator('.action-panel__btn').filter({ hasText: /Start Life|התחל חיים/i }).first();
-    await expect(startLifeBtn).toBeVisible({ timeout: 5000 });
-    await startLifeBtn.click();
-
-    // Close initial apartment modal if open
-    const buildingModal = page.locator('.building-modal');
-    if (await buildingModal.isVisible()) {
-      await page.locator('.building-modal__close').click();
-      await expect(buildingModal).toBeHidden({ timeout: 3000 });
-    }
+    await startNewLife(page);
 
     // Open Settings modal
     const settingsBtn = page.locator('#btn-settings');
@@ -490,18 +441,10 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
 
     // Close settings via footer Close button
     await footerCloseBtn.click();
-    await expect(settingsContent).toBeHidden({ timeout: 3000 });
+    await expect(settingsContent).toBeHidden();
 
     // 2. Test in phone portrait mode (390x844)
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(400);
-
-    // Dismiss orientation prompt if it appears
-    const orientationDismiss = page.locator('.orientation-prompt-btn-dismiss');
-    if (await orientationDismiss.isVisible()) {
-      await orientationDismiss.click();
-      await expect(orientationDismiss).toBeHidden({ timeout: 3000 });
-    }
+    await turnToPortrait(page, { width: 390, height: 844 });
 
     // Reopen settings in portrait mode
     await settingsBtn.click();
@@ -517,6 +460,6 @@ test.describe('Small Screen Modal Fit & Interactions E2E', () => {
 
     // Close via top close button
     await closeBtn.click();
-    await expect(settingsContent).toBeHidden({ timeout: 3000 });
+    await expect(settingsContent).toBeHidden();
   });
 });

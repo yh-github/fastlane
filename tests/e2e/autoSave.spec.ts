@@ -22,17 +22,17 @@ test.describe('E2E Auto-Save and Game Resume', () => {
     await startGameBtn.click();
 
     const startLifeBtn = page.locator('.action-panel__btn').filter({ hasText: /Start Life|התחל חיים/i }).first();
-    await expect(startLifeBtn).toBeVisible({ timeout: 5000 });
+    await expect(startLifeBtn).toBeVisible();
     await startLifeBtn.click();
 
     // 3. Wait for game to enter playing phase
     const moneyBadge = page.locator('.stat-badge, .dynamic-money-badge').first();
-    await expect(moneyBadge).toBeVisible({ timeout: 5000 });
+    await expect(moneyBadge).toBeVisible();
 
     // Verify auto-save was written to localStorage
     await expect.poll(async () => {
       return await page.evaluate(() => Boolean(localStorage.getItem('fastlane_autosave')));
-    }, { timeout: 5000 }).toBe(true);
+    }).toBe(true);
 
     const savedJson = await page.evaluate(() => localStorage.getItem('fastlane_autosave'));
     expect(savedJson).not.toBeNull();
@@ -45,7 +45,7 @@ test.describe('E2E Auto-Save and Game Resume', () => {
 
     // 5. Verify the resume prompt dialog appears asking to continue
     const resumeModal = page.locator('[data-testid="resume-prompt-modal"]');
-    await expect(resumeModal).toBeVisible({ timeout: 5000 });
+    await expect(resumeModal).toBeVisible();
     await expect(resumeModal.locator('h2')).toContainText(/Continue Where You Left Off/i);
 
     // Verify saved information card is shown
@@ -60,7 +60,7 @@ test.describe('E2E Auto-Save and Game Resume', () => {
 
     // 7. Verify we are right back in the game session
     await expect(resumeModal).toBeHidden();
-    await expect(moneyBadge).toBeVisible({ timeout: 5000 });
+    await expect(moneyBadge).toBeVisible();
 
     // 8. Test Settings Modal Export Save
     const settingsBtn = page.locator('#btn-settings');

@@ -45,6 +45,12 @@ export const INTERFACE_SETTINGS: readonly SettingItem[] = [
     off: ['animationsOff', 'Suppressed stat change popups (OFF)'],
   },
   {
+    kind: 'display', key: 'typeClerkText', testId: 'setting-type-clerk-text',
+    title: ['typeClerkText', 'Typed Clerk Text'],
+    on: ['typeClerkTextOn', "Clerks' words appear letter by letter (ON)"],
+    off: ['typeClerkTextOff', "Clerks' words appear at once (OFF)"],
+  },
+  {
     kind: 'display', key: 'showItemImages', testId: 'setting-show-item-images',
     title: ['showItemImages', 'Show Item Graphics'],
     on: ['itemImagesOn', 'Graphical icons in shops and inventory (ON)'],

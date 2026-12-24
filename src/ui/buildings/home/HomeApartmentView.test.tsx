@@ -3,9 +3,50 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import { HomeApartmentView } from './HomeApartmentView';
 import { ApartmentMockupSandbox } from './ApartmentMockupSandbox';
 import { DurableCardModal } from './DurableCardModal';
+import type { HomeStatus } from './homeStatus';
+import type { GameRules } from '../../../engine/gameState';
 import { createMockCampaign } from '../../../engine/testFactories';
 
 const mockCampaign = createMockCampaign();
+
+const homeStatus: HomeStatus = {
+  space: {
+    mess: 5, maxMess: 50, messPercent: 10, messLevel: { icon: '🗑️', label: 'Messy', color: '#f39c12' },
+    capacity: 10, durables: 5, used: 10, free: 0, overflow: 0, isOvercrowded: false, durablesShare: 50, messShare: 50
+  },
+  relax: {
+    hours: 6, isDisabled: false, isFed: true, physical: 5, maxPhysical: 0, isAtFullPhysical: false, isAtGlobalMaxPhysical: false,
+    mental: 10, mess: 2, relaxation: 5, firstRelaxHappiness: 0
+  },
+  host: { timeCost: 4, isDisabled: false, minReward: 4, maxReward: 8, minCashNeeded: 15, maxCashNeeded: 30, isHalfRewardExpected: false } as HomeStatus['host'],
+  clean: { hours: 3, physicalCost: 2, minRemoved: 2, maxRemoved: 6, isDisabled: false },
+  service: { hours: 1, price: 100, canAfford: true, isDisabled: false },
+  coldStorage: { hasFridge: true, hasFreezer: false, capacity: 6, spoiling: 0 }
+};
+
+/** Renders the view with a fixed home status, and returns the action callbacks. */
+function renderHome({ player, rules, home = homeStatus, onAction, onOpenInventory }: {
+  player: any;
+  rules: Partial<GameRules>;
+  home?: HomeStatus;
+  onAction?: (action: any) => void;
+  onOpenInventory?: (section?: string) => void;
+}) {
+  const actions = { onRelax: vi.fn(), onHost: vi.fn(), onClean: vi.fn(), onHireService: vi.fn(), onOpenPantry: vi.fn(), onAction };
+  render(
+    <HomeApartmentView
+      player={player}
+      campaign={mockCampaign}
+      rules={rules as GameRules}
+      housingName="Low-Cost Housing"
+      home={home}
+      actions={actions}
+      actionFeedback={null}
+      onOpenInventory={onOpenInventory}
+    />
+  );
+  return actions;
+}
 
 describe('HomeApartmentView & Mockup Sandbox', () => {
   const basePlayer: any = {
@@ -26,52 +67,7 @@ describe('HomeApartmentView & Mockup Sandbox', () => {
   };
 
   it('renders collectible silhouette showcase without verbose empty text paragraphs', () => {
-    render(
-      <HomeApartmentView
-        player={basePlayer}
-        campaign={mockCampaign}
-        rules={{ trackMess: true, spaceCapping: true } as any}
-        housingName="Low-Cost Housing"
-        actionFeedback={null}
-        durablesSpace={5}
-        totalUsedSpace={10}
-        spaceCap={10}
-        freeSpace={0}
-        overflow={0}
-        isOvercapacity={false}
-        durablesPct={50}
-        messPct={50}
-        currentMess={5}
-        maxMessHousing={50}
-        messIcon="🗑️"
-        messLabel="Messy"
-        messBarColor="#f39c12"
-        messPercentage={10}
-        hoursToRelax={6}
-        isRelaxDisabled={false}
-        hasFood={true}
-        physGain={5}
-        mentalGain={10}
-        scaledMess={2}
-        classicGain={5}
-        classicFirstBonus={0}
-        onRelaxClick={vi.fn()}
-        socialParams={{}}
-        onSocializeClick={vi.fn()}
-        hoursToClean={3}
-        cleanPhysGain={2}
-        isCleanDisabled={false}
-        cleanSubtext=""
-        onCleanClick={vi.fn()}
-        cleaningServiceCost={100}
-        cleaningServicePrice={100}
-        isServiceDisabled={false}
-        serviceSubtext=""
-        onServiceClick={vi.fn()}
-        hasFridge={true}
-        hasFreezer={false}
-      />
-    );
+    renderHome({ player: basePlayer, rules: { trackMess: true, spaceCapping: true } });
 
     // Apartment Furnishings showcase is rendered
     expect(screen.getByTestId('apartment-furnishings')).toBeInTheDocument();
@@ -158,57 +154,10 @@ describe('HomeApartmentView & Mockup Sandbox', () => {
   });
 
   it('renders flanking wings with Leisure (Relax, Host) and Chores (Clean, Service, Pantry) without hiding Apartment Furnishings', () => {
-    const onRelax = vi.fn();
-    const onSocialize = vi.fn();
-    const onClean = vi.fn();
-    const onService = vi.fn();
-
-    render(
-      <HomeApartmentView
-        player={basePlayer}
-        campaign={mockCampaign}
-        rules={{ trackMess: true, spaceCapping: true, usePhysicalMentalConditions: true } as any}
-        housingName="Low-Cost Housing"
-        actionFeedback={null}
-        durablesSpace={5}
-        totalUsedSpace={10}
-        spaceCap={10}
-        freeSpace={0}
-        overflow={0}
-        isOvercapacity={false}
-        durablesPct={50}
-        messPct={50}
-        currentMess={5}
-        maxMessHousing={50}
-        messIcon="🗑️"
-        messLabel="Messy"
-        messBarColor="#f39c12"
-        messPercentage={10}
-        hoursToRelax={6}
-        isRelaxDisabled={false}
-        hasFood={true}
-        physGain={5}
-        mentalGain={10}
-        scaledMess={2}
-        classicGain={5}
-        classicFirstBonus={0}
-        onRelaxClick={onRelax}
-        socialParams={{ timeCost: 4, isDisabled: false, minReward: 4, maxReward: 8, minCashNeeded: 15, maxCashNeeded: 30, isHalfRewardExpected: false }}
-        onSocializeClick={onSocialize}
-        hoursToClean={3}
-        cleanPhysGain={2}
-        isCleanDisabled={false}
-        cleanSubtext=""
-        onCleanClick={onClean}
-        cleaningServiceCost={1}
-        cleaningServicePrice={100}
-        isServiceDisabled={false}
-        serviceSubtext=""
-        onServiceClick={onService}
-        hasFridge={true}
-        hasFreezer={false}
-      />
-    );
+    const { onRelax, onHost: onSocialize, onClean, onHireService: onService } = renderHome({
+      player: basePlayer,
+      rules: { trackMess: true, spaceCapping: true, usePhysicalMentalConditions: true }
+    });
 
     // Initial state: Durables showcase is visible, Space & Mess gauge is visible, wings begin folded
     expect(screen.getByTestId('apartment-furnishings')).toBeInTheDocument();
@@ -297,54 +246,7 @@ describe('HomeApartmentView & Mockup Sandbox', () => {
       }
     };
 
-    render(
-      <HomeApartmentView
-        player={brokenPlayer}
-        campaign={mockCampaign}
-        rules={{ trackMess: true, spaceCapping: true, advancedMaintenance: true } as any}
-        housingName="Low-Cost Housing"
-        actionFeedback={null}
-        durablesSpace={5}
-        totalUsedSpace={10}
-        spaceCap={10}
-        freeSpace={0}
-        overflow={0}
-        isOvercapacity={false}
-        durablesPct={50}
-        messPct={50}
-        currentMess={5}
-        maxMessHousing={50}
-        messIcon="🗑️"
-        messLabel="Messy"
-        messBarColor="#f39c12"
-        messPercentage={10}
-        hoursToRelax={6}
-        isRelaxDisabled={false}
-        hasFood={true}
-        physGain={5}
-        mentalGain={10}
-        scaledMess={2}
-        classicGain={5}
-        classicFirstBonus={0}
-        onRelaxClick={vi.fn()}
-        socialParams={{}}
-        onSocializeClick={vi.fn()}
-        hoursToClean={3}
-        cleanPhysGain={2}
-        isCleanDisabled={false}
-        cleanSubtext=""
-        onCleanClick={vi.fn()}
-        cleaningServiceCost={100}
-        cleaningServicePrice={100}
-        isServiceDisabled={false}
-        serviceSubtext=""
-        onServiceClick={vi.fn()}
-        hasFridge={true}
-        hasFreezer={false}
-        economicIndex={0}
-        onAction={onAction}
-      />
-    );
+    renderHome({ player: brokenPlayer, rules: { trackMess: true, spaceCapping: true, advancedMaintenance: true }, onAction });
 
     // Broken badge should be visible on the card in the grid
     expect(screen.getByText(/BROKEN/i)).toBeInTheDocument();
@@ -406,54 +308,7 @@ describe('HomeApartmentView & Mockup Sandbox', () => {
       }
     };
 
-    render(
-      <HomeApartmentView
-        player={curioPlayer}
-        campaign={mockCampaign}
-        rules={{ trackMess: true, spaceCapping: true } as any}
-        housingName="Low-Cost Housing"
-        actionFeedback={null}
-        durablesSpace={5}
-        totalUsedSpace={10}
-        spaceCap={10}
-        freeSpace={0}
-        overflow={0}
-        isOvercapacity={false}
-        durablesPct={50}
-        messPct={50}
-        currentMess={5}
-        maxMessHousing={50}
-        messIcon="🗑️"
-        messLabel="Messy"
-        messBarColor="#f39c12"
-        messPercentage={10}
-        hoursToRelax={6}
-        isRelaxDisabled={false}
-        hasFood={true}
-        physGain={5}
-        mentalGain={10}
-        scaledMess={2}
-        classicGain={5}
-        classicFirstBonus={0}
-        onRelaxClick={vi.fn()}
-        socialParams={{}}
-        onSocializeClick={vi.fn()}
-        hoursToClean={3}
-        cleanPhysGain={2}
-        isCleanDisabled={false}
-        cleanSubtext=""
-        onCleanClick={vi.fn()}
-        cleaningServiceCost={50}
-        cleaningServicePrice={50}
-        isServiceDisabled={false}
-        serviceSubtext=""
-        onServiceClick={vi.fn()}
-        hasFridge={true}
-        hasFreezer={false}
-        onAction={onAction}
-        onOpenInventory={onOpenInventory}
-      />
-    );
+    renderHome({ player: curioPlayer, rules: { trackMess: true, spaceCapping: true }, onAction, onOpenInventory });
 
     // Curios card on shelf
     const curioShelfItem = screen.getByTestId('durable-card-knick_knack');
@@ -479,54 +334,12 @@ describe('HomeApartmentView & Mockup Sandbox', () => {
       }
     };
 
-    render(
-      <HomeApartmentView
-        player={playerWithUninspected}
-        campaign={mockCampaign}
-        rules={{ trackMess: true, spaceCapping: true, usePhysicalMentalConditions: true } as any}
-        housingName="Low-Cost Housing"
-        actionFeedback={null}
-        durablesSpace={5}
-        totalUsedSpace={10}
-        spaceCap={10}
-        freeSpace={0}
-        overflow={0}
-        isOvercapacity={false}
-        durablesPct={50}
-        messPct={50}
-        currentMess={5}
-        maxMessHousing={50}
-        messIcon="🗑️"
-        messLabel="Messy"
-        messBarColor="#f39c12"
-        messPercentage={10}
-        hoursToRelax={6}
-        isRelaxDisabled={false}
-        hasFood={true}
-        physGain={5}
-        mentalGain={10}
-        scaledMess={2}
-        classicGain={5}
-        classicFirstBonus={0}
-        onRelaxClick={vi.fn()}
-        socialParams={{}}
-        onSocializeClick={vi.fn()}
-        hoursToClean={3}
-        cleanPhysGain={2}
-        isCleanDisabled={false}
-        cleanSubtext=""
-        onCleanClick={vi.fn()}
-        cleaningServiceCost={100}
-        cleaningServicePrice={100}
-        isServiceDisabled={false}
-        serviceSubtext=""
-        onServiceClick={vi.fn()}
-        hasFridge={true}
-        hasFreezer={false}
-        onAction={onAction}
-        onOpenInventory={onOpenInventory}
-      />
-    );
+    renderHome({
+      player: playerWithUninspected,
+      rules: { trackMess: true, spaceCapping: true, usePhysicalMentalConditions: true },
+      onAction,
+      onOpenInventory
+    });
 
     // Curios card on shelf shows x2 📦 badge
     const curioShelfItem = screen.getByTestId('durable-card-knick_knack');
@@ -648,52 +461,12 @@ describe('HomeApartmentView & Mockup Sandbox', () => {
       }
     };
 
-    render(
-      <HomeApartmentView
-        player={cookingPlayer}
-        campaign={mockCampaign}
-        rules={{ enableCookingSystem: true, usePhysicalMentalConditions: true, trackMess: true } as any}
-        housingName="Low-Cost Housing"
-        actionFeedback={null}
-        durablesSpace={5}
-        totalUsedSpace={10}
-        spaceCap={10}
-        freeSpace={0}
-        overflow={0}
-        isOvercapacity={false}
-        durablesPct={50}
-        messPct={50}
-        currentMess={5}
-        maxMessHousing={50}
-        messIcon="🗑️"
-        messLabel="Clean"
-        messBarColor="#2ecc71"
-        messPercentage={10}
-        hoursToRelax={6}
-        isRelaxDisabled={false}
-        hasFood={false}
-        physGain={1}
-        mentalGain={1}
-        scaledMess={1}
-        classicGain={0}
-        classicFirstBonus={0}
-        onRelaxClick={vi.fn()}
-        socialParams={{ minReward: 0, maxReward: 0, minCashNeeded: 0, maxCashNeeded: 0, timeCost: 3 }}
-        onSocializeClick={vi.fn()}
-        hoursToClean={3}
-        cleanPhysGain={2}
-        isCleanDisabled={false}
-        onCleanClick={vi.fn()}
-        cleaningServiceCost={100}
-        cleaningServicePrice={100}
-        isServiceDisabled={false}
-        onServiceClick={vi.fn()}
-        hasFridge={false}
-        hasFreezer={false}
-        onPantryClick={vi.fn()}
-        onAction={onAction}
-      />
-    );
+    renderHome({
+      player: cookingPlayer,
+      rules: { enableCookingSystem: true, usePhysicalMentalConditions: true, trackMess: true },
+      home: { ...homeStatus, relax: { ...homeStatus.relax, isFed: false } },
+      onAction
+    });
 
     fireEvent.click(screen.getByTestId('toggle-wing-chores'));
     const cookFreshBtn = screen.getByTestId('btn-wing-cook-fresh');

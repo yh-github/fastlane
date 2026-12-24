@@ -241,6 +241,10 @@ describe('Authentic building smoke & keyboard tests', () => {
     await act(async () => {
       fireEvent.keyDown(window, { key: 'e' });
     });
+    expect(onAction).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'y' });
+    });
     expect(onAction).toHaveBeenCalledWith({ type: 'buy_education_credit' });
 
     // Rerender as enrolled to verify keydown handler reads fresh state without stale closure

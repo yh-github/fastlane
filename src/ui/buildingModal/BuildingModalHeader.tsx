@@ -278,7 +278,7 @@ export function BuildingModalHeader({
       >
         <div className="building-modal__face" style={{ position: 'relative' }}>
           {currentFace}
-          {clerkMessage && shouldShowSpeechBubble && <SpeechBubble message={clerkMessage} />}
+          {clerkMessage && shouldShowSpeechBubble && <SpeechBubble message={clerkMessage} isTyped={rules?.typeClerkText} />}
         </div>
         <div className="building-modal__title-group">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>

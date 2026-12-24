@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { startNewLife } from './helpers';
 
 test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
   test('verifies walking avatar, clock alignment, and location window fit in authentic mode', async ({ page }) => {
@@ -17,22 +18,16 @@ test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
     await page.goto('/');
 
     // 2. Start game
-    const startGameBtn = page.locator('.title-screen__btn').first();
-    await expect(startGameBtn).toBeVisible({ timeout: 5000 });
-    await startGameBtn.click();
-
-    const startLifeBtn = page.locator('.action-panel__btn').filter({ hasText: /Start Life|התחל חיים/i }).first();
-    await expect(startLifeBtn).toBeVisible({ timeout: 5000 });
-    await startLifeBtn.click();
+    await startNewLife(page);
 
     // 3. Verify viewport has authentic class
     const viewport = page.locator('.game-viewport');
-    await expect(viewport).toBeVisible({ timeout: 5000 });
+    await expect(viewport).toBeVisible();
     await expect(viewport).toHaveClass(/game-viewport--authentic/);
 
     // 4. Point 1: Verify Center Walking Avatar is visible in authentic mode
     const centerAvatarStage = page.locator('.center-character-stage');
-    await expect(centerAvatarStage).toBeVisible({ timeout: 5000 });
+    await expect(centerAvatarStage).toBeVisible();
 
     const avatarBox = await centerAvatarStage.boundingBox();
     expect(avatarBox).not.toBeNull();
@@ -71,13 +66,6 @@ test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
     expect(badgeFontSize).toBeGreaterThanOrEqual(11);
 
     // 6. Point 4: Verify Location Window opens with building-modal--authentic and fits the courtyard
-    // Close initial apartment modal if opened
-    const initialModal = page.locator('.building-modal');
-    if (await initialModal.isVisible()) {
-      await page.locator('.building-modal__close').click();
-      await expect(initialModal).toBeHidden({ timeout: 3000 });
-    }
-
     // Open a location modal (e.g. apartment_complex / Rent Office)
     await page.evaluate(() => {
       if ((window as any).__openBuilding) {
@@ -86,7 +74,7 @@ test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
     });
 
     const buildingModal = page.locator('.building-modal');
-    await expect(buildingModal).toBeVisible({ timeout: 5000 });
+    await expect(buildingModal).toBeVisible();
     await expect(buildingModal).toHaveClass(/building-modal--authentic/);
 
     const modalBox = await buildingModal.boundingBox();
@@ -142,20 +130,7 @@ test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/');
 
-    const startGameBtn = page.locator('.title-screen__btn').first();
-    await expect(startGameBtn).toBeVisible({ timeout: 5000 });
-    await startGameBtn.click();
-
-    const startLifeBtn = page.locator('.action-panel__btn').filter({ hasText: /Start Life|התחל חיים/i }).first();
-    await expect(startLifeBtn).toBeVisible({ timeout: 5000 });
-    await startLifeBtn.click();
-
-    // Close initial apartment modal if opened
-    const initialModal = page.locator('.building-modal');
-    if (await initialModal.isVisible()) {
-      await page.locator('.building-modal__close').click();
-      await expect(initialModal).toBeHidden({ timeout: 3000 });
-    }
+    await startNewLife(page);
 
     // Open Monolith Burgers
     await page.evaluate(() => {
@@ -163,7 +138,7 @@ test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
     });
 
     const buildingModal = page.locator('.building-modal');
-    await expect(buildingModal).toBeVisible({ timeout: 5000 });
+    await expect(buildingModal).toBeVisible();
     await expect(buildingModal).toHaveClass(/building-modal--authentic/);
     await expect(buildingModal).toHaveClass(/building-modal--authentic-replica/);
 
@@ -197,12 +172,12 @@ test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
 
     // Speech bubble appears with cashier response and tail pointing right
     const speechBubble = page.locator('[data-testid="monolith-speech-bubble"]');
-    await expect(speechBubble).toBeVisible({ timeout: 3000 });
+    await expect(speechBubble).toBeVisible();
     await expect(page.locator('[data-testid="speech-tail-right"]')).toBeVisible();
 
     // Click DONE button to close
     await doneBtn.click();
-    await expect(buildingModal).toBeHidden({ timeout: 3000 });
+    await expect(buildingModal).toBeHidden();
 
     expect(pageErrors, `Uncaught page errors: ${pageErrors.map(e => e.message).join('; ')}`).toHaveLength(0);
   });
@@ -220,20 +195,7 @@ test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/');
 
-    const startGameBtn = page.locator('.title-screen__btn').first();
-    await expect(startGameBtn).toBeVisible({ timeout: 5000 });
-    await startGameBtn.click();
-
-    const startLifeBtn = page.locator('.action-panel__btn').filter({ hasText: /Start Life|התחל חיים/i }).first();
-    await expect(startLifeBtn).toBeVisible({ timeout: 5000 });
-    await startLifeBtn.click();
-
-    // Close initial apartment modal if opened
-    const initialModal = page.locator('.building-modal');
-    if (await initialModal.isVisible()) {
-      await page.locator('.building-modal__close').click();
-      await expect(initialModal).toBeHidden({ timeout: 3000 });
-    }
+    await startNewLife(page);
 
     // Open Bank
     await page.evaluate(() => {
@@ -241,7 +203,7 @@ test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
     });
 
     const buildingModal = page.locator('.building-modal');
-    await expect(buildingModal).toBeVisible({ timeout: 5000 });
+    await expect(buildingModal).toBeVisible();
     await expect(buildingModal).toHaveClass(/building-modal--authentic/);
     await expect(buildingModal).toHaveClass(/building-modal--authentic-replica/);
 
@@ -252,7 +214,7 @@ test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
     const talker = page.locator('[data-testid="bank-talker"]');
     await expect(talker).toBeVisible();
 
-    const piggy = page.locator('[data-testid="bank-piggy"]');
+    const piggy = page.locator('[data-testid="bank-piggy"] img').first();
     await expect(piggy).toBeVisible();
 
     // Verify all 5 menu options are visible
@@ -287,20 +249,20 @@ test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
 
     // Speech bubble appears with teller response and tail pointing left
     const speechBubble = page.locator('[data-testid="bank-speech-bubble"]');
-    await expect(speechBubble).toBeVisible({ timeout: 3000 });
+    await expect(speechBubble).toBeVisible();
     await expect(speechBubble).toContainText('Thank you for depositing on us.');
     await expect(page.locator('[data-testid="speech-tail-left"]')).toBeVisible();
 
     // Click Withdraw
     await withdrawOpt.click();
-    await expect(speechBubble).toBeVisible({ timeout: 3000 });
+    await expect(speechBubble).toBeVisible();
     await expect(speechBubble).toContainText('penalty for early withdrawal');
 
     // Click "See The Broker" to transition to Authentic Broker window
     await seeBrokerOpt.click();
 
     const brokerViewport = page.locator('[data-testid="authentic-broker"]');
-    await expect(brokerViewport).toBeVisible({ timeout: 3000 });
+    await expect(brokerViewport).toBeVisible();
     await expect(page.locator('[data-testid="broker-row-tbills"]')).toBeVisible();
     await expect(page.locator('[data-testid="broker-row-gold"]')).toBeVisible();
 
@@ -311,18 +273,18 @@ test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
     const brokerBuyBtn = page.locator('[data-testid="btn-broker-buy"]');
     await brokerBuyBtn.click();
 
-    const brokerSpeech = page.locator('[data-testid="broker-speech-bubble"]');
-    await expect(brokerSpeech).toBeVisible({ timeout: 3000 });
-    await expect(brokerSpeech).toContainText('You bought 1 share');
+    // The original broker says nothing when all goes well
+    await expect(page.locator('[data-testid="stock-holdings-tbills"]')).toHaveText('1');
+    await expect(page.locator('[data-testid="broker-speech-bubble"]')).toBeHidden();
 
     // Click DONE button in Broker to return to Bank
     const brokerDoneBtn = page.locator('[data-testid="btn-broker-done"]');
     await brokerDoneBtn.click();
-    await expect(authenticViewport).toBeVisible({ timeout: 3000 });
+    await expect(authenticViewport).toBeVisible();
 
     // Click DONE button to close bank
     await doneBtn.click();
-    await expect(buildingModal).toBeHidden({ timeout: 3000 });
+    await expect(buildingModal).toBeHidden();
 
     expect(pageErrors, `Uncaught page errors: ${pageErrors.map(e => e.message).join('; ')}`).toHaveLength(0);
   });
@@ -340,20 +302,7 @@ test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/');
 
-    const startGameBtn = page.locator('.title-screen__btn').first();
-    await expect(startGameBtn).toBeVisible({ timeout: 5000 });
-    await startGameBtn.click();
-
-    const startLifeBtn = page.locator('.action-panel__btn').filter({ hasText: /Start Life|התחל חיים/i }).first();
-    await expect(startLifeBtn).toBeVisible({ timeout: 5000 });
-    await startLifeBtn.click();
-
-    // Close initial apartment modal if opened
-    const initialHomeDone = page.locator('[data-testid="btn-home-done"], .building-modal__close').first();
-    if (await initialHomeDone.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await initialHomeDone.click();
-      await expect(page.locator('.building-modal')).toBeHidden({ timeout: 3000 });
-    }
+    await startNewLife(page);
 
     const testBuildings = [
       { id: 'blacks_market', testId: 'authentic-blacks-market', doneBtnTestId: 'btn-blacks-market-done' },
@@ -376,16 +325,16 @@ test.describe('Authentic GUI Visual & Geometry E2E Tests', () => {
       }, b.id);
 
       const modal = page.locator('.building-modal');
-      await expect(modal).toBeVisible({ timeout: 3000 });
+      await expect(modal).toBeVisible();
 
       const authenticComp = page.locator(`[data-testid="${b.testId}"]`);
-      await expect(authenticComp).toBeVisible({ timeout: 3000 });
+      await expect(authenticComp).toBeVisible();
 
       // Click done button
       const doneBtn = page.locator(`[data-testid="${b.doneBtnTestId}"]`);
       await expect(doneBtn).toBeVisible();
       await doneBtn.click();
-      await expect(modal).toBeHidden({ timeout: 3000 });
+      await expect(modal).toBeHidden();
     }
 
     expect(pageErrors, `Uncaught page errors: ${pageErrors.map(e => e.message).join('; ')}`).toHaveLength(0);

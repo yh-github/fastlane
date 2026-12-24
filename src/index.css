@@ -1,5 +1,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
 
+/* The original's typefaces, extracted by scripts/extract_authentic_views.py */
+@font-face { font-family: 'Sierra list'; src: url('/assets/authentic/fonts/list.ttf') format('truetype'); }
+@font-face { font-family: 'Sierra dialog'; src: url('/assets/authentic/fonts/dialog.ttf') format('truetype'); }
+@font-face { font-family: 'Sierra notice'; src: url('/assets/authentic/fonts/notice.ttf') format('truetype'); }
+@font-face { font-family: 'Sierra newspaper'; src: url('/assets/authentic/fonts/newspaper.ttf') format('truetype'); }
+@font-face { font-family: 'Sierra diploma'; src: url('/assets/authentic/fonts/diploma.ttf') format('truetype'); }
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -832,6 +839,75 @@ button:hover:not(:disabled) {
   background: var(--accent-cyan);
   color: #000;
   box-shadow: var(--glow-cyan);
+}
+
+.sierra-list { scrollbar-width: thin; scrollbar-color: #287850 transparent; }
+
+/* Lies invisibly over a star, which shows the value */
+.sierra-goal-slider {
+  position: absolute;
+  width: 24px;
+  height: 51px;
+  margin: 0;
+  opacity: 0;
+  cursor: ns-resize;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  z-index: 8;
+}
+.sierra-goal-slider:focus-visible { opacity: 0.35; }
+
+@keyframes sierra-notice-drop{ from { transform: translateY(-93px); } }
+.sierra-notice { animation: sierra-notice-drop 0.35s linear; }
+
+@keyframes sierra-bill-fall { from { transform: translateY(-60px); } to { transform: translateY(180px); } }
+@keyframes sierra-bill-turn { to { background-position-x: -352px; } }
+.sierra-falling-bill {
+  position: absolute;
+  top: 0;
+  width: 44px;
+  height: 29px;
+  transform: translateY(-60px);
+  background: url('/assets/authentic/lottery/bills.png');
+  animation: sierra-bill-fall 2s linear infinite, sierra-bill-turn 0.8s steps(8) infinite;
+}
+
+/* Jones jumps across the winner's screen */
+@keyframes sierra-jones-cross { from { left: 2px; } to { left: 261px; } }
+@keyframes sierra-jones-jump { to { background-position-x: -342px; } }
+.sierra-jumping-jones {
+  position: absolute;
+  top: 74px;
+  width: 57px;
+  height: 79px;
+  background: url('/assets/authentic/winner/jones.png');
+  animation: sierra-jones-cross 5s linear infinite alternate, sierra-jones-jump 0.9s steps(6) infinite;
+}
+
+@keyframes sierra-confetti { to { background-position-x: -552px; } }
+.sierra-confetti {
+  position: absolute;
+  left: 5px;
+  top: -20px;
+  width: 46px;
+  height: 64px;
+  background: url('/assets/authentic/winner/confetti.png');
+  animation: sierra-confetti 1.8s steps(12) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sierra-notice, .sierra-falling-bill, .sierra-jumping-jones, .sierra-confetti { animation: none; }
+}
+
+/* The original's buttons and lists keep their own look */
+.sierra-window button,
+.sierra-window button:hover:not(:disabled) {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  transition: none;
 }
 
 button:disabled {
@@ -3306,6 +3382,15 @@ button:disabled {
   .hud-info-card {
     width: 96vw !important;
     max-height: 90vh !important;
+  }
+}
+
+/* For people who ask their device for less motion: everything moves to its final state at once. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

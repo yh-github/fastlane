@@ -8,21 +8,27 @@ import { calcLoanAssessment, calcInitialLoanDeadline, calcAdvancedLoanDeadline }
 
 export function handleBankTransactionAction(
   player: PlayerState,
-  action: { type: 'bank_transaction'; amount: number }
+  action: { type: 'bank_transaction'; amount: number },
+  context?: ReducerContext
 ): ActionHandlerResult {
   let nextPlayer = structuredClone(player);
   let actionLog;
 
+  // Script 204 moves whatever there is when it is less than the amount asked for
+  const movesTheRest = Boolean(context?.rules.exactSierraRules);
+  const limitTo = (available: number, asked: number) => (movesTheRest && available > 0 ? Math.min(available, asked) : asked);
+
   if (action.amount > 0) { // Deposit
-    if (nextPlayer.money >= action.amount) {
-      nextPlayer.money -= action.amount;
-      nextPlayer.bankSavings += action.amount;
-      actionLog = { key: 'action.bank.deposit', params: { amount: action.amount } };
+    const amount = limitTo(nextPlayer.money, action.amount);
+    if (nextPlayer.money >= amount) {
+      nextPlayer.money -= amount;
+      nextPlayer.bankSavings += amount;
+      actionLog = { key: 'action.bank.deposit', params: { amount } };
     } else {
       actionLog = { key: 'action.error.notEnoughMoneyDeposit' };
     }
   } else { // Withdraw
-    const absAmount = Math.abs(action.amount);
+    const absAmount = limitTo(nextPlayer.bankSavings, Math.abs(action.amount));
     if (nextPlayer.bankSavings >= absAmount) {
       nextPlayer.bankSavings -= absAmount;
       nextPlayer.money += absAmount;
@@ -44,11 +50,14 @@ export function handleOpenBrokerAction(
   let actionLog;
 
   const timeCost = requireConfig(context.campaign.config.timeRules?.brokerCost, 'timeRules.brokerCost');
-  if (!canAffordAction(nextPlayer, timeCost, true)) {
+  const isExact = Boolean(context.rules.exactSierraRules);
+  if (!canAffordAction(nextPlayer, timeCost, !isExact)) {
     actionLog = { key: 'action.error.notEnoughTimeBroker' };
     return { nextPlayer, actionLog };
   }
-  nextPlayer = spendHours(nextPlayer, timeCost);
+  // Script 204 charges for the broker once per visit to the bank
+  if (!(isExact && nextPlayer.turnFlags.metBrokerThisVisit)) nextPlayer = spendHours(nextPlayer, timeCost);
+  if (isExact) nextPlayer.turnFlags = { ...nextPlayer.turnFlags, metBrokerThisVisit: true };
   actionLog = { key: 'action.broker.visited' };
 
   return { nextPlayer, actionLog };
@@ -124,24 +133,32 @@ export function handleSellStockAction(
 
 export function handleTakeLoanAction(
   player: PlayerState,
-  _action: { type: 'take_loan' },
+  action: { type: 'take_loan'; decline?: boolean },
   context: ReducerContext
 ): ActionHandlerResult {
   let nextPlayer = structuredClone(player);
   let actionLog;
 
   const timeCost = requireConfig(context.campaign.config.timeRules?.loanCost, 'timeRules.loanCost');
-  if (!canAffordAction(nextPlayer, timeCost, true)) {
+  const isExact = Boolean(context.rules.exactSierraRules);
+  if (!canAffordAction(nextPlayer, timeCost, !isExact)) {
     actionLog = { key: 'action.error.notEnoughTimeLoan' };
     return { nextPlayer, actionLog };
   }
   nextPlayer = spendHours(nextPlayer, timeCost);
-  
-  const assessment = calcLoanAssessment(nextPlayer, context.campaign, context.turn, context.rules);
+
+  const assessment = calcLoanAssessment(nextPlayer, context.campaign, context.turn, context.rules, {
+    economicIndex: context.economicIndex,
+    economySimulation: context.state?.economySimulation
+  });
 
   if (!assessment.eligible || assessment.estimatedAmount <= 0) {
     actionLog = { key: 'action.loan.refused' };
-    nextPlayer = applyHappinessChange(nextPlayer, -1, 'loan_refused', context.rules, context.campaign.config.statRules);
+    // Script 204 charges a player without a loan twice
+    const penalty = isExact && !nextPlayer.loanDebt ? -2 : -1;
+    nextPlayer = applyHappinessChange(nextPlayer, penalty, 'loan_refused', context.rules, context.campaign.config.statRules);
+  } else if (action.decline) {
+    actionLog = { key: 'action.loan.declined' };
   } else {
     const loanSize = assessment.estimatedAmount;
     if ((nextPlayer.loanDebt || 0) === 0) {
@@ -290,6 +307,9 @@ export function handlePayLoanAction(
       if (!nextPlayer.turnFlags) nextPlayer.turnFlags = {} as any;
       nextPlayer.turnFlags.loanPaidThisTurn = true;
       nextPlayer.turnFlags.loanPayableWarning = false;
+      if (context.rules?.exactSierraRules) {
+        nextPlayer.loanPaymentCredits = nextPlayer.loanDebt === 0 ? 0 : (nextPlayer.loanPaymentCredits ?? 0) + 1;
+      }
 
       if (nextPlayer.loanDebt === 0) {
         nextPlayer.loanPaymentDeadline = 0;

@@ -138,7 +138,7 @@ describe('Bank Loan System (Authentic Sierra SCI & Mechanics)', () => {
         campaign,
         [{ name: 'Player 1', isAi: false, goals: { wealth: 50, happiness: 50, education: 50, career: 50 } }],
         'node_low_cost',
-        { rollingLoanDeadline: rollingDeadline },
+        { rollingLoanDeadline: rollingDeadline, exactSierraRules: false },
         12345
       );
       state = processTurnStart(state, campaign); // Starts turn 1
@@ -238,7 +238,7 @@ describe('Bank Loan System (Authentic Sierra SCI & Mechanics)', () => {
         campaign,
         [{ name: 'Player 1', isAi: false, goals: { wealth: 50, happiness: 50, education: 50, career: 50 } }],
         'node_low_cost',
-        { rollingLoanDeadline: true },
+        { rollingLoanDeadline: true, exactSierraRules: false },
         12345
       );
       state = processTurnStart(state, campaign); // 1
@@ -282,7 +282,7 @@ describe('Bank Loan System (Authentic Sierra SCI & Mechanics)', () => {
         campaign,
         [{ name: 'Player 1', isAi: false, goals: { wealth: 50, happiness: 50, education: 50, career: 50 } }],
         'node_low_cost',
-        { rollingLoanDeadline: false },
+        { rollingLoanDeadline: false, exactSierraRules: false },
         12345
       );
       state = processTurnStart(state, campaign); // Turn 1

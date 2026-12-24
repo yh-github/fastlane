@@ -66,6 +66,7 @@
     "predictiveNewspaperStockTips": true,
     "reenterCurrentLocationCost": false,
     "economicUpsideBonus": true,
+    "exactSierraRules": false,
     "dynamicSkillCaps": true,
     "wageScaledEmployability": true,
     "locationProbation": true,

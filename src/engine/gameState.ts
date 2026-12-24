@@ -165,6 +165,8 @@ export interface PlayerState {
   timesDefaulted: number;
   /** The absolute week number by which a loan payment must be made */
   loanPaymentDeadline: number;
+  /** Loan payments made ahead of the schedule; negative when behind (`exactSierraRules` only) */
+  loanPaymentCredits?: number;
 
   // ── Core Stats ──
   /** Happiness: 0–100. Drives the Happiness goal. */
@@ -185,6 +187,8 @@ export interface PlayerState {
   // ── Employment & Income ──
   /** Current job ID (null if unemployed) */
   currentJobId: string | null;
+  /** Uniform of the last job held, which outlives the job (`exactSierraRules` only) */
+  lastUniform?: 'casual' | 'dress' | 'business';
   /** Current job tier (1: Entry, 2: Mid, 3: Apex) */
   currentJobTier?: number;
   /** Current locked-in hourly wage (set at hire, persists through economy changes) */
@@ -559,6 +563,10 @@ export interface TurnFlags {
   rentPaidThisTurn: boolean;
   /** Building ID entered or interacted with this turn (for departure street mugging checks) */
   enteredBuildingThisTurn?: string;
+  /** Whether the player already paid for the broker's time on this visit to the bank (`exactSierraRules` only) */
+  metBrokerThisVisit?: boolean;
+  /** Kinds of ticket that already cheered the player up this turn (`exactSierraRules` only) */
+  ticketKindsEnjoyed?: string[];
   /** Whether the player receives a free newspaper this turn due to an event */
   freeNewspaper: boolean;
   /** Whether the player has read the newspaper this turn */
@@ -577,6 +585,8 @@ export interface TurnFlags {
   jobsRejectedThisTurn?: string[];
   /** Whether the book set was completed this turn (for delayBookSetCredit rule) */
   bookSetCompletedThisTurn?: boolean;
+  /** Lessons saved by the books and computer owned when the turn began (`exactSierraRules` only) */
+  extraCredits?: number;
   /** Whether lottery tickets happiness bonus (+2) was already granted this turn */
   lotteryHappinessGranted?: boolean;
   /** Whether ticket happiness bonus (+2) was already granted this turn */

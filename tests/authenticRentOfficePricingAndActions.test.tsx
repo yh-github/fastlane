@@ -51,7 +51,7 @@ describe('AuthenticRentOffice Pricing and Actions Integration', () => {
     expect(payRentBtn.textContent).not.toContain('$1300');
   });
 
-  it('displays rent arrears when player owes rentDebt', () => {
+  it('lists the garnishment balance on a line of its own when the player owes rent', () => {
     const player = getMockPlayer({ currentRentPrice: 325, rentDebt: 450 });
     render(
       <AuthenticRentOffice
@@ -62,8 +62,8 @@ describe('AuthenticRentOffice Pricing and Actions Integration', () => {
       />
     );
 
-    const payRentBtn = screen.getByTestId('btn-pay-rent');
-    expect(payRentBtn.textContent).toContain('Pay Rent Arrears ($450)');
+    expect(screen.getByTestId('btn-pay-rent').textContent).toMatch(/Pay rent for 1 month\.\s+\$325/);
+    expect(screen.getByTestId('btn-pay-garnishment').textContent).toMatch(/Pay Garnishment Balance\s+\$450/);
   });
 
   it('dispatches rent_transaction with exact rent amount when clicking Pay Rent', async () => {

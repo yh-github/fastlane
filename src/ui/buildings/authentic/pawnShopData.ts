@@ -1,32 +1,35 @@
-/**
- * pawnShopData.ts
- * Authentic data, dialogues, and layout coordinates for Pawn Shop (Room 212).
- * Source: original_resources/floppy/script.212.txt, text.212, view.712, view.362, view.250.
- */
+/** Script 212: the pawnbroker's lines. */
+import { sierraLine, sierraLines } from '../../authentic/sierraText';
 
 export const PAWN_SHOP_DIALOGUE = {
-  welcomeGreetings: [
-    "Welcome to the Pawn Shop. Nothing is too hot for us to handle.",
-    "Welcome to the Pawn Shop. Down on your luck? Save the story for someone who hasn't heard it.",
-    "Welcome to the Pawn Shop. I may look mean on the outside, but I've got a heart of stone.",
-    "Welcome to the Pawn Shop. Why crawl to anybody else?",
-    "Welcome to the Pawn Shop, where we pardon your beg!",
-    "Welcome to the Pawn Shop. Your first stop on the way down the corporate ladder!",
-    "Welcome to the Pawn Shop. Where 'pawn' is just another word for nothing left to lose!",
-    "Welcome to the Pawn Shop. Please don't beg, it scuffs the carpet."
-  ],
-  clerkBanter: [
-    "Thank You very much.",
-    "If ya ever need cash, I'm here.",
-    "Y'all com'back now, y'hear.",
-    "Have a nice day.",
-    "You know a good deal when you see one.",
-    "Come and see us again please.",
-    "What else can I do for ya today?",
-    "Can I interest you in something else?"
-  ],
-  notEnoughCash: "You do not have enough cash.",
-  noItemsToSell: "You don't have anything to sell.",
-  noRedeemable: "No Redeemable Items.",
-  noPawned: "No Pawned Items For Sale."
+  greetings: sierraLines('212', 0, 7),
+  thanks: sierraLines('212', 8, 15),
+  noItemsToSell: sierraLine('212', 20),
+  noRedeemable: sierraLine('212', 21),
+  noPawned: sierraLine('212', 22),
+  offer: (amount: number, item: string) => sierraLine('212', 25, amount, item),
+};
+
+const NOT_ENOUGH_CASH = sierraLine('212', 16);
+
+/** The clerk's words for each reason the engine turns a deal down. */
+export const PAWN_SHOP_REFUSALS: Record<string, string> = {
+  'action.error.pawnShopFull': sierraLine('212', 23),
+  'action.error.pawnShopHasDuplicate': sierraLine('212', 24),
+  'action.error.notEnoughMoney': NOT_ENOUGH_CASH,
+  'action.error.notEnoughMoneyBuyBack': NOT_ENOUGH_CASH,
+  'action.error.notEnoughMoneyBuyPawn': NOT_ENOUGH_CASH,
+};
+
+/** The pictures shown for a redeemed or bought item: Socket City's own (view 708). */
+export const PAWN_PICTURES: Record<string, string> = {
+  refrigerator: '1_0',
+  freezer: '1_1',
+  stove: '1_2',
+  color_tv: '1_3',
+  vcr: '1_4',
+  stereo: '1_5',
+  microwave: '1_6',
+  hot_tub: '1_7',
+  computer: '1_8',
 };

@@ -1,42 +1,18 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import type { PlayerState, GameRules } from '../../../engine/gameState';
-import type { CampaignBundle } from '../../../engine/dataLoader';
+import type { GameRules } from '../../../engine/gameState';
 import { formatHours } from '../../../engine/statMath';
 import { MessIcon } from '../../icons/MessIcon';
+import type { HomeStatus } from './homeStatus';
 
 export type HomeActionType = 'relax' | 'host' | 'clean' | 'service' | 'pantry';
 
 export interface HomeCardHelpModalProps {
   action: HomeActionType;
   onClose: () => void;
-  player?: PlayerState;
   rules?: GameRules;
-  campaign?: CampaignBundle;
-  hoursToRelax?: number;
-  physGain?: number;
-  maxPhysGain?: number;
-  isAtFullPhysical?: boolean;
-  isAtGlobalMaxPhysical?: boolean;
-  mentalGain?: number;
-  scaledMess?: number;
-  hasFood?: boolean;
-  socialParams?: {
-    minReward?: number;
-    maxReward?: number;
-    minCashNeeded?: number;
-    maxCashNeeded?: number;
-    timeCost?: number;
-    isHalfRewardExpected?: boolean;
-    isCappedBySpace?: boolean;
-  };
-  hoursToClean?: number;
-  cleanPhysGain?: number;
-  cleaningServiceCost?: number;
-  cleaningServicePrice?: number;
-  hasFridge?: boolean;
-  hasFreezer?: boolean;
+  home: HomeStatus;
 }
 
 interface SectionItem {
@@ -49,23 +25,10 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
   action,
   onClose,
   rules,
-  hoursToRelax = 6,
-  physGain = 5,
-  maxPhysGain = 0,
-  isAtFullPhysical = false,
-  isAtGlobalMaxPhysical = false,
-  mentalGain = 10,
-  scaledMess = 2,
-  hasFood = true,
-  socialParams,
-  hoursToClean = 2,
-  cleanPhysGain = 1,
-  cleaningServiceCost = 1,
-  cleaningServicePrice = 50,
-  hasFridge = false,
-  hasFreezer = false
+  home
 }) => {
   const { t } = useTranslation();
+  const { relax, host, clean, service, coldStorage: { hasFridge, hasFreezer, capacity } } = home;
 
   let title = '';
   let icon = '🛋️';
@@ -90,35 +53,35 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
       inputs.push({
         icon: '⏳',
         title: 'Time Investment',
-        desc: `${formatHours(hoursToRelax)} hours of your week`
+        desc: `${formatHours(relax.hours)} hours of your week`
       });
       if (rules?.usePhysicalMentalConditions) {
         inputs.push({
-          icon: hasFood ? '🥗' : '⚠️',
-          title: hasFood ? 'Pantry Sustenance' : 'Pantry Depleted (Starving)',
-          desc: hasFood
+          icon: relax.isFed ? '🥗' : '⚠️',
+          title: relax.isFed ? 'Pantry Sustenance' : 'Pantry Depleted (Starving)',
+          desc: relax.isFed
             ? 'Food available in your pantry provides full recovery nutrients.'
-            : `Without food, you still recover condition (+${physGain} Physical, +${mentalGain} Mental), but suffer -1 to maximum permanent stats!`
+            : `Without food, you still recover condition (+${relax.physical} Physical, +${relax.mental} Mental), but suffer -1 to maximum permanent stats!`
         });
         outputs.push({
           icon: '💪',
           title: 'Physical Vitality',
-          desc: hasFood && maxPhysGain > 0
-            ? `+${maxPhysGain} Max Physical (at full Physical, Relax expands your Max Physical cap instead of current Physical; relax again to fill it)`
-            : hasFood && (isAtGlobalMaxPhysical || (isAtFullPhysical && physGain === 0))
+          desc: relax.maxPhysical > 0
+            ? `+${relax.maxPhysical} Max Physical (at full Physical, Relax expands your Max Physical cap instead of current Physical; relax again to fill it)`
+            : relax.isAtFullPhysical
               ? 'Physical Condition is already at the global maximum cap.'
-              : `+${physGain} Physical Condition recovered`
+              : `+${relax.physical} Physical Condition recovered`
         });
         outputs.push({
           icon: '🧠',
           title: 'Mental Clarity',
-          desc: `+${mentalGain} Mental Condition restored`
+          desc: `+${relax.mental} Mental Condition restored`
         });
-        if (rules?.trackMess && scaledMess > 0) {
+        if (rules?.trackMess && relax.mess > 0) {
           outputs.push({
             icon: <MessIcon />,
             title: 'Apartment Mess',
-            desc: `+${scaledMess} Mess generated from spending time living at home`
+            desc: `+${relax.mess} Mess generated from spending time living at home`
           });
         }
       } else {
@@ -143,11 +106,8 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
       glowColor = 'rgba(56, 189, 248, 0.4)';
       fluff = '"Invite friends and colleagues over for lively banter, drinks, and good times. Genuine hospitality elevates your social standing, but leaves dishes and clutter in its wake!"';
       rationale = 'Hosting gatherings is the fastest route to boosting your social score and professional networking, though it demands cash for refreshments and cleanup effort afterwards.';
-      const timeCost = socialParams?.timeCost ?? 6;
-      const minCash = socialParams?.minCashNeeded ?? 15;
-      const maxCash = socialParams?.maxCashNeeded ?? 30;
-      const minReward = socialParams?.minReward ?? 4;
-      const maxReward = socialParams?.maxReward ?? 8;
+      if (!host) break;
+      const { timeCost, minCashNeeded: minCash, maxCashNeeded: maxCash, minReward, maxReward } = host;
       inputs.push({
         icon: '⏳',
         title: 'Time Investment',
@@ -189,13 +149,13 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
       inputs.push({
         icon: '⏳',
         title: 'Time Required',
-        desc: `${formatHours(hoursToClean)} hours of manual sweeping and scrubbing`
+        desc: `${formatHours(clean.hours)} hours of manual sweeping and scrubbing`
       });
-      if (cleanPhysGain > 0) {
+      if (clean.physicalCost > 0) {
         inputs.push({
           icon: '💪',
           title: 'Physical Effort',
-          desc: `-${cleanPhysGain} Physical Condition from labor`
+          desc: `-${clean.physicalCost} Physical Condition from labor`
         });
       }
       outputs.push({
@@ -208,7 +168,7 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
       break;
 
     case 'service':
-      title = t('homeRelax.cleaningServiceBasic', { cost: cleaningServicePrice, defaultValue: `Cleaning Service ($${cleaningServicePrice})` });
+      title = t('homeRelax.cleaningServiceBasic', { cost: service.price, defaultValue: `Cleaning Service ($${service.price})` });
       icon = '✨';
       badge = 'PROFESSIONAL SERVICE';
       themeColor = '#c084fc';
@@ -218,12 +178,12 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
       inputs.push({
         icon: '💵',
         title: 'Service Fee',
-        desc: `$${cleaningServicePrice} cash paid to the cleaning crew`
+        desc: `$${service.price} cash paid to the cleaning crew`
       });
       inputs.push({
         icon: '⏳',
         title: 'Quick Coordination',
-        desc: `${cleaningServiceCost} hour to let them in and inspect`
+        desc: `${service.hours} hour to let them in and inspect`
       });
       outputs.push({
         icon: <MessIcon />,
@@ -246,12 +206,12 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
         icon: '🧊',
         title: 'Cold Storage Equipment',
         desc: hasFridge && hasFreezer
-          ? 'Refrigerator + Freezer (Full spoilage protection)'
+          ? `Refrigerator + Freezer (Keeps up to ${capacity} fresh food)`
           : hasFridge
-            ? 'Refrigerator active (Shields fresh food from rot)'
-            : hasFreezer && rules?.enableCookingSystem
-              ? 'Standalone Freezer (Stores 6 frozen food, +thaw time)'
-              : 'No Refrigerator (Fresh food risks spoiling at turn end!)'
+            ? `Refrigerator active (Keeps up to ${capacity} fresh food)`
+            : capacity > 0
+              ? `Standalone Freezer (Stores ${capacity} frozen food, +thaw time)`
+              : 'No working cold storage (Fresh food spoils at turn end!)'
       });
       outputs.push({
         icon: '🥗',

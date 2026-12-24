@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next';
 import type { ControllerAction } from '../../engine/gameController';
 import type { BuildingDef, CampaignBundle } from '../../engine/dataLoader';
 import type { EconomySimulationState, GameRules, PawnedItem, PlayerState } from '../../engine/gameState';
@@ -50,193 +49,33 @@ interface AuthenticBuildingRouterProps {
 }
 
 export function AuthenticBuildingRouter({
-  building,
-  player,
-  campaign,
-  turn,
-  economicIndex,
-  rules,
-  pawnShopItemsForSale,
-  economySimulation,
-  gameSeed,
-  livesHere,
-  bankTab,
-  onBankTabChange,
-  onAction,
-  onClose,
+  building, pawnShopItemsForSale, economySimulation, gameSeed, livesHere, bankTab, onBankTabChange, ...view
 }: AuthenticBuildingRouterProps) {
-  const { t } = useTranslation();
-
-  if (building.id === 'burger_palace') {
-    return (
-      <AuthenticMonolithBurgers
-        player={player}
-        onAction={onAction}
-        onClose={onClose}
-        campaign={campaign}
-        economicIndex={economicIndex}
-        rules={rules}
-      />
-    );
+  switch (building.id) {
+    case 'burger_palace': return <AuthenticMonolithBurgers {...view} />;
+    case 'blacks_market': return <AuthenticBlacksMarket {...view} />;
+    case 'qt_clothing': return <AuthenticQtClothing {...view} />;
+    case 'socket_city': return <AuthenticSocketCity {...view} />;
+    case 'z_mart': return <AuthenticZMart {...view} gameSeed={gameSeed} />;
+    case 'pawn_shop': return <AuthenticPawnShop {...view} pawnShopItemsForSale={pawnShopItemsForSale} />;
+    case 'university': return <AuthenticUniversity {...view} />;
+    case 'employment_office': return <AuthenticEmploymentOffice {...view} />;
+    case 'factory': return <AuthenticFactory {...view} />;
+    case 'apartment_complex': return <AuthenticRentOffice {...view} />;
+    case 'bank':
+      return bankTab === 'stocks' ? (
+        <AuthenticBroker {...view} economySimulation={economySimulation} onReturn={() => onBankTabChange('banking')} />
+      ) : (
+        <AuthenticBank
+          {...view}
+          economySimulation={economySimulation}
+          onSeeBroker={() => {
+            view.onAction({ type: 'open_broker' });
+            onBankTabChange('stocks');
+          }}
+        />
+      );
+    default:
+      return building.archetype === 'home' ? <AuthenticHome {...view} building={building} livesHere={livesHere} /> : null;
   }
-  if (building.id === 'bank' && bankTab === 'stocks') {
-    return (
-      <AuthenticBroker
-        player={player}
-        onAction={onAction}
-        onClose={onClose}
-        onReturn={() => onBankTabChange('banking')}
-        campaign={campaign}
-        turn={turn}
-        economicIndex={economicIndex}
-        economySimulation={economySimulation}
-        rules={rules}
-      />
-    );
-  }
-  if (building.id === 'bank') {
-    return (
-      <AuthenticBank
-        player={player}
-        onAction={onAction}
-        onClose={onClose}
-        campaign={campaign}
-        turn={turn}
-        economicIndex={economicIndex}
-        rules={rules}
-        onSeeBroker={() => {
-          onAction({ type: 'open_broker' });
-          onBankTabChange('stocks');
-        }}
-      />
-    );
-  }
-  if (building.id === 'blacks_market') {
-    return (
-      <AuthenticBlacksMarket
-        player={player}
-        onAction={onAction}
-        onClose={onClose}
-        campaign={campaign}
-        economicIndex={economicIndex}
-        rules={rules}
-      />
-    );
-  }
-  if (building.id === 'qt_clothing') {
-    return (
-      <AuthenticQtClothing
-        player={player}
-        onAction={onAction}
-        onClose={onClose}
-        campaign={campaign}
-        economicIndex={economicIndex}
-        rules={rules}
-      />
-    );
-  }
-  if (building.id === 'socket_city') {
-    return (
-      <AuthenticSocketCity
-        player={player}
-        onAction={onAction}
-        onClose={onClose}
-        campaign={campaign}
-        economicIndex={economicIndex}
-        rules={rules}
-      />
-    );
-  }
-  if (building.id === 'z_mart') {
-    return (
-      <AuthenticZMart
-        player={player}
-        onAction={onAction}
-        onClose={onClose}
-        campaign={campaign}
-        economicIndex={economicIndex}
-        rules={rules}
-        turn={turn}
-        gameSeed={gameSeed}
-      />
-    );
-  }
-  if (building.id === 'pawn_shop') {
-    return (
-      <AuthenticPawnShop
-        player={player}
-        onAction={onAction}
-        onClose={onClose}
-        campaign={campaign}
-        economicIndex={economicIndex}
-        rules={rules}
-        pawnShopItemsForSale={pawnShopItemsForSale}
-      />
-    );
-  }
-  if (building.id === 'university') {
-    return (
-      <AuthenticUniversity
-        player={player}
-        onAction={onAction}
-        onClose={onClose}
-        campaign={campaign}
-        economicIndex={economicIndex}
-        rules={rules}
-      />
-    );
-  }
-  if (building.id === 'employment_office') {
-    return (
-      <AuthenticEmploymentOffice
-        player={player}
-        onAction={onAction}
-        onClose={onClose}
-        campaign={campaign}
-        economicIndex={economicIndex}
-        rules={rules}
-      />
-    );
-  }
-  if (building.id === 'factory') {
-    return (
-      <AuthenticFactory
-        player={player}
-        onAction={onAction}
-        onClose={onClose}
-        campaign={campaign}
-        rules={rules}
-      />
-    );
-  }
-  if (building.id === 'apartment_complex') {
-    return (
-      <AuthenticRentOffice
-        player={player}
-        onAction={onAction}
-        onClose={onClose}
-        campaign={campaign}
-        rules={rules}
-        turn={turn}
-      />
-    );
-  }
-  if (building.id === 'low_cost_housing' || building.id === 'security_apartments' || building.archetype === 'home') {
-    return livesHere ? (
-      <AuthenticHome
-        player={player}
-        onAction={onAction}
-        onClose={onClose}
-        campaign={campaign}
-        building={building}
-      />
-    ) : (
-      <div className="interaction-panel" data-testid="home-dont-live-here-panel">
-        <h3>{t(`building.${building.id}`, { defaultValue: building.name })}</h3>
-        <p style={{ fontSize: '12px' }}>{t('buildingModal.dontLiveHere', "You don't live here.")}</p>
-        <button onClick={onClose} style={{ marginTop: '12px' }}>{t('common.close', { defaultValue: 'Close' })}</button>
-      </div>
-    );
-  }
-  return null;
 }

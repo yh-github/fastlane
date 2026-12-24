@@ -79,6 +79,7 @@
   },
   {
     "id": "encyclopedia",
+    "happinessBonus": 0,
     "lifestyleValue": 1,
     "space": 20,
     "effects": [
@@ -87,6 +88,7 @@
   },
   {
     "id": "dictionary",
+    "happinessBonus": 0,
     "lifestyleValue": 1,
     "space": 10,
     "effects": [
@@ -95,6 +97,7 @@
   },
   {
     "id": "atlas",
+    "happinessBonus": 0,
     "lifestyleValue": 1,
     "space": 10,
     "effects": [

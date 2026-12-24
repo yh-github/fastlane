@@ -365,7 +365,7 @@ describe('Economy Bug Fixes Verification', () => {
       await waitFor(() => {
         expect(screen.getByTestId('action-reason-modal')).toBeInTheDocument();
         expect(screen.getByText(/EMPLOYMENT TERMINATED/i)).toBeInTheDocument();
-        expect(screen.getByText(/Terminated! Your Dependability dropped too far below company standards/i)).toBeInTheDocument();
+        expect(screen.getByTestId('action-reason-modal')).toHaveTextContent(/Terminated! Your Dependability dropped too far below company standards/i);
       });
 
       // Click OK to dismiss

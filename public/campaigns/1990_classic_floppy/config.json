@@ -90,6 +90,8 @@
     "economicBoomThreshold": 120,
     "willyRobberyStartWeek": 1,
     "applianceBreakStartWeek": 2,
+    "robberyImmuneItemIds": ["refrigerator", "freezer", "stove"],
+    "expensiveWeekendStartWeek": 0,
     "charity": {
       "maxCash": 0,
       "maxWealth": 199,
@@ -110,6 +112,7 @@
     "rollingLoanDeadline": false,
     "helpfulUI": false,
     "enableAnimations": false,
+    "typeClerkText": false,
     "pixelatedSprites": true,
     "removeCharacterBg": true,
     "authenticCurvedPaths": true,
@@ -168,6 +171,8 @@
     "enableCookingSystem": false,
     "nerfFrontlineSocial": false,
     "enableSoulCrushingJobs": false,
-    "enableInitiativeRevamp": false
+    "enableInitiativeRevamp": false,
+    "exactSierraRules": true,
+    "fixSierraBugs": false
   }
 }

@@ -8,6 +8,7 @@ import {
   type MiniGameState, 
   markClothesWorn 
 } from '../gameState';
+import { resolveWornClothes } from '../clothes';
 import { spendHours } from '../timeManager';
 import { processRentDebt } from '../economyEngine';
 import { roundToResolution, calcMaxSkillCap, calcCaffeineBuffer } from '../statMath';
@@ -45,20 +46,15 @@ import {
   isManagementJob,
   isJobSoulCrushingAtCap
 } from '../jobTags';
+import { garnishSierraWage } from '../sierraRules';
 import type { WorkMode, WorkResult } from './jobTypes';
 
-function resolveActiveClothes(player: PlayerState): 'casual' | 'dress' | 'business' | 'none' {
-  const hasCasual = player.inventory.casualClothesWeeks > 0;
-  const hasDress = player.inventory.dressClothesWeeks > 0;
-  const hasBusiness = player.inventory.businessClothesWeeks > 0;
+const CLOTHES_RANK = { none: 0, casual: 1, dress: 2, business: 3 };
 
-  let activeClothes: 'casual' | 'dress' | 'business' | 'none' = player.inventory.selectedClothes as 'casual' | 'dress' | 'business' | 'none';
-
-  if (activeClothes === 'business' && !hasBusiness) activeClothes = hasDress ? 'dress' : (hasCasual ? 'casual' : 'none');
-  if (activeClothes === 'dress' && !hasDress) activeClothes = hasBusiness ? 'business' : (hasCasual ? 'casual' : 'none');
-  if (activeClothes === 'casual' && !hasCasual) activeClothes = hasDress ? 'dress' : (hasBusiness ? 'business' : 'none');
-
-  return activeClothes;
+function isDressedFor(player: PlayerState, job: JobDef): boolean {
+  const worn = resolveWornClothes(player.inventory);
+  const wornRank = worn ? CLOTHES_RANK[worn] : CLOTHES_RANK.casual;
+  return wornRank > 0 && wornRank >= CLOTHES_RANK[job.requirements.uniform ?? 'casual'];
 }
 
 export function workShiftBase(
@@ -72,9 +68,14 @@ export function workShiftBase(
     return { updated: player, wagesEarned: 0, success: false, messages: [{ key: 'action.error.cannotWork' }] };
   }
 
+  const isExact = Boolean(rules?.exactSierraRules);
   const effectiveDep = player.dependability;
   const fireBuffer = 5;
-  if (effectiveDep <= job.requirements.dependability - fireBuffer) {
+  // Script 108 looks at the clothes first, and tolerates one point less
+  const isTooUnreliable = isExact
+    ? effectiveDep < job.requirements.dependability - fireBuffer && isDressedFor(player, job)
+    : effectiveDep <= job.requirements.dependability - fireBuffer;
+  if (isTooUnreliable) {
     const enableProbation = rules?.locationProbation ?? isAdvancedVersion(rules);
     let updated: PlayerState = {
       ...player,
@@ -92,22 +93,13 @@ export function workShiftBase(
         } : {})
       }
     };
-    updated = applyHappinessChange(updated, -7, 'fired', rules as GameRules, statRules);
+    if (!isExact) updated = applyHappinessChange(updated, -7, 'fired', rules as GameRules, statRules);
     return { updated, wagesEarned: 0, success: false, messages: [{ key: 'action.job.fired' }] };
   }
 
-  const req = job.requirements.uniform;
-  const activeClothes = resolveActiveClothes(player);
-
-  if (activeClothes === 'none') {
-    return { updated: player, wagesEarned: 0, success: false, messages: [{ key: 'action.job.needClothes', params: { req } }] };
-  }
-
-  const clothesScore = activeClothes === 'business' ? 3 : (activeClothes === 'dress' ? 2 : 1);
-  const reqScore = req === 'business' ? 3 : (req === 'dress' ? 2 : 1);
-
-  if (clothesScore < reqScore) {
-    return { updated: player, wagesEarned: 0, success: false, messages: [{ key: 'action.job.needClothes', params: { req } }] };
+  const activeClothes = resolveWornClothes(player.inventory);
+  if (!isDressedFor(player, job)) {
+    return { updated: player, wagesEarned: 0, success: false, messages: [{ key: 'action.job.needClothes', params: { req: job.requirements.uniform } }] };
   }
 
   const hoursToWork = Math.min(player.hoursRemaining, shiftCost);
@@ -125,13 +117,20 @@ export function workShiftBase(
   let wagesEarned = rawWagesEarned;
   let totalGarnished = 0;
 
-  if (updated.rentDebt > 0 && rawWagesEarned > 0) {
+  if (isExact && updated.rentDebt > 0) {
+    const paycheck = garnishSierraWage(calcShiftPay(updated.currentWage, shiftCost, shiftCost), updated.rentDebt);
+    updated.rentDebt = paycheck.rentDebt;
+    updated.rentExtensionsDeniedPermanently = true;
+    wagesEarned = paycheck.netWage;
+    totalGarnished = paycheck.garnished;
+  } else if (updated.rentDebt > 0 && rawWagesEarned > 0) {
     const [afterDebtState, netWage, garnishedAmount] = processRentDebt(updated, rawWagesEarned);
     updated = afterDebtState;
     wagesEarned = netWage;
     totalGarnished = garnishedAmount;
   }
 
+  const isFirstShift = !updated.turnFlags.hasWorked;
   updated.money += wagesEarned;
   updated.turnFlags.hasWorked = true;
   updated.hasEarnedIncome = true;
@@ -153,7 +152,8 @@ export function workShiftBase(
   messages.unshift({ key: 'action.job.worked', params: { title: job.title, wagesEarned, stats: '' } });
 
   const warnBuffer = 3;
-  if (effectiveDep <= job.requirements.dependability - warnBuffer) {
+  // The 1990 scripts warn on the first shift of a week only
+  if (effectiveDep <= job.requirements.dependability - warnBuffer && (!isExact || isFirstShift)) {
     messages.unshift({ key: 'action.job.warning' });
   }
   if (totalGarnished > 0) {
@@ -216,7 +216,7 @@ export function workShift(
   }
 
   const req = job.requirements.uniform;
-  const activeClothes = resolveActiveClothes(player);
+  const activeClothes = resolveWornClothes(player.inventory);
 
   if (activeClothes === 'none') {
     return { updated: player, wagesEarned: 0, success: false, messages: [{ key: 'action.job.needClothes', params: { req } }] };

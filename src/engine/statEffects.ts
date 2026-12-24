@@ -3,7 +3,7 @@ import { type StatRules, isAdvancedStatRules } from './rules';
 
 export type MoraleReason = 
   | 'loan_refused' | 'loan_approved' | 'rent_extension_approved' 
-  | 'rent_extension_denied' | 'street_robbery' | 'apartment_robbery' 
+  | 'job_hired' | 'job_rejected' | 'rent_extension_denied' | 'street_robbery' | 'apartment_robbery' 
   | 'weekend_bonus' | 'raise_approved' | 'fired' | 'market_crash' 
   | 'economic_boom' | 'graduation' | 'lottery_win' | 'computer_profit'
   | 'food_spoilage' | 'loan_default' | 'appliance_break' | 'appliance_breakage' | 'appliance_repair' | 'starvation' 

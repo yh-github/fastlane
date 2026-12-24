@@ -80,11 +80,13 @@
       },
       {
         "itemId": "dress_clothes",
-        "priceOverride": 125
+        "priceOverride": 125,
+        "weeksOverride": 13
       },
       {
         "itemId": "casual_clothes",
-        "priceOverride": 73
+        "priceOverride": 73,
+        "weeksOverride": 11
       }
     ]
   },

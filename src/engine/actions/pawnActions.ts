@@ -67,7 +67,23 @@ function receiveItem(
 function findOwnedItem(player: PlayerState, ref: PawnableRef, context: ReducerContext): PawnableItem | undefined {
   if (player.inventory.books?.includes(ref.id)) return bookAsPawnable(ref.id, context.campaign);
   const copies = player.inventory.appliances.filter(a => a.id === ref.id);
-  return copies.find(a => Boolean(a.isBroken) === Boolean(ref.isBroken)) ?? copies[0];
+  const sameCondition = copies.filter(a => Boolean(a.isBroken) === Boolean(ref.isBroken));
+  return sameCondition.find(a => a.purchasePrice === ref.purchasePrice) ?? sameCondition[0] ?? copies[0];
+}
+
+/** Take one item out of the player's possession. Any other copies of it stay. */
+function removeOwnedItem(player: PlayerState, item: PawnableItem, context: ReducerContext): PlayerState {
+  if ('isBook' in item && item.isBook) {
+    player.inventory.books = player.inventory.books.filter(b => b !== item.id);
+    return player;
+  }
+  const soldIndex = player.inventory.appliances.findIndex(a => a === item);
+  player.inventory.appliances = player.inventory.appliances.filter((_, idx) => idx !== soldIndex);
+  const hasWorkingCopy = player.inventory.appliances.some(a => a.id === item.id && !a.isBroken);
+  if (context.rules.alternativeWeekends && player.weekendDecks && !hasWorkingCopy) {
+    return removeApplianceCardFromDeck(player, item.id);
+  }
+  return player;
 }
 
 export function handlePawnItemAction(
@@ -86,7 +102,9 @@ export function handlePawnItemAction(
   if (allPawned.length + forSale.length >= maxPawnCapacity) {
     return { nextPlayer, actionLog: { key: 'action.error.pawnShopFull' } };
   }
-  if ([...allPawned, ...forSale].some(p => p.itemId === itemId)) {
+  // Script 212 refuses a second one from the same player only
+  const isDuplicate = (p: PawnedItem) => p.itemId === itemId && (!context.rules.exactSierraRules || p.ownerId === player.id);
+  if ([...allPawned, ...forSale].some(isDuplicate)) {
     return { nextPlayer, actionLog: { key: 'action.error.pawnShopHasDuplicate' } };
   }
 
@@ -96,14 +114,7 @@ export function handlePawnItemAction(
   }
   const value = quotePawnValue(item, context);
 
-  if ('isBook' in item && item.isBook) {
-    nextPlayer.inventory.books = nextPlayer.inventory.books.filter(b => b !== itemId);
-  } else {
-    nextPlayer.inventory.appliances = nextPlayer.inventory.appliances.filter(a => a.id !== itemId);
-    if (context.rules.alternativeWeekends && nextPlayer.weekendDecks) {
-      nextPlayer = removeApplianceCardFromDeck(nextPlayer, itemId);
-    }
-  }
+  nextPlayer = removeOwnedItem(nextPlayer, item, context);
 
   nextPlayer.inventory.pawnedItems = [...(nextPlayer.inventory.pawnedItems || []), {
     itemId,
@@ -117,6 +128,7 @@ export function handlePawnItemAction(
   nextPlayer.money += value;
   nextPlayer = applyHappinessChange(nextPlayer, -1, 'pawn_item', context.rules, context.campaign.config.statRules);
   if (itemId === 'refrigerator' && nextPlayer.inventory.freshFoodUnits > 0) {
+    if (context.rules.exactSierraRules) nextPlayer.inventory.freshFoodUnits = 0;
     nextPlayer = applyHappinessChange(nextPlayer, -1, 'pawn_item', context.rules, context.campaign.config.statRules);
   }
 

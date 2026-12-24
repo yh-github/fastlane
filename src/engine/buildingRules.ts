@@ -32,6 +32,9 @@ export function isRentOfficeOpen(
     campaign?.jobs?.some(j => j.id === player.currentJobId && j.locationId === 'apartment_complex')
   );
 
+  // Script 201 keeps its usual hours for debtors
+  if (rules?.exactSierraRules) return isWeek4 || rentDue || rentPaidThisTurn;
+
   return isWeek4 || rentDue || hasRentDebt || rentPaidThisTurn || (isJobHere && Boolean(rules?.allowEmployedRentPayment));
 }
 

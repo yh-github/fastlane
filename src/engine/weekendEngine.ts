@@ -6,6 +6,7 @@ import { type StatRules, isAdvancedStatRules } from './rules';
 import { calcRequiredLessons } from './educationEngine';
 import { roundToResolution, hasHighCoffeeIntake } from './statMath';
 import { resolveDecision, type ReplayContext } from './replayTypes';
+import { pickSierraWeekend } from './sierraRules';
 
 // Helper to determine cost based on price range
 function getWeekendCost(
@@ -1018,6 +1019,10 @@ export function processWeekend(
   // 2. Durables & 3. Random Weekends
   else {
     const decision = resolveDecision(replay, `weekend_classic_event_${player.id}`, () => {
+      if (rules?.exactSierraRules) {
+        const earlierWeekends = previousPlayerWeekends.filter(key => !key.startsWith('events.weekend.ticket_'));
+        return pickSierraWeekend(player, turnNumber, earlierWeekends[earlierWeekends.length - 1], campaign, rng);
+      }
       let selectedEvent: GameEvent | null = null;
       let selectedPriceType: 'cheap' | 'medium' | 'expensive' = 'cheap';
       let selectedBonus: number | undefined = undefined;
@@ -1085,9 +1090,16 @@ export function processWeekend(
     happinessBonus = decision.happinessBonus;
   }
 
+  if (rules?.exactSierraRules) {
+    // One outing uses up every ticket of its kind
+    for (const kind of ['baseball', 'theatre', 'concert'] as const) {
+      if (weekendEvent?.key === `events.weekend.ticket_${kind}`) newPlayer.inventory.tickets[kind] = 0;
+    }
+  }
+
   const cost = getWeekendCost(priceType, newPlayer.money, rng, replay, player.id);
   newPlayer.money -= cost;
-  
+
   if (happinessBonus !== undefined) {
     newPlayer = applyHappinessChange(newPlayer, happinessBonus, 'weekend_bonus', rules || ({} as any), campaign?.config.statRules);
   }

@@ -17,15 +17,7 @@ interface StreetRobberyModalProps {
 
 export function StreetRobberyModal(props: StreetRobberyModalProps) {
   if (props.rules?.guiStyle === 'authentic') {
-    return (
-      <AuthenticStreetRobberyModal
-        lostAmount={props.lostAmount}
-        location={props.location}
-        onClose={props.onClose}
-        modifications={props.modifications}
-        isHelpfulUI={props.isHelpfulUI}
-      />
-    );
+    return <AuthenticStreetRobberyModal location={props.location} onClose={props.onClose} />;
   }
   return <GeneratedStreetRobberyModal {...props} />;
 }

@@ -20,9 +20,11 @@ export function handleRelaxAction(
   const relaxGain = context.campaign.config.timeRules.relaxGain;
   if (nextPlayer.hoursRemaining <= 0 || (nextPlayer.hoursRemaining < relaxCost && !context.rules.allowPartialHours && !context.rules.proportionalDivisibleActions)) {
     actionLog = { key: 'action.error.notEnoughTimeRelax' };
+    // Script 200 says there is no time, but the rest does the player good all the same
+    if (context.rules.exactSierraRules && !context.rules.fixSierraBugs) nextPlayer.relaxation = Math.min(50, nextPlayer.relaxation + relaxGain);
     return { nextPlayer, actionLog };
   }
-  
+
   const actualHours = Math.min(relaxCost, nextPlayer.hoursRemaining);
   const ratio = actualHours / relaxCost;
   nextPlayer = spendHours(nextPlayer, actualHours);

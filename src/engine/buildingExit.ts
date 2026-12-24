@@ -72,7 +72,7 @@ export function leaveBuilding(
   }
 
   if (next.turnFlags?.enteredBuildingThisTurn) {
-    const { enteredBuildingThisTurn: _entered, ...turnFlags } = next.turnFlags;
+    const { enteredBuildingThisTurn: _entered, metBrokerThisVisit: _metBroker, ...turnFlags } = next.turnFlags;
     next = { ...next, turnFlags };
   }
   return { player: next, debugQueue, robbery };

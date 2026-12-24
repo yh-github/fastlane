@@ -292,9 +292,9 @@ export function getGameSummary(
     : null
 
   // Calculate goal progress
-  const liquidAssets = calcLiquidAssets(player, campaign, state.economicIndex, state.turn, state.economySimulation)
+  const liquidAssets = calcLiquidAssets(player, campaign, state.economicIndex, state.turn, state.economySimulation, state.rules)
   const wealthProgress = calcWealthProgress(liquidAssets)
-  const educationProgress = calcEducationProgress(player.degrees.length)
+  const educationProgress = calcEducationProgress(player.degrees.length, state.rules)
   const careerProgress = calcCareerProgress(player.dependability, player.currentJobId !== null, {
     job: jobDef,
     allJobs: campaign.jobs,

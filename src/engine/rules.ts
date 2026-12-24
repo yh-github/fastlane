@@ -371,6 +371,18 @@ export interface GameRules {
    * ADVANCED 2000: Enforces work_work modifier parity, full costs + mistake risk for rushed (<6h) Show Leadership shifts, and tier-scaled initiative mistake risk.
    */
   enableInitiativeRevamp?: boolean;
+
+  /**
+   * Base editions: Follows the rules of the 1990 scripts (see sierraRules.ts and
+   * docs/authentic_rules_review.md). Advanced has its own rules: false.
+   */
+  exactSierraRules?: boolean;
+
+  /**
+   * QoL: With `exactSierraRules`, leaves out what is plainly a bug in the scripts, such as the
+   * reward for a first appliance that is never paid. Classic Floppy/CD-ROM: false.
+   */
+  fixSierraBugs?: boolean;
 }
 
 export interface EventRules {
@@ -382,6 +394,10 @@ export interface EventRules {
   economicBoomThreshold: number;
   willyRobberyStartWeek: number;
   applianceBreakStartWeek: number;
+  /** What Wild Willy never takes. Read only with `exactSierraRules`. */
+  robberyImmuneItemIds: string[];
+  /** The first week with expensive weekends. Read only with `exactSierraRules`. */
+  expensiveWeekendStartWeek: number;
   charity: {
     maxCash: number;
     maxWealth: number;
@@ -796,6 +812,8 @@ export const GAME_RULE_KEYS: readonly (keyof GameRules)[] = [
   'nerfFrontlineSocial',
   'enableSoulCrushingJobs',
   'enableInitiativeRevamp',
+  'exactSierraRules',
+  'fixSierraBugs',
 ] as const;
 
 export const BASE_TIME_RULE_KEYS: readonly (keyof BaseTimeRules)[] = [
@@ -975,6 +993,8 @@ export const EVENT_RULE_KEYS: readonly (keyof EventRules)[] = [
   'economicBoomThreshold',
   'willyRobberyStartWeek',
   'applianceBreakStartWeek',
+  'robberyImmuneItemIds',
+  'expensiveWeekendStartWeek',
   'charity',
 ] as const;
 
@@ -1005,6 +1025,8 @@ export const RULE_DESCRIPTIONS: Record<string, string> = {
   nerfFrontlineSocial: 'Removes early-shift guaranteed Social on frontline_service jobs; shifts 3+ roll a Social-tapered chance for +1 Social',
   enableSoulCrushingJobs: 'Inflicts -1 Mental stagnation penalty when working standard or coast shifts at a non-fulfilling job at Experience cap',
   enableInitiativeRevamp: 'Enforces work_work cost parity, full-cost/mistake penalties for rushed (<6h) Show Leadership shifts, and tier-scaled initiative risk',
+  exactSierraRules: 'Follows the 1990 scripts: burglaries, repairs, food, loans, charity, garnishment, weekends and goal scores',
+  fixSierraBugs: 'Fixes bugs of the 1990 scripts: pays the happiness for a first appliance or book, forgets a pawned refrigerator, and gives no rest without time',
   tieredCareerGoal: 'Career goal progress is capped by your current job tier (25/45/65/85/100) plus dependability and raises',
   economicUpsideBonus: 'Fixes authentic Sierra bytecode typo to enable intended upside risk bonuses when market rolls hit upper range',
   reenterCurrentLocationCost: 'Entering or re-opening the current building location costs standard building entry time (2 hours)',
@@ -1032,6 +1054,7 @@ export const RULE_DESCRIPTIONS: Record<string, string> = {
   rollingLoanDeadline: 'Calculates loan payment deadline as 4 weeks from loan date rather than end of calendar month',
   helpfulUI: 'Displays exact prices, transaction fees, and loan costs in UI',
   enableAnimations: 'Enables money transaction popups and UI animations',
+  typeClerkText: 'Types the words of clerks letter by letter instead of showing them at once',
   allowOverAchievingGoals: 'Allows progression metrics to exceed 100%',
   bypassDoctorIfBroke: 'Bypasses mandatory doctor visit without penalty if player has no money',
   relaxationDoctorThreshold: 'Relaxation level threshold that triggers mandatory doctor event',
@@ -1064,6 +1087,8 @@ export const RULE_DESCRIPTIONS: Record<string, string> = {
   minEconomicReading: 'The lowest possible value the economic index (reading) can reach (-90 for Floppy, -30 for CD-ROM)',
   willyRobberyStartWeek: 'Game turn/week when Willy robbery events begin',
   applianceBreakStartWeek: 'Game turn/week when random appliance breakdown events begin',
+  robberyImmuneItemIds: 'Items Wild Willy never takes (exact 1990 rules only)',
+  expensiveWeekendStartWeek: 'First week with expensive weekends (exact 1990 rules only)',
   charity: 'Charity eligibility limits and payout rules',
   'charity.maxCash': 'Maximum cash limit to remain eligible for charity payout',
   'charity.maxWealth': 'Maximum wealth limit to remain eligible for charity payout',

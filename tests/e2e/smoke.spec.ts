@@ -23,12 +23,12 @@ test.describe('Headless E2E Smoke Test', () => {
 
     // 3. Click Start Life on SetupScreen
     const startLifeBtn = page.locator('.action-panel__btn').filter({ hasText: /Start Life|התחל חיים/i }).first();
-    await expect(startLifeBtn).toBeVisible({ timeout: 5000 });
+    await expect(startLifeBtn).toBeVisible();
     await startLifeBtn.click();
 
     // 4. Verify HUD Dashboard money badge loaded and visible
     const moneyBadge = page.locator('.stat-badge, .dynamic-money-badge').first();
-    await expect(moneyBadge).toBeVisible({ timeout: 5000 });
+    await expect(moneyBadge).toBeVisible();
 
     // 5. Open Status/Inventory modal
     const statusBtn = page.locator('#btn-inventory');

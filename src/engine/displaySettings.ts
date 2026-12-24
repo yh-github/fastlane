@@ -15,6 +15,11 @@ export interface DisplaySettings {
   enableAnimations: boolean;
 
   /**
+   * If true, clerks' speech bubbles are typed letter by letter. If false, the text appears at once.
+   */
+  typeClerkText: boolean;
+
+  /**
    * If true, displays item graphics next to items in menus and inventory.
    */
   showItemImages: boolean;
@@ -64,6 +69,7 @@ export type CampaignRules = GameRules & DisplaySettings;
 
 export const DISPLAY_SETTING_KEYS = [
   'enableAnimations',
+  'typeClerkText',
   'showItemImages',
   'hudLayout',
   'guiStyle',

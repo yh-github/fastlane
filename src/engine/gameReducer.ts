@@ -126,7 +126,7 @@ export function gameReducer(
       res = handleMoveAction(nextPlayer, action, context, replayContext);
       break;
     case 'bank_transaction':
-      res = handleBankTransactionAction(nextPlayer, action);
+      res = handleBankTransactionAction(nextPlayer, action, context);
       break;
     case 'open_broker':
       res = handleOpenBrokerAction(nextPlayer, action, context);
@@ -150,7 +150,7 @@ export function gameReducer(
       res = handleMoveApartmentAction(nextPlayer, action, context);
       break;
     case 'pay_rent_advance':
-      res = handlePayRentAdvanceAction(nextPlayer, action);
+      res = handlePayRentAdvanceAction(nextPlayer, action, context);
       break;
     case 'ask_rent_extension':
       res = handleAskRentExtensionAction(nextPlayer, action, context, replayContext);

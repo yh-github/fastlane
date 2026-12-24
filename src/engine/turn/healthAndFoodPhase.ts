@@ -5,6 +5,7 @@ import { resolveDecision, type ReplayContext } from '../replayTypes';
 import { applyMoraleEffect } from '../statEffects';
 import { processStarvation, processDoctorVisit } from '../eventEngine';
 import { isBaseVersion, requireAdvancedStatRules, requireConfig } from '../rules';
+import { keepSierraFastFood, sierraFoodStorage } from '../sierraRules';
 
 /**
  * Frozen Base Pipeline: Health, Food Spoilage, Starvation & Doctor Phase (Floppy, CD-ROM, QoL).
@@ -19,12 +20,15 @@ export function processBaseHealthAndFood(
   preRobberyStorage: number = 0
 ): PlayerState {
   let p = player;
-  const maxStorage = state.rules.delayRobberyFoodSpoilage ? preRobberyStorage : (p.activeEffects['set_food_storage'] || 0);
+  const isExact = Boolean(state.rules.exactSierraRules);
+  const maxStorage = isExact ? sierraFoodStorage(p, state)
+    : state.rules.delayRobberyFoodSpoilage ? preRobberyStorage
+      : (p.activeEffects['set_food_storage'] || 0);
   let doctorNeeded = false;
   const doctorReasons: string[] = [];
 
   const hasEatenFastFood = p.inventory.fastFoodItems.length > 0;
-  p.inventory.fastFoodItems = [];
+  p.inventory.fastFoodItems = isExact ? keepSierraFastFood(p.inventory.fastFoodItems) : [];
   const hasCannedFood = (p.inventory.cannedFoodUnits || 0) > 0;
 
   if (maxStorage === 0 && p.inventory.freshFoodUnits > 0) {
@@ -82,6 +86,8 @@ export function processBaseHealthAndFood(
   if (!p.turnFlags.hasEaten) {
     if (hasEatenFastFood) {
       p.turnFlags.hasEaten = true;
+      // Sierra takes a week of everything off the shelf, whatever the player ate
+      if (isExact && p.inventory.freshFoodUnits > 0) p.inventory.freshFoodUnits--;
     } else if (p.inventory.freshFoodUnits > 0) {
       p.inventory.freshFoodUnits--;
       p.turnFlags.hasEaten = true;

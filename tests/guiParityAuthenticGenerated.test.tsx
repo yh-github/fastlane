@@ -170,9 +170,10 @@ describe('GUI Parity: Authentic vs Generated Views are Pure Presentation', () =>
     // Click 1. PAWN ITEMS menu button
     const pawnModeBtn = screen.getByTestId('btn-pawn-mode');
     fireEvent.click(pawnModeBtn);
-    const authPawnTv = screen.getByTestId('pawn-item-tv');
+    fireEvent.click(screen.getByTestId('pawn-item-tv'));
+    fireEvent.click(screen.getByTestId('btn-pawn-item'));
     await act(async () => {
-      fireEvent.click(authPawnTv);
+      fireEvent.click(screen.getByTestId('btn-offer-yes'));
     });
     unmountAuth();
 

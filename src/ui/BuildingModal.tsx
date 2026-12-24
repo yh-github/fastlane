@@ -497,7 +497,6 @@ export function BuildingModal({
                 economicIndex={economicIndex}
                 onAction={handleActionIntercept}
                 onOpenInventory={onOpenInventory}
-                turn={turn}
               />
             ) : (
               <div className="interaction-panel">

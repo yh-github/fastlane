@@ -226,9 +226,9 @@ def test_authentic_monolith_burgers():
     for f in foods:
         f_im = Image.open(f"{base}/counter/{f}.png")
         assert f_im.size == (68, 55), f"counter/{f}.png size mismatch: {f_im.size}"
-        # Verify clean transparency (corners must be transparent, not solid box)
-        assert f_im.getpixel((0, 0))[3] == 0, f"counter/{f}.png must have transparent top-left corner"
-        assert f_im.getpixel((67, 0))[3] == 0, f"counter/{f}.png must have transparent top-right corner"
+        # View 710 draws every food in a black frame on light blue
+        assert f_im.getpixel((0, 0)) == (0, 0, 0, 255), f"counter/{f}.png must keep its black frame"
+        assert f_im.getpixel((3, 3))[3] == 255, f"counter/{f}.png must keep its background"
 
     # Buttons
     work = Image.open(f"{base}/buttons/work.png")
@@ -255,10 +255,10 @@ def test_authentic_bank():
     bg = Image.open(f"{base}/bg.png")
     assert bg.size == (183, 112), f"bg.png size mismatch: {bg.size}"
 
-    # Floppy talker (6 cels)
+    # Floppy talker (6 cels); this one is taller than the others
     for i in range(6):
         t_im = Image.open(f"{base}/talker_floppy/talker_{i}.png")
-        assert t_im.size == (68, 55), f"talker_floppy/talker_{i}.png size mismatch: {t_im.size}"
+        assert t_im.size == (68, 58),f"talker_floppy/talker_{i}.png size mismatch: {t_im.size}"
 
     # CD-ROM talker (11 cels)
     for i in range(11):

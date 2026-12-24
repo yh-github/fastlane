@@ -1,247 +1,109 @@
-import { useState, useEffect } from 'react';
+/** AuthenticNewspaperModal.tsx — The Daily News (script 215). */
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { GameEvent, GameRules } from '../../engine/gameState';
+import type { GameEvent } from '../../engine/gameState';
+import { AuthenticButton, AuthenticOverlay, Sprite, useAuthenticKeys } from './AuthenticWindow';
+import { SIERRA_TEXT } from './sierraStyle';
+
+/** The original headline for each piece of news, by its number in text 215. */
+const SIERRA_HEADLINES: Record<string, number> = {
+  'newspaper.crash_major': 1,
+  'newspaper.crash_moderate': 2,
+  'newspaper.crash_minor': 3,
+  'newspaper.boom': 4,
+  'newspaper.stocks.gold_up': 5,
+  'newspaper.stocks.gold_down': 6,
+  'newspaper.stocks.silver_up': 7,
+  'newspaper.stocks.silver_down': 8,
+  'newspaper.stocks.pork_up': 9,
+  'newspaper.stocks.pork_down': 10,
+  'newspaper.stocks.blue_chip_up': 11,
+  'newspaper.stocks.blue_chip_down': 12,
+  'newspaper.stocks.penny_up': 13,
+  'newspaper.stocks.penny_down': 14,
+  'newspaper.stocks.investments_up': 18,
+  'newspaper.stocks.investments_down': 19,
+  'newspaper.stocks.economy_up': 20,
+  'newspaper.stocks.economy_down': 21,
+};
+const APARTMENT_ROBBERY = 15;
+const STREET_ROBBERY = 16;
+
+const SPIN_CELS = 6;
+const SPIN_MS = 70;
 
 interface AuthenticNewspaperModalProps {
   headline: GameEvent | null;
+  /** Wild Willy was in the player's home, not in the street. */
+  isApartmentRobbery?: boolean;
   onClose: () => void;
-  rules?: GameRules;
 }
 
-const BASE_WIDTH = 183;
-const BASE_HEIGHT = 112;
-
-export function AuthenticNewspaperModal({
-  headline,
-  onClose,
-  rules: _rules,
-}: AuthenticNewspaperModalProps) {
+export function AuthenticNewspaperModal({ headline, isApartmentRobbery = false, onClose }: AuthenticNewspaperModalProps) {
   const { t } = useTranslation();
-  const [scale, setScale] = useState(3);
-  const [isSpinning, setIsSpinning] = useState(true);
   const [spinCel, setSpinCel] = useState(0);
+  const isSpinning = spinCel < SPIN_CELS;
 
-  // Responsive scale factor
-  useEffect(() => {
-    const updateScale = () => {
-      const sw = (window.innerWidth - 32) / BASE_WIDTH;
-      const sh = (window.innerHeight - 32) / BASE_HEIGHT;
-      const s = Math.max(1, Math.min(sw, sh, 4.5));
-      setScale(s);
-    };
-    updateScale();
-    window.addEventListener('resize', updateScale);
-    return () => window.removeEventListener('resize', updateScale);
-  }, []);
-
-  // Spinning animation cycle (Script 215 DCIcon cycleSpeed 6)
   useEffect(() => {
     if (!isSpinning) return;
-    const interval = setInterval(() => {
-      setSpinCel((prev) => {
-        if (prev >= 5) {
-          clearInterval(interval);
-          setIsSpinning(false);
-          return 5;
-        }
-        return prev + 1;
-      });
-    }, 70);
-    return () => clearInterval(interval);
-  }, [isSpinning]);
+    const timer = setTimeout(() => setSpinCel(cel => cel + 1), SPIN_MS);
+    return () => clearTimeout(timer);
+  }, [spinCel, isSpinning]);
 
-  // Keyboard shortcut listener
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        if (isSpinning) {
-          setIsSpinning(false);
-        } else {
-          onClose();
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSpinning, onClose]);
+  const stopSpinning = () => setSpinCel(SPIN_CELS);
+
+  useAuthenticKeys(event => {
+    if (!['Escape', 'Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (isSpinning) stopSpinning();
+    else onClose();
+  });
 
   if (!headline) return null;
 
-  const stockTip = headline.stockTip;
-  const headlineText = (t(headline.key, headline.params as any) as string).toUpperCase();
+  const number = headline.key === 'newspaper.robbery'
+    ? (isApartmentRobbery ? APARTMENT_ROBBERY : STREET_ROBBERY)
+    : SIERRA_HEADLINES[headline.key];
+  const text = number ? t(`newspaper.sierra.${number}`) : t(headline.key, headline.params as any) as string;
+  const { stockTip } = headline;
 
   return (
-    <div
-      className="modal-overlay authentic-newspaper-overlay"
-      data-testid="authentic-newspaper-modal"
-      onClick={() => {
-        if (isSpinning) setIsSpinning(false);
-      }}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.85)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-        userSelect: 'none',
-      }}
-    >
-      {/* 1. Spinning Animation Phase */}
+    <AuthenticOverlay testId="authentic-newspaper-modal" onClick={isSpinning ? stopSpinning : undefined}>
       {isSpinning ? (
-        <div
-          data-testid="newspaper-spinning-anim"
-          style={{
-            position: 'relative',
-            width: '80px',
-            height: '55px',
-            transform: `scale(${scale * 1.5})`,
-            transformOrigin: 'center center',
-            imageRendering: 'pixelated',
-          }}
-        >
-          <img
-            src={`/assets/authentic/newspaper/spinning/spin_${spinCel}.png`}
-            alt="Spinning Newspaper"
-            style={{
-              width: '80px',
-              height: '55px',
-              display: 'block',
-              imageRendering: 'pixelated',
-            }}
-          />
+        <div data-testid="newspaper-spinning-anim">
+          <Sprite src="newspaper/backdrop.png" left={0} top={0} width={183} height={112} />
+          <Sprite src={`newspaper/spinning/spin_${spinCel}.png`} left={56} top={35} width={80} height={55} />
         </div>
       ) : (
-        /* 2. Authentic Front Page (Script 215 View 603 Loop 1 Cel 0) */
-        <div
-          className="modal-content authentic-newspaper-viewport"
-          data-testid="newspaper-front-page"
-          style={{
-            position: 'relative',
-            width: `${BASE_WIDTH}px`,
-            height: `${BASE_HEIGHT}px`,
-            transform: `scale(${scale})`,
-            transformOrigin: 'center center',
-            backgroundImage: 'url(/assets/authentic/newspaper/bg_newspaper.png)',
-            backgroundSize: '183px 112px',
-            backgroundRepeat: 'no-repeat',
-            imageRendering: 'pixelated',
-            boxSizing: 'border-box',
-            fontFamily: '"Times New Roman", Times, serif',
-            color: '#1a1a1a',
-          }}
-        >
-          {/* Main Headline Display (Centered across front page masthead) */}
+        <div data-testid="newspaper-front-page">
+          <Sprite src="newspaper/bg_newspaper.png" alt="Daily News" left={0} top={0} width={183} height={112} />
           <div
+            data-testid="newspaper-headline"
             style={{
-              position: 'absolute',
-              left: '12px',
-              right: '12px',
-              top: '36px',
-              minHeight: '26px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              textAlign: 'center',
-              fontWeight: '900',
-              fontSize: headlineText.length > 50 ? '6px' : headlineText.length > 30 ? '7px' : '8px',
-              lineHeight: headlineText.length > 50 ? '8px' : '9px',
-              letterSpacing: '0.2px',
-              color: '#0a0a0a',
-              textShadow: '0 0 1px rgba(0,0,0,0.2)',
+              ...SIERRA_TEXT.newspaper,
+              position: 'absolute', left: '11px', top: '43px', width: '155px', transform: 'translateY(-50%)',
+              textAlign: 'center', whiteSpace: 'pre-line', color: '#000',
             }}
           >
-            {headlineText}
+            {text}
           </div>
-
-          {/* Market Watch / Stock Tip Desk (If Present) */}
           {stockTip && (
             <div
               data-testid="market-watch-column"
               style={{
-                position: 'absolute',
-                left: '14px',
-                top: '68px',
-                width: '120px',
-                padding: '2px 4px',
-                backgroundColor: 'rgba(235, 230, 215, 0.9)',
-                border: '1px solid #7c6853',
-                borderRadius: '1px',
-                fontFamily: "'Courier New', monospace",
-                fontSize: '5.5px',
-                lineHeight: '7px',
+                ...SIERRA_TEXT.list,
+                position: 'absolute', left: '11px', top: '66px', width: '155px', boxSizing: 'border-box',
+                padding: '3px', border: '1px solid #000', backgroundColor: '#f8f8f0', color: '#000', lineHeight: '8px',
               }}
             >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  borderBottom: '0.5px solid #a8947e',
-                  paddingBottom: '1px',
-                  marginBottom: '1px',
-                  fontWeight: 'bold',
-                }}
-              >
-                <span>📈 MARKET WATCH</span>
-                <span
-                  style={{
-                    backgroundColor:
-                      stockTip.action === 'buy'
-                        ? '#1b5e20'
-                        : stockTip.action === 'sell'
-                        ? '#b71c1c'
-                        : '#e65100',
-                    color: '#fff',
-                    padding: '0 2px',
-                    borderRadius: '1px',
-                    fontSize: '5px',
-                  }}
-                >
-                  {stockTip.action.toUpperCase()}
-                </span>
-              </div>
-              <div style={{ fontWeight: 'bold', color: '#111', fontSize: '5.5px' }}>
-                {t(stockTip.headlineKey)}
-              </div>
+              <div>Market Watch - {stockTip.action.toUpperCase()}</div>
+              <div>{t(stockTip.headlineKey)}</div>
             </div>
           )}
-
-          {/* Sierra SCI Done Button (view.250 at nsLeft $8f=143, nsTop $6c=108 -> top: 101px) */}
-          <button
-            type="button"
-            data-testid="newspaper-done-btn"
-            onClick={onClose}
-            style={{
-              position: 'absolute',
-              left: '143px',
-              top: '101px',
-              width: '30px',
-              height: '7px',
-              padding: 0,
-              border: 'none',
-              background: 'transparent',
-              cursor: 'pointer',
-              outline: 'none',
-              imageRendering: 'pixelated',
-            }}
-            aria-label={t('newspaper.close', { defaultValue: 'Close Newspaper' })}
-          >
-            <img
-              src="/assets/authentic/newspaper/buttons/done.png"
-              alt="Done"
-              style={{
-                width: '30px',
-                height: '7px',
-                display: 'block',
-                imageRendering: 'pixelated',
-              }}
-            />
-          </button>
+          <AuthenticButton testId="newspaper-done-btn" name="done" left={143} onClick={onClose} label={t('newspaper.close', { defaultValue: 'Close Newspaper' })} />
         </div>
       )}
-    </div>
+    </AuthenticOverlay>
   );
 }

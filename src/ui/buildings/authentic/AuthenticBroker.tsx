@@ -1,14 +1,38 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { ControllerAction } from '../../../engine/gameController';
-import type { PlayerState, GameRules, EconomySimulationState } from '../../../engine/gameState';
+import type { EconomySimulationState, PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
-import { quoteStock, type StockQuote } from '../../../engine/quotes';
-import { BROKER_STOCK_ITEMS, BROKER_DIALOGUE, type BrokerStockItem } from './brokerData';
+import { quoteStock } from '../../../engine/quotes';
+import { AuthenticButton, AuthenticMessage, AuthenticWindow, Sprite, useAuthenticKeys } from '../../authentic/AuthenticWindow';
+import { listStyle } from '../../authentic/sierraStyle';
 import { useAuthenticBuilding } from './useAuthenticBuilding';
+
+const FOLDER = 'buildings/broker';
+const COLORS = { color: '#000000', shadow: '#98b8e0' };
+
+const INVESTMENTS = [
+  { id: 'tbills', name: 'T-Bills', top: 27 },
+  { id: 'gold', name: 'Gold', top: 40 },
+  { id: 'silver', name: 'Silver', top: 53 },
+  { id: 'pork_bellies', name: 'Pork Bellies', top: 66 },
+  { id: 'blue_chip', name: 'Blue Chip Stocks', top: 79 },
+  { id: 'penny_stocks', name: 'Penny Stocks', top: 92 },
+];
+
+/** Script 213, text 213. */
+const NOT_ENOUGH_CASH = 'You do not have enough cash.';
+const NO_SHARES = 'You do not own any shares.';
+const T_BILL_FEE = "A $3 Broker's fee is deducted for the sale of each T-Bill.";
+const HEADERS = [
+  { text: 'Market', left: 112, top: 8 },
+  { text: 'Value', left: 115, top: 16 },
+  { text: 'Your', left: 154, top: 8 },
+  { text: 'Holdings', left: 147, top: 16 },
+];
 
 interface AuthenticBrokerProps {
   player: PlayerState;
-  onAction: (action: ControllerAction) => void;
+  onAction: (action: ControllerAction) => unknown;
   onClose: () => void;
   onReturn?: () => void;
   campaign: CampaignBundle;
@@ -18,353 +42,113 @@ interface AuthenticBrokerProps {
   rules?: GameRules;
 }
 
-export const AuthenticBroker: React.FC<AuthenticBrokerProps> = ({
-  player,
-  onAction,
-  onClose,
-  onReturn,
-  campaign,
-  turn = 1,
-  economicIndex = 0,
-  economySimulation,
-  rules
-}) => {
-  const basePath = '/assets/authentic/buildings/broker';
+/** Script 213, view 696. Nobody talks here; a notice shows what is wrong. */
+export function AuthenticBroker({
+  player, onAction, onClose, onReturn = onClose, campaign, turn = 1, economicIndex = 0, economySimulation, rules
+}: AuthenticBrokerProps) {
+  const [selected, setSelected] = useState(0);
+  const hasExplainedFee = useRef(false);
+  const { activeSpeech: notice, triggerSpeech: showNotice, clearSpeech: clearNotice } = useAuthenticBuilding({ enableTalker: false });
 
-  const [selectedIndex, setSelectedIndex] = useState<number>(0);
-  const { activeSpeech, triggerSpeech, clearSpeech } = useAuthenticBuilding({
-    defaultDurationMs: 3200,
-    enableTalker: false,
-  });
-
-  const getStockPrice = (item: BrokerStockItem): StockQuote => {
-    const stock = campaign.stocks.find(s => s.id === item.id);
-    if (!stock) throw new Error(`Campaign "${campaign.id}" has no stock "${item.id}"`);
-    return quoteStock(stock, { campaign, rules, economicIndex, turn, economySimulation });
+  const priceOf = (stockId: string): number => {
+    const stock = campaign.stocks.find(s => s.id === stockId);
+    if (!stock) throw new Error(`Campaign "${campaign.id}" has no stock "${stockId}"`);
+    return quoteStock(stock, { campaign, rules, economicIndex, turn, economySimulation }).price;
+  };
+  const sharesOf = (stockId: string): number => {
+    const stocks = player.inventory?.stocks;
+    return (stockId === 'tbills' ? stocks?.tBills : stocks?.holdings?.[stockId]) || 0;
   };
 
-  const getOwnedShares = (stockId: string): number => {
-    if (stockId === 'tbills') {
-      return player.inventory?.stocks?.tBills || 0;
-    }
-    return player.inventory?.stocks?.holdings?.[stockId] || 0;
+  const stockId = INVESTMENTS[selected].id;
+
+  const buy = () => {
+    if ((player.money ?? 0) < priceOf(stockId)) showNotice(NOT_ENOUGH_CASH);
+    else onAction({ type: 'buy_stock', stockId, quantity: 1 });
   };
 
-  const handleBuy = () => {
-    const item = BROKER_STOCK_ITEMS[selectedIndex];
-    const { price } = getStockPrice(item);
-    if ((player.money ?? 0) < price) {
-      triggerSpeech(BROKER_DIALOGUE.notEnoughCash);
+  const sell = () => {
+    if (sharesOf(stockId) <= 0) {
+      showNotice(NO_SHARES);
       return;
     }
-    onAction({ type: 'buy_stock', stockId: item.id, quantity: 1 });
-    triggerSpeech(BROKER_DIALOGUE.boughtShare.replace('%s', item.name));
-  };
-
-  const handleSell = () => {
-    const item = BROKER_STOCK_ITEMS[selectedIndex];
-    const owned = getOwnedShares(item.id);
-    if (owned <= 0) {
-      triggerSpeech(BROKER_DIALOGUE.noShares);
-      return;
-    }
-    onAction({ type: 'sell_stock', stockId: item.id, quantity: 1 });
-    if (item.id === 'tbills') {
-      triggerSpeech(`${BROKER_DIALOGUE.soldShare.replace('%s', item.name)} (${BROKER_DIALOGUE.tBillFee})`);
-    } else {
-      triggerSpeech(BROKER_DIALOGUE.soldShare.replace('%s', item.name));
+    onAction({ type: 'sell_stock', stockId, quantity: 1 });
+    if (stockId === 'tbills' && !hasExplainedFee.current) {
+      hasExplainedFee.current = true;
+      showNotice(T_BILL_FEE);
     }
   };
 
-  const handleDone = () => {
-    if (onReturn) {
+  useAuthenticKeys(event => {
+    const key = event.key.toUpperCase();
+    const move = { ARROWDOWN: 1, ARROWUP: INVESTMENTS.length - 1 }[key];
+    if (key === 'ESCAPE' || key === 'X' || key === 'D') {
+      event.preventDefault();
+      if (key === 'ESCAPE') event.stopImmediatePropagation();
       onReturn();
-    } else {
-      onClose();
+    } else if (key === 'B') {
+      event.preventDefault();
+      buy();
+    } else if (key === 'S') {
+      event.preventDefault();
+      sell();
+    } else if (move) {
+      event.preventDefault();
+      setSelected(current => (current + move) % INVESTMENTS.length);
+    } else if (INVESTMENTS[Number(key) - 1]) {
+      event.preventDefault();
+      setSelected(Number(key) - 1);
     }
-  };
-
-  // Keyboard navigation & shortcuts
-  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
-  useEffect(() => {
-    keyHandlerRef.current = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
-      if (key === 'escape' || key === 'x') {
-        e.preventDefault();
-        if (key === 'escape') {
-          e.stopImmediatePropagation();
-        }
-        handleDone();
-      } else if (key === 'b') {
-        e.preventDefault();
-        handleBuy();
-      } else if (key === 's') {
-        e.preventDefault();
-        handleSell();
-      } else if (key === 'arrowdown') {
-        e.preventDefault();
-        setSelectedIndex(prev => (prev + 1) % BROKER_STOCK_ITEMS.length);
-      } else if (key === 'arrowup') {
-        e.preventDefault();
-        setSelectedIndex(prev => (prev - 1 + BROKER_STOCK_ITEMS.length) % BROKER_STOCK_ITEMS.length);
-      } else if (['1', '2', '3', '4', '5', '6'].includes(key)) {
-        e.preventDefault();
-        const idx = parseInt(key, 10) - 1;
-        if (idx >= 0 && idx < BROKER_STOCK_ITEMS.length) {
-          setSelectedIndex(idx);
-        }
-      }
-    };
   });
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, []);
 
   return (
-    <div
-      data-testid="authentic-broker"
-      style={{
-        position: 'relative',
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#000000',
-        overflow: 'hidden',
-        userSelect: 'none',
-      }}
-    >
-      {/* 183x112 Sierra SCI Viewport */}
-      <div
-        data-testid="authentic-broker-viewport"
-        style={{
-          position: 'relative',
-          width: '183px',
-          height: '112px',
-          backgroundColor: '#000000',
-          imageRendering: 'pixelated',
-          overflow: 'hidden',
-        }}
-      >
-        {/* Layer 1: Background (view.696 loop 0) */}
-        <img
-          src={`${basePath}/bg.png`}
-          alt="Broker Interior"
-          data-testid="broker-bg"
+    <AuthenticWindow testId="authentic-broker">
+      <Sprite testId="broker-bg" src={`${FOLDER}/bg.png`} left={0} top={0} width={183} height={112} />
+      {HEADERS.map(({ text, left, top }) => (
+        <span key={text} style={{ ...listStyle(COLORS), position: 'absolute', left: `${left}px`, top: `${top}px` }}>{text}</span>
+      ))}
+      {INVESTMENTS.map((investment, i) => (
+        <button
+          key={investment.id}
+          type="button"
+          data-testid={`broker-row-${investment.id}`}
+          aria-pressed={i === selected}
+          onClick={() => setSelected(i)}
+          title={`${investment.name} (${i + 1})`}
           style={{
             position: 'absolute',
-            left: '0px',
-            top: '0px',
-            width: '183px',
-            height: '112px',
-            imageRendering: 'pixelated',
-            pointerEvents: 'none',
-          }}
-        />
-
-        {/* Column Headers */}
-        <div
-          style={{
-            position: 'absolute',
-            left: '110px',
-            top: '8px',
-            width: '32px',
-            textAlign: 'center',
-            fontFamily: 'monospace, "Courier New"',
-            fontSize: '5.5px',
-            lineHeight: '6px',
-            fontWeight: 'bold',
-            color: '#000000',
-            whiteSpace: 'pre',
-            pointerEvents: 'none',
+            left: '8px',
+            top: `${investment.top}px`,
+            width: '167px',
+            height: '11px',
+            padding: 0,
+            border: 'none',
+            background: 'transparent',
+            cursor: 'pointer',
           }}
         >
-          {BROKER_DIALOGUE.marketValueHeader}
-        </div>
-
-        <div
-          style={{
-            position: 'absolute',
-            left: '144px',
-            top: '8px',
-            width: '32px',
-            textAlign: 'center',
-            fontFamily: 'monospace, "Courier New"',
-            fontSize: '5.5px',
-            lineHeight: '6px',
-            fontWeight: 'bold',
-            color: '#000000',
-            whiteSpace: 'pre',
-            pointerEvents: 'none',
-          }}
-        >
-          {BROKER_DIALOGUE.yourHoldingsHeader}
-        </div>
-
-        {/* Layer 2: 6 Stock Rows */}
-        {BROKER_STOCK_ITEMS.map((item, index) => {
-          const isSelected = selectedIndex === index;
-          const { price } = getStockPrice(item);
-          const owned = getOwnedShares(item.id);
-
-          return (
-            <div
-              key={item.id}
-              data-testid={`broker-row-${item.id}`}
-              onClick={() => setSelectedIndex(index)}
-              style={{
-                position: 'absolute',
-                left: '6px',
-                top: `${item.top}px`,
-                width: '171px',
-                height: '11px',
-                display: 'flex',
-                alignItems: 'center',
-                cursor: 'pointer',
-                backgroundColor: isSelected ? 'rgba(0, 0, 0, 0.18)' : 'transparent',
-                outline: isSelected ? '1px dotted #000000' : 'none',
-                padding: '1px 2px',
-                boxSizing: 'border-box',
-                zIndex: 5,
-              }}
-            >
-              {/* Asset Name Banner Sprite (97x9) */}
-              <img
-                src={`${basePath}/items/${item.bannerFile}`}
-                alt={item.name}
-                style={{
-                  width: '97px',
-                  height: '9px',
-                  imageRendering: 'pixelated',
-                  pointerEvents: 'none',
-                }}
-              />
-
-              {/* Market Value ($) */}
-              <div
-                data-testid={`stock-price-${item.id}`}
-                style={{
-                  width: '32px',
-                  textAlign: 'right',
-                  fontFamily: 'monospace, "Courier New"',
-                  fontSize: '6px',
-                  fontWeight: 'bold',
-                  color: '#000000',
-                  marginRight: '6px',
-                }}
-              >
-                ${price}
-              </div>
-
-              {/* Your Holdings */}
-              <div
-                data-testid={`stock-holdings-${item.id}`}
-                style={{
-                  width: '30px',
-                  textAlign: 'right',
-                  fontFamily: 'monospace, "Courier New"',
-                  fontSize: '6px',
-                  fontWeight: 'bold',
-                  color: '#000000',
-                }}
-              >
-                {owned}
-              </div>
-            </div>
-          );
-        })}
-
-        {/* Layer 3: Buttons on bottom (view.250, y=103) */}
-        {/* BUY Button at x=7 */}
-        <img
-          src={`${basePath}/buttons/buy.png`}
-          alt="Buy"
-          data-testid="btn-broker-buy"
-          onClick={handleBuy}
-          title="Buy 1 share (B)"
-          style={{
-            position: 'absolute',
-            left: '7px',
-            top: '103px',
-            width: '30px',
-            height: '7px',
-            cursor: 'pointer',
-            imageRendering: 'pixelated',
-            zIndex: 6,
-          }}
-        />
-
-        {/* SELL Button at x=77 */}
-        <img
-          src={`${basePath}/buttons/sell.png`}
-          alt="Sell"
-          data-testid="btn-broker-sell"
-          onClick={handleSell}
-          title="Sell 1 share (S)"
-          style={{
-            position: 'absolute',
-            left: '77px',
-            top: '103px',
-            width: '30px',
-            height: '7px',
-            cursor: 'pointer',
-            imageRendering: 'pixelated',
-            zIndex: 6,
-          }}
-        />
-
-        {/* DONE Button at x=143 */}
-        <img
-          src={`${basePath}/buttons/done.png`}
-          alt="Done"
-          data-testid="btn-broker-done"
-          onClick={handleDone}
-          title="Done (Exit)"
-          style={{
-            position: 'absolute',
-            left: '143px',
-            top: '103px',
-            width: '30px',
-            height: '7px',
-            cursor: 'pointer',
-            imageRendering: 'pixelated',
-            zIndex: 6,
-          }}
-        />
-
-        {/* Layer 4: Classic Sierra Speech / Notice Box */}
-        {activeSpeech && (
-          <div
-            data-testid="broker-speech-bubble"
-            onClick={() => clearSpeech()}
-            style={{
-              position: 'absolute',
-              left: '25px',
-              top: '25px',
-              width: '133px',
-              backgroundColor: '#ffffea',
-              border: '1.5px solid #000000',
-              boxShadow: '1.5px 1.5px 0px rgba(0,0,0,0.6)',
-              padding: '3px 6px',
-              fontFamily: 'monospace, "Courier New"',
-              fontSize: '6px',
-              lineHeight: '7.5px',
-              color: '#000000',
-              zIndex: 15,
-              cursor: 'pointer',
-              whiteSpace: 'normal',
-              wordBreak: 'break-word',
-              textAlign: 'center',
-            }}
+          <Sprite src={`${FOLDER}/names/${investment.id}.png`} alt={investment.name} left={0} top={0} width={99} height={11} />
+          {i === selected && (
+            <span style={{ position: 'absolute', left: 0, top: 0, width: '99px', height: '11px', boxSizing: 'border-box', border: '1px solid #fcfcfc' }} />
+          )}
+          <span
+            data-testid={`stock-price-${investment.id}`}
+            style={{ ...listStyle(COLORS), position: 'absolute', right: '39px', top: '4px' }}
           >
-            {activeSpeech}
-          </div>
-        )}
-      </div>
-    </div>
+            {`$${priceOf(investment.id)}`}
+          </span>
+          <span
+            data-testid={`stock-holdings-${investment.id}`}
+            style={{ ...listStyle(COLORS), position: 'absolute', right: '8px', top: '4px' }}
+          >
+            {sharesOf(investment.id)}
+          </span>
+        </button>
+      ))}
+      <AuthenticButton testId="btn-broker-buy" name="buy" left={7} onClick={buy} label="Buy" title="Buy 1 share (B)" />
+      <AuthenticButton testId="btn-broker-sell" name="sell" left={77} onClick={sell} label="Sell" title="Sell 1 share (S)" />
+      <AuthenticButton testId="btn-broker-done" name="done" left={143} onClick={onReturn} label="Done" title="Done (Esc / D)" />
+      {notice && <AuthenticMessage testId="broker-speech-bubble" onClick={clearNotice}>{notice}</AuthenticMessage>}
+    </AuthenticWindow>
   );
-};
+}

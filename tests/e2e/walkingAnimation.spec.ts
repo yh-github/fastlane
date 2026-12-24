@@ -1,33 +1,16 @@
 import { test, expect } from '@playwright/test';
 import path from 'path';
+import { startNewLife } from './helpers';
 
 test.describe('Character Center Walking Animation E2E', () => {
   test('displays Jones in center stage when not in a location and animates walk on movement', async ({ page }) => {
     // 1. Navigate to root and start game
     await page.goto('/');
-    const startGameBtn = page.locator('.title-screen__btn').first();
-    await expect(startGameBtn).toBeVisible({ timeout: 5000 });
-    await startGameBtn.click();
+    await startNewLife(page);
 
-    const startLifeBtn = page.locator('.action-panel__btn').filter({ hasText: /Start Life|התחל חיים/i }).first();
-    await expect(startLifeBtn).toBeVisible({ timeout: 5000 });
-    await startLifeBtn.click();
-
-    // 2. Wait for map / board to load
-    const dashboard = page.locator('.dashboard, .side-hud');
-    await expect(dashboard).toBeVisible({ timeout: 5000 });
-
-    // Close initial home modal if open
-    const buildingModal = page.locator('.building-modal');
-    if (await buildingModal.isVisible()) {
-      const closeBtn = page.locator('.building-modal__close');
-      await closeBtn.click();
-      await expect(buildingModal).toBeHidden({ timeout: 3000 });
-    }
-
-    // 3. Center character animation stage should now be visible
+    // 2. Center character animation stage should now be visible
     const centerStage = page.locator('[data-testid="center-walk-animation"]');
-    await expect(centerStage).toBeVisible({ timeout: 5000 });
+    await expect(centerStage).toBeVisible();
     await expect(centerStage).toHaveAttribute('data-character', '0');
     await expect(centerStage).toHaveAttribute('data-clothes', 'casual');
     await expect(centerStage).toHaveAttribute('data-walking', 'false');
@@ -65,12 +48,7 @@ test.describe('Character Center Walking Animation E2E', () => {
     await page.goto('/');
     // Select Advanced campaign
     await page.locator('select:has(option[value="advanced"])').selectOption('advanced');
-    const startGameBtn = page.locator('.title-screen__btn').first();
-    await startGameBtn.click();
-
-    const startLifeBtn = page.locator('.action-panel__btn').filter({ hasText: /Start Life|התחל חיים/i }).first();
-    await expect(startLifeBtn).toBeVisible({ timeout: 5000 });
-    await startLifeBtn.click();
+    await startNewLife(page);
 
     // Initial Home modal is open with wardrobe closet
     const buildingModal = page.locator('.building-modal');
@@ -92,7 +70,7 @@ test.describe('Character Center Walking Animation E2E', () => {
     // Close Home modal to reveal center stage
     const closeBtn = page.locator('.building-modal__close');
     await closeBtn.click();
-    await expect(buildingModal).toBeHidden({ timeout: 3000 });
+    await expect(buildingModal).toBeHidden();
 
     const centerStage = page.locator('[data-testid="center-walk-animation"]');
     await expect(centerStage).toBeVisible();
@@ -108,20 +86,7 @@ test.describe('Character Center Walking Animation E2E', () => {
 
   test('toggles Graphics settings (Remove Background and Smooth Rendering)', async ({ page }) => {
     await page.goto('/');
-    const startGameBtn = page.locator('.title-screen__btn').first();
-    await startGameBtn.click();
-
-    const startLifeBtn = page.locator('.action-panel__btn').filter({ hasText: /Start Life|התחל חיים/i }).first();
-    await expect(startLifeBtn).toBeVisible({ timeout: 5000 });
-    await startLifeBtn.click();
-
-    // Close initial home modal
-    const buildingModal = page.locator('.building-modal');
-    if (await buildingModal.isVisible()) {
-      const closeBtn = page.locator('.building-modal__close');
-      await closeBtn.click();
-      await expect(buildingModal).toBeHidden({ timeout: 3000 });
-    }
+    await startNewLife(page);
 
     const centerStage = page.locator('[data-testid="center-walk-animation"]');
     await expect(centerStage).toBeVisible();

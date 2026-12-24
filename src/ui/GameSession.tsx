@@ -10,7 +10,8 @@ import { WeekendScreen } from './WeekendScreen';
 import { InventoryModal } from './InventoryModal';
 import { AuthenticGoalsModal } from './authentic/AuthenticGoalsModal';
 import { AuthenticDiplomaModal } from './authentic/AuthenticDiplomaModal';
-import { AuthenticLotteryModal } from './authentic/AuthenticLotteryModal';
+import { AuthenticTurnNotices } from './authentic/AuthenticTurnNotices';
+import type { Winner } from './authentic/AuthenticWinnerScreen';
 import { AuthenticCashCalculator } from './authentic/AuthenticCashCalculator';
 import { AppraisalDilemmaModal } from './buildings/work/AppraisalDilemmaModal';
 import { ParkHazardModal } from './buildings/park/ParkHazardModal';
@@ -35,11 +36,17 @@ import type { LogEntry } from '../hooks/gameEngine';
 import type { ActiveModal } from '../types/modal';
 import { saveAutoSave, clearAutoSave, resolveCampaignId } from '../utils/saveManager';
 
+export interface GameOverInfo {
+  winner: Winner;
+  turn: number;
+  replayData: ReplayData | null;
+}
+
 export interface GameSessionProps {
   campaign: CampaignBundle;
   campaignId?: string;
   initialGameState: GameState;
-  onGameOver: (info: { playerName: string; turn: number; replayData: ReplayData | null }) => void;
+  onGameOver: (info: GameOverInfo) => void;
   onQuitToTitle: () => void;
   initialLogs?: LogEntry[];
   initialReplayData?: ReplayData | null;
@@ -79,9 +86,10 @@ export const GameSession: React.FC<GameSessionProps> = ({
 
   const openModal = useCallback((modal: ActiveModal) => {
     setActiveModal((current) => {
-      if (current?.type === 'building' && (modal?.type === 'inventory' || modal?.type === 'settings' || modal?.type === 'log')) {
+      const returnsToBuilding = modal !== null && ['inventory', 'settings', 'log', 'diploma'].includes(modal.type);
+      if (current?.type === 'building' && returnsToBuilding) {
         previousModalRef.current = current;
-      } else if (modal?.type !== 'inventory' && modal?.type !== 'settings' && modal?.type !== 'log') {
+      } else if (!returnsToBuilding) {
         previousModalRef.current = null;
       }
       return modal;
@@ -212,8 +220,13 @@ export const GameSession: React.FC<GameSessionProps> = ({
   useEffect(() => {
     if (gameState?.phase === 'game-over') {
       clearAutoSave();
+      const winner = gameState.players.find(p => p.id === gameState.winnerId);
       onGameOver({
-        playerName: gameState.players.find(p => p.id === gameState.winnerId)?.name ?? '',
+        winner: {
+          name: winner?.name ?? '',
+          characterIndex: winner?.characterIndex,
+          clothes: winner?.inventory.selectedClothes,
+        },
         turn: gameState.turn,
         replayData,
       });
@@ -303,21 +316,10 @@ export const GameSession: React.FC<GameSessionProps> = ({
 
   const activePlayer = gameState?.players?.[activePlayerIndex] || null;
 
-  const handleOpenDiploma = useCallback((degreeId?: string, degreeName?: string) => {
-    openModal({
-      type: 'diploma',
-      degreeId,
-      degreeName: degreeName || 'University Degree',
-      playerName: activePlayer?.name || 'Player',
-    });
-  }, [openModal, activePlayer?.name]);
-
-  const handleOpenLottery = useCallback((prizeAmount: number = 0) => {
-    openModal({
-      type: 'lottery',
-      prizeAmount,
-    });
+  const handleOpenDiploma = useCallback((_degreeId: string, degreeName: string) => {
+    openModal({ type: 'diploma', degreeName });
   }, [openModal]);
+
   const currentBuildingId = (activePlayer && campaign)
     ? (campaign.map.nodes.find((n) => n.id === activePlayer.position)?.buildingId || null)
     : null;
@@ -401,8 +403,18 @@ export const GameSession: React.FC<GameSessionProps> = ({
   const viewRules: ViewRules = { ...gameState.rules, ...displaySettings };
 
   if (activePlayer && !activePlayer.turnFlags.hasSeenEvents && activePlayer.turnEvents && activePlayer.turnEvents.length > 0 && gameState.turn > 1) {
+    if (viewRules.guiStyle === 'authentic') {
+      return (
+        <AuthenticTurnNotices
+          key={`${gameState.turn}-${activePlayer.id}`}
+          events={activePlayer.turnEvents}
+          player={activePlayer}
+          onComplete={() => handleAction({ type: 'acknowledge_events' })}
+        />
+      );
+    }
     return (
-      <TurnEventsQueue 
+      <TurnEventsQueue
         events={activePlayer.turnEvents}
         rules={viewRules}
         onComplete={() => handleAction({ type: 'acknowledge_events' })}
@@ -660,7 +672,8 @@ export const GameSession: React.FC<GameSessionProps> = ({
 
         {activeModal?.type === 'newspaper' && (
           <NewspaperModal 
-            headline={activePlayer?.newspaperHeadline || null} 
+            headline={activePlayer?.newspaperHeadline || null}
+            isApartmentRobbery={activePlayer?.turnEvents.some(event => event.key === 'events.robbery.apartment')}
             onClose={closeModal} 
             rules={viewRules}
           />
@@ -668,18 +681,8 @@ export const GameSession: React.FC<GameSessionProps> = ({
 
         {activeModal?.type === 'diploma' && (
           <AuthenticDiplomaModal
-            degreeName={activeModal.degreeName || 'University Degree'}
-            playerName={activeModal.playerName || activePlayer?.name || 'Player'}
+            degreeName={activeModal.degreeName}
             onClose={closeModal}
-            rules={viewRules}
-          />
-        )}
-
-        {activeModal?.type === 'lottery' && (
-          <AuthenticLotteryModal
-            prizeAmount={activeModal.prizeAmount}
-            onClose={closeModal}
-            rules={viewRules}
           />
         )}
 
@@ -688,12 +691,13 @@ export const GameSession: React.FC<GameSessionProps> = ({
             player={activePlayer}
             campaign={campaign}
             turn={gameState.turn}
+            economicIndex={gameState.economicIndex}
+            economySimulation={gameState.economySimulation}
             onAction={handleAction}
             onClose={closeModal}
             rules={viewRules}
             onOpenGoals={() => handleOpenGoals()}
             onOpenDiploma={handleOpenDiploma}
-            onOpenLottery={handleOpenLottery}
             onOpenLog={handleOpenLog}
             scrollToSection={activeModal.section || null}
           />
@@ -701,13 +705,11 @@ export const GameSession: React.FC<GameSessionProps> = ({
 
         {activeModal?.type === 'goals' && (
           <AuthenticGoalsModal
-            players={gameState.players}
-            activePlayerIndex={activePlayerIndex}
+            gameState={gameState}
             campaign={campaign}
-            rules={viewRules}
             onClose={closeModal}
             onOpenStatus={() => handleOpenInventory()}
-            initialSelectedPlayer={activeModal.playerIndex ?? activePlayerIndex}
+            initialSelectedPlayer={activeModal.playerIndex}
           />
         )}
 

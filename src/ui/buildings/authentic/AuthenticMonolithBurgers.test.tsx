@@ -168,24 +168,13 @@ describe('AuthenticMonolithBurgers Component', () => {
       />
     );
 
-    const burgerItem = screen.getByTestId('menu-item-hamburger');
-    expect(burgerItem).toBeInTheDocument();
-    expect(burgerItem.textContent).toContain('Hamburgers......... $ 79');
-
-    const cheeseItem = screen.getByTestId('menu-item-cheeseburger');
-    expect(cheeseItem.textContent).toContain('Cheeseburger....... $ 89');
-
-    const chickenItem = screen.getByTestId('menu-item-astro_chicken');
-    expect(chickenItem.textContent).toContain('Astro Chicken...... $124');
-
-    const friesItem = screen.getByTestId('menu-item-fries');
-    expect(friesItem.textContent).toContain('Fries.............. $ 65');
-
-    const shakeItem = screen.getByTestId('menu-item-shake');
-    expect(shakeItem.textContent).toContain('Shakes............. $102');
-
-    const colaItem = screen.getByTestId('menu-item-cola');
-    expect(colaItem.textContent).toContain('Colas.............. $ 69');
+    const line = (id: string) => screen.getByTestId(`menu-item-${id}`).textContent;
+    expect(line('hamburger')).toMatch(/^Hamburgers\.+\s*\$79$/);
+    expect(line('cheeseburger')).toMatch(/^Cheeseburger\.+\s*\$89$/);
+    expect(line('astro_chicken')).toMatch(/^Astro Chicken\.+\s*\$124$/);
+    expect(line('fries')).toMatch(/^Fries\.+\s*\$65$/);
+    expect(line('shake')).toMatch(/^Shakes\.+\s*\$102$/);
+    expect(line('cola')).toMatch(/^Colas\.+\s*\$69$/);
   });
 
   it('dispatches buy action and locks the food item window to the bought item', () => {
@@ -202,8 +191,7 @@ describe('AuthenticMonolithBurgers Component', () => {
     fireEvent.click(screen.getByTestId('menu-item-hamburger'));
     expect(onAction).toHaveBeenCalledWith({ type: 'buy', itemId: 'hamburger' });
 
-    const counter = screen.getByTestId('monolith-counter');
-    expect(counter.querySelector('img')?.getAttribute('src')).toContain('food_hamburger.png');
+    expect(screen.getByTestId('monolith-counter').getAttribute('src')).toContain('food_hamburger.png');
 
     // Speech bubble has tail pointing right
     expect(screen.getByTestId('speech-tail-right')).toBeInTheDocument();
@@ -224,23 +212,23 @@ describe('AuthenticMonolithBurgers Component', () => {
       />
     );
 
-    const counter = screen.getByTestId('monolith-counter');
-    expect(counter.querySelector('img')?.getAttribute('src')).toContain('food_hamburger.png');
+    const shown = () => screen.getByTestId('monolith-counter').getAttribute('src');
+    expect(shown()).toContain('food_hamburger.png');
 
     // Item window and punch card machine share the exact same 68x55 slot at (0, 57)
-    expect(counter).toHaveStyle({ left: '0px', top: '57px', width: '68px', height: '55px' });
+    expect(screen.getByTestId('monolith-counter')).toHaveStyle({ left: '0px', top: '57px', width: '68px', height: '55px' });
 
     // Advance 3200ms -> cycles to cheeseburger
     act(() => {
       vi.advanceTimersByTime(3200);
     });
-    expect(counter.querySelector('img')?.getAttribute('src')).toContain('food_cheeseburger.png');
+    expect(shown()).toContain('food_cheeseburger.png');
 
     // Advance 3200ms -> cycles to astro chicken
     act(() => {
       vi.advanceTimersByTime(3200);
     });
-    expect(counter.querySelector('img')?.getAttribute('src')).toContain('food_chicken.png');
+    expect(shown()).toContain('food_chicken.png');
   });
 
   it('prevents purchase and displays not enough cash dialogue when player is broke', () => {
@@ -297,7 +285,7 @@ describe('AuthenticMonolithBurgers Component', () => {
     fireEvent.click(workBtn);
 
     // Punch card overlay appears at counter (0, 57)
-    expect(screen.getByTestId('monolith-punch-card')).toBeInTheDocument();
+    expect(screen.getByTestId('punch-card-anim')).toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(500);
@@ -305,7 +293,7 @@ describe('AuthenticMonolithBurgers Component', () => {
 
     expect(onAction).toHaveBeenCalledWith({ type: 'work', jobId: 'burger_cook' });
     // In authentic Sierra SCI, the punch card machine remains in the window after work
-    expect(screen.getByTestId('monolith-punch-card')).toBeInTheDocument();
+    expect(screen.getByTestId('punch-card-anim')).toBeInTheDocument();
   });
 
   it('allows working when player has only 1/4 of an hour (0.25h) left', () => {
@@ -340,7 +328,7 @@ describe('AuthenticMonolithBurgers Component', () => {
 
     // Key '1' buys hamburger (cel 0)
     fireEvent.keyDown(window, { key: '1' });
-    const foodImg = screen.getByTestId('monolith-food-item');
+    const foodImg = screen.getByTestId('monolith-counter');
     expect(foodImg).toHaveAttribute('src', expect.stringContaining('food_hamburger.png'));
 
     // Advance time by 10 seconds (well past old 3.2s timer)
@@ -349,7 +337,7 @@ describe('AuthenticMonolithBurgers Component', () => {
     });
 
     // Remains hamburger permanently
-    expect(screen.getByTestId('monolith-food-item')).toHaveAttribute('src', expect.stringContaining('food_hamburger.png'));
+    expect(screen.getByTestId('monolith-counter')).toHaveAttribute('src', expect.stringContaining('food_hamburger.png'));
   });
 
   it('calls onClose when clicking DONE button', () => {

@@ -13,8 +13,10 @@ import cdromConfigJson from '../../public/campaigns/1990_classic_cdrom/config.js
 import qolConfigJson from '../../public/campaigns/qol_improved/config.json';
 import advancedConfigJson from '../../public/campaigns/advanced/config.json';
 
+/** The base rules without the replicas' own quirks, which `sierraRules.test.ts` covers. */
 export const TEST_BASE_GAME_RULES: CampaignRules = {
   ...(floppyConfigJson.gameRules as CampaignRules),
+  exactSierraRules: false,
 };
 
 export const TEST_BASE_CAMPAIGN_CONFIG: BaseCampaignConfig = floppyConfigJson as unknown as BaseCampaignConfig;
@@ -261,6 +263,8 @@ export function createMockCampaign(overrides: MockCampaignOverrides = {}): Campa
     economicBoomThreshold: 120,
     willyRobberyStartWeek: 5,
     applianceBreakStartWeek: 2,
+    robberyImmuneItemIds: ['refrigerator', 'freezer', 'stove'],
+    expensiveWeekendStartWeek: 0,
     charity: {
       maxCash: 500,
       maxWealth: 2000,

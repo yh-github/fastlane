@@ -14,6 +14,7 @@ import type { CampaignBundle } from './dataLoader';
 import { resolveDecision, type ReplayContext } from './replayTypes';
 import { applyMoraleEffect, applyHappinessChange } from './statEffects';
 import { type GameRules, type StatRules, isAdvancedStatRules } from './rules';
+import { processSierraDonation, rollSierraDoctorBill, rollSierraTheft } from './sierraRules';
 
 /**
  * Attempt a Wild Willy street robbery when leaving Bank or Black's Market.
@@ -112,7 +113,9 @@ export function processDoctorVisit(
   
   // Cost: random between $30 and $200 (waived for hospital employee)
   if (!isHospitalEmployee) {
-    const cost = resolveDecision(replay, `doctor_cost`, () => Math.floor(rng.next() * 171) + 30);
+    const cost = rules?.exactSierraRules
+      ? rollSierraDoctorBill(updated.money, rng, replay)
+      : resolveDecision(replay, `doctor_cost`, () => Math.floor(rng.next() * 171) + 30);
     if (!bypassDoctorIfBroke && rules?.usePhysicalMentalConditions) {
       if (updated.money < cost) {
         const unpaid = cost - updated.money;
@@ -145,7 +148,8 @@ export function processApartmentRobbery(
   replay?: ReplayContext,
   statRules?: StatRules,
   forceRobbed?: boolean,
-  forcedStolenItemIds?: string[]
+  forcedStolenItemIds?: string[],
+  immuneItemIds: readonly string[] = []
 ): { updated: PlayerState; robbed: boolean } {
   if (player.currentHousingId === 'security' || player.currentHousingId === 'penthouse') return { updated: player, robbed: false };
 
@@ -163,9 +167,26 @@ export function processApartmentRobbery(
   }
 
   const robbed = forceRobbed ? true : resolveDecision(replay, `apartment_robbery`, () => rng.next() < chance);
+  const formatItem = (id: string) => id.split('_').map(w => (w.toLowerCase() === 'tv' || w.toLowerCase() === 'vcr' ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+
+  if (robbed && rules?.exactSierraRules && !forceRobbed) {
+    const theft = rollSierraTheft(player, immuneItemIds, rng, replay);
+    if (theft.stolenIds.length === 0) return { updated: player, robbed: false };
+    const updated: PlayerState = {
+      ...player,
+      inventory: { ...player.inventory, appliances: theft.appliances, books: theft.books },
+      turnEvents: [...player.turnEvents, {
+        key: 'events.robbery.apartment',
+        params: { items: theft.stolenIds.map(formatItem).join(', ') },
+        modifications: [{ stat: 'happiness', diff: -4 }]
+      }],
+      turnFlags: { ...player.turnFlags, freeNewspaper: true },
+      newspaperHeadline: { key: 'newspaper.robbery' }
+    };
+    return { updated: applyMoraleEffect(updated, -4, 'apartment_robbery', rules, statRules), robbed: true };
+  }
 
   if (robbed) {
-    const formatItem = (id: string) => id.split('_').map(w => (w.toLowerCase() === 'tv' || w.toLowerCase() === 'vcr' ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
     let stolenCount = 0;
     const stolenItemNames: string[] = [];
     const newAppliances = player.inventory.appliances.filter((app) => {
@@ -245,6 +266,7 @@ export function processDonations(
   rng: Random,
   replay?: ReplayContext
 ): PlayerState {
+  if (state.rules?.exactSierraRules) return processSierraDonation(player, state.economicIndex, campaign, rng, replay);
   if (player.nakedTurns < 2) return player;
 
   let isEligible = false;

@@ -93,6 +93,25 @@ describe.each(CAMPAIGNS)('quotes match charges in %s', campaignId => {
       context.state.pawnShopItemsForSale = [];
     }
 
+    // Copies bought at different prices: each one is worth its own quote, and the others stay home
+    const [, { id }] = appliances;
+    player.inventory.appliances = [400, 900].map(purchasePrice => (
+      { id, purchasePrice, purchaseSource: 'socket_city' as const, condition: 'new' as const }
+    ));
+    for (const [i, copy] of player.inventory.appliances.entries()) {
+      const pawned = play(player, { type: 'pawn_item', item: copy }, context);
+      expect(pawned.gained).toBe(quotePawnValue(copy, context));
+      expect(pawned.player.inventory.appliances).toEqual([player.inventory.appliances[1 - i]]);
+      expect(pawned.player.inventory.pawnedItems).toHaveLength(1);
+      // Redeeming brings the pair back together
+      const [ticket] = pawned.player.inventory.pawnedItems;
+      expect(play(pawned.player, { type: 'redeem_item', item: ticket }, context).player.inventory.appliances).toHaveLength(2);
+      // The shop takes one of a kind at a time
+      const second = play(pawned.player, { type: 'pawn_item', item: pawned.player.inventory.appliances[0] }, context);
+      expect(logKey(second.result.actionLog)).toBe('action.error.pawnShopHasDuplicate');
+      expect(second.player.inventory.appliances).toHaveLength(1);
+    }
+
     player.inventory.uninspectedKnickKnacks = 4;
     expect(play(player, { type: 'pawn_knick_knacks', count: 3 }, context).gained).toBe(3 * quoteKnickKnack(context));
   });
@@ -138,6 +157,26 @@ describe('the engine decides the terms', () => {
     const pawned = play(player, forged, context);
     expect(pawned.gained).toBe(quotePawnValue(player.inventory.appliances[0], context));
     expect(pawned.player.inventory.pawnedItems[0].isBroken).toBe(true);
+  });
+
+  it('keeps the weekend card of a pawned appliance while a working copy is left', () => {
+    const { player, context } = setUp(campaign, 0);
+    context.rules = { ...context.rules, alternativeWeekends: true };
+    const working = { id: 'microwave', purchasePrice: 200, purchaseSource: 'z_mart' as const };
+    const broken = { ...working, isBroken: true };
+    player.weekendDecks = {
+      cheap: { drawPile: ['durable_microwave'], discardPile: [] },
+      medium: { drawPile: [], discardPile: [] },
+      expensive: { drawPile: [], discardPile: [] }
+    };
+    const cardsAfterPawning = (appliances: PlayerState['inventory']['appliances'], item: typeof working) => {
+      player.inventory.appliances = appliances;
+      return play(player, { type: 'pawn_item', item }, context).player.weekendDecks!.cheap.drawPile;
+    };
+    expect(cardsAfterPawning([working, working], working)).toEqual(['durable_microwave']);
+    expect(cardsAfterPawning([working, broken], broken)).toEqual(['durable_microwave']);
+    expect(cardsAfterPawning([working, broken], working)).toEqual([]);
+    expect(cardsAfterPawning([working], working)).toEqual([]);
   });
 
   it('refuses items the pawn shop does not hold', () => {

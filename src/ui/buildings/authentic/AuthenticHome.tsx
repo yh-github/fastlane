@@ -1,210 +1,79 @@
-import React, { useEffect, useRef } from 'react';
 import type { ControllerAction } from '../../../engine/gameController';
-import type { PlayerState } from '../../../engine/gameState';
+import type { GameRules, PlayerState } from '../../../engine/gameState';
 import type { CampaignBundle, BuildingDef } from '../../../engine/dataLoader';
-import { HOME_DIALOGUE } from './homeData';
+import { canAffordAction } from '../../../engine/timeManager';
+import { AuthenticButton, AuthenticMessage, AuthenticWindow, Sprite, useAuthenticKeys } from '../../authentic/AuthenticWindow';
+import { CDROM_CHAIR_TOP, LOW_COST_FURNITURE, NO_TIME_TO_RELAX, SECURITY_POSSESSIONS, type RoomObject } from './homeData';
 import { useAuthenticBuilding } from './useAuthenticBuilding';
+
+const FOLDER = 'buildings/home';
 
 interface AuthenticHomeProps {
   player: PlayerState;
-  onAction: (action: ControllerAction) => void;
+  onAction: (action: ControllerAction) => unknown;
   onClose: () => void;
   campaign: CampaignBundle;
   building?: BuildingDef;
+  rules?: GameRules;
+  /** Everyone else only sees the building from outside. */
+  livesHere?: boolean;
 }
 
-export const AuthenticHome: React.FC<AuthenticHomeProps> = ({
-  player,
-  onAction,
-  onClose,
-  campaign,
-  building,
-}) => {
-  const isSecurity = building
-    ? (building.id === 'security_apartments' || building.id === 'security' || building.id === 'penthouse')
-    : (player.currentHousingId === 'security' || player.currentHousingId === 'security_apartments' || player.currentHousingId === 'penthouse');
-  const basePath = '/assets/authentic/buildings/home';
-  const bgPath = isSecurity ? `${basePath}/bg_security.png` : `${basePath}/bg_low_cost.png`;
+/** Scripts 200 and 202, views 698, 699, 700 and 702. */
+export function AuthenticHome({ player, onAction, onClose, campaign, building, rules, livesHere = true }: AuthenticHomeProps) {
+  const isSecurity = ['security', 'security_apartments', 'penthouse'].includes(building?.id ?? player.currentHousingId);
+  const { activeSpeech, triggerSpeech, clearSpeech } = useAuthenticBuilding({ enableTalker: false });
 
-  const { activeSpeech, triggerSpeech } = useAuthenticBuilding({
-    defaultDurationMs: 3000,
-    enableTalker: false,
-  });
-
-  const hasAppliance = (id: string) => player.inventory?.appliances?.some(a => a.id === id);
-  const hasTv = hasAppliance('color_tv') || hasAppliance('bw_tv') || hasAppliance('crt_tv') || hasAppliance('plasma_tv');
-  const hasVcr = hasAppliance('vcr');
-  const hasStereo = hasAppliance('stereo');
-  const hasBooks = (player.inventory?.books?.length ?? 0) > 0;
-
-  const handleRelax = () => {
-    const relaxCost = campaign.config.timeRules.relaxCost ?? 6;
-    if ((player.hoursRemaining ?? 0) < relaxCost) {
-      triggerSpeech(HOME_DIALOGUE.noTime, 2800);
-      return;
-    }
-
-    onAction({ type: 'relax' });
-    const quote = HOME_DIALOGUE.relaxingQuotes[
-      Math.floor(Math.random() * HOME_DIALOGUE.relaxingQuotes.length)
-    ];
-    triggerSpeech(quote, 3000);
+  const relax = () => {
+    const isExact = Boolean(rules?.exactSierraRules);
+    const hasTime = canAffordAction(player, campaign.config.timeRules.relaxCost ?? 6, !isExact);
+    // In the 1990 scripts even an attempt without time is some relaxation
+    if (hasTime || (isExact && !rules?.fixSierraBugs)) onAction({ type: 'relax' });
+    if (!hasTime) triggerSpeech(NO_TIME_TO_RELAX);
   };
 
-  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
-  useEffect(() => {
-    keyHandlerRef.current = (e: KeyboardEvent) => {
-      const key = e.key.toUpperCase();
-      if (key === 'ESCAPE' || key === 'D') {
-        e.preventDefault();
-        if (key === 'ESCAPE') {
-          e.stopImmediatePropagation();
-        }
-        onClose();
-      } else if (key === 'R') {
-        e.preventDefault();
-        handleRelax();
-      }
-    };
+  const listRoomObjects = (): RoomObject[] => {
+    if (!livesHere) return [];
+    if (isSecurity) {
+      const owned = [...(player.inventory?.appliances ?? []).map(a => a.id), ...(player.inventory?.books ?? [])];
+      return Object.entries(SECURITY_POSSESSIONS).filter(([id]) => owned.includes(id)).map(([, object]) => object);
+    }
+    const wasBurgled = player.turnEvents?.some(e => e.key.startsWith('events.robbery.apartment'));
+    if (wasBurgled) return [];
+    if (campaign.id !== '1990_classic_cdrom') return LOW_COST_FURNITURE;
+    return LOW_COST_FURNITURE.map(o => (o.picture === 'low_cost_chair' ? { ...o, top: CDROM_CHAIR_TOP } : o));
+  };
+
+  useAuthenticKeys(event => {
+    const key = event.key.toUpperCase();
+    if (key === 'ESCAPE' || key === 'D') {
+      event.preventDefault();
+      if (key === 'ESCAPE') event.stopImmediatePropagation();
+      onClose();
+    } else if (key === 'R' && livesHere) {
+      event.preventDefault();
+      relax();
+    }
   });
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, []);
-
+  const apartment = isSecurity ? 'security' : 'low_cost';
   return (
-    <div
-      data-testid="authentic-home"
-      style={{
-        width: '100%',
-        height: '100%',
-        position: 'relative',
-        imageRendering: 'pixelated',
-        userSelect: 'none',
-        overflow: 'visible',
-        backgroundColor: '#000000',
-      }}
-    >
-      <div
-        style={{
-          width: '183px',
-          height: '112px',
-          position: 'absolute',
-          left: '50%',
-          top: '50%',
-          transform: 'translate(-50%, -50%) scale(calc(var(--board-scale, 1) * 3.75))',
-          transformOrigin: 'center center',
-          imageRendering: 'pixelated',
-        }}
-      >
-        {/* Background (view.700 or view.699) */}
-      <img
-        src={bgPath}
-        alt="Apartment Room Backdrop"
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          width: '183px',
-          height: '112px',
-          display: 'block',
-          pointerEvents: 'none',
-        }}
+    <AuthenticWindow testId="authentic-home">
+      <Sprite
+        testId="home-bg"
+        src={`${FOLDER}/${livesHere ? 'bg' : 'outside'}_${apartment}.png`}
+        alt={livesHere ? 'Your apartment' : 'The building from outside'}
+        left={0}
+        top={0}
+        width={183}
+        height={112}
       />
-
-      {/* Durables Overlays */}
-      {hasTv && (
-        <img
-          src="/assets/authentic/homes/durable_tv.png"
-          alt="TV"
-          style={{ position: 'absolute', left: '130px', top: '50px', zIndex: 3 }}
-        />
-      )}
-      {hasVcr && (
-        <img
-          src="/assets/authentic/homes/durable_vcr.png"
-          alt="VCR"
-          style={{ position: 'absolute', left: '130px', top: '75px', zIndex: 3 }}
-        />
-      )}
-      {hasStereo && (
-        <img
-          src="/assets/authentic/homes/durable_stereo.png"
-          alt="Stereo"
-          style={{ position: 'absolute', left: '155px', top: '55px', zIndex: 3 }}
-        />
-      )}
-      {hasBooks && (
-        <img
-          src="/assets/authentic/homes/durable_books.png"
-          alt="Books"
-          style={{ position: 'absolute', left: '10px', top: '55px', zIndex: 3 }}
-        />
-      )}
-
-      {/* Speech / Status Notification Banner */}
-      {activeSpeech && (
-        <div
-          data-testid="home-speech-bubble"
-          style={{
-            position: 'absolute',
-            left: '30px',
-            top: '12px',
-            width: '123px',
-            backgroundColor: '#ffffea',
-            border: '1px solid #000',
-            borderRadius: '2px',
-            padding: '3px 5px',
-            boxSizing: 'border-box',
-            fontFamily: 'monospace, "Courier New"',
-            fontSize: '5px',
-            lineHeight: '8px',
-            color: '#000',
-            textAlign: 'center',
-            zIndex: 10,
-          }}
-        >
-          {activeSpeech}
-        </div>
-      )}
-
-      {/* Action Buttons: Relax (R) and Done (D) */}
-      <img
-        data-testid="btn-home-relax"
-        src={`${basePath}/buttons/relax.png`}
-        alt="Relax"
-        onClick={handleRelax}
-        style={{
-          position: 'absolute',
-          left: '75px',
-          top: '108px',
-          width: '30px',
-          height: '7px',
-          cursor: 'pointer',
-          zIndex: 10,
-        }}
-        title="Relax and recover happiness (R)"
-      />
-
-      <img
-        data-testid="btn-home-done"
-        src={`${basePath}/buttons/done.png`}
-        alt="Done"
-        onClick={onClose}
-        style={{
-          position: 'absolute',
-          left: '143px',
-          top: '108px',
-          width: '30px',
-          height: '7px',
-          cursor: 'pointer',
-          zIndex: 10,
-        }}
-        title="Done / Exit (Esc / D)"
-      />
-      </div>
-    </div>
+      {listRoomObjects().map(({ picture, ...place }) => (
+        <Sprite key={picture} testId={`home-${picture}`} src={`${FOLDER}/${picture}.png`} {...place} />
+      ))}
+      {livesHere && <AuthenticButton testId="btn-home-relax" name="relax" left={9} onClick={relax} label="Relax" title="Relax (R)" />}
+      <AuthenticButton testId="btn-home-done" name="done" left={143} onClick={onClose} label="Done" title="Done / Exit (Esc / D)" />
+      {activeSpeech && <AuthenticMessage testId="home-speech-bubble" onClick={clearSpeech}>{activeSpeech}</AuthenticMessage>}
+    </AuthenticWindow>
   );
-};
+}

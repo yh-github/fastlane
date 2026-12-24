@@ -345,7 +345,7 @@ describe('BuildingModal Authentic Integration for All Locations', () => {
     expect(screen.getByTestId('btn-rent-office-done')).toBeInTheDocument();
   });
 
-  it('shows dontLiveHere panel and does not mount authentic-home when visiting security_apartments while living in low_cost', () => {
+  it('shows the outside, with no way to relax, when visiting security_apartments while living in low_cost', () => {
     const campaignWithSecurity = {
       ...mockCampaign,
       buildings: [
@@ -365,7 +365,7 @@ describe('BuildingModal Authentic Integration for All Locations', () => {
         onClose={vi.fn()}
       />
     );
-    expect(screen.queryByTestId('authentic-home')).not.toBeInTheDocument();
-    expect(screen.getByTestId('home-dont-live-here-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('home-bg').getAttribute('src')).toContain('outside_security.png');
+    expect(screen.queryByTestId('btn-home-relax')).not.toBeInTheDocument();
   });
 });

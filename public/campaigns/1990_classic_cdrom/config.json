@@ -10,7 +10,7 @@
   "gameRules": {
     "versionClass": "base",
     "minEconomicReading": -30,
-    "maskEarlyJobRejections": true,
+    "maskEarlyJobRejections": false,
     "predictiveNewspaperStockTips": false,
     "economicUpsideBonus": false
   },
@@ -27,6 +27,8 @@
     "marketCrashThreshold": 80,
     "economicBoomThreshold": 120,
     "willyRobberyStartWeek": 4,
+    "robberyImmuneItemIds": ["refrigerator", "freezer", "stove", "encyclopedia", "dictionary", "atlas", "computer"],
+    "expensiveWeekendStartWeek": 8,
     "charity": {
       "maxCash": 299,
       "maxWealth": 299,

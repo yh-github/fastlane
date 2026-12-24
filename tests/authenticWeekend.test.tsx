@@ -49,7 +49,7 @@ describe('AuthenticWeekendScreen (Script 232)', () => {
     // Verify authentic Done button
     const doneBtn = screen.getByTestId('weekend-start-week-btn');
     expect(doneBtn).toBeInTheDocument();
-    expect(doneBtn.querySelector('img')?.getAttribute('src')).toBe('/assets/authentic/weekend/buttons/done.png');
+    expect(doneBtn.querySelector('img')?.getAttribute('src')).toBe('/assets/authentic/buttons/done.png');
 
     // Click Done button
     fireEvent.click(doneBtn);

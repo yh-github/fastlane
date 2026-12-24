@@ -5,18 +5,20 @@ import { AuthenticNewspaperModal } from './authentic/AuthenticNewspaperModal';
 
 interface NewspaperModalProps {
   headline: GameEvent | null;
+  /** The original has another headline when Wild Willy was in the player's home. */
+  isApartmentRobbery?: boolean;
   onClose: () => void;
   rules?: ViewRules;
 }
 
-export function NewspaperModal({ headline, onClose, rules }: NewspaperModalProps) {
+export function NewspaperModal({ headline, isApartmentRobbery, onClose, rules }: NewspaperModalProps) {
   if (rules?.guiStyle === 'authentic') {
-    return <AuthenticNewspaperModal headline={headline} onClose={onClose} rules={rules} />;
+    return <AuthenticNewspaperModal headline={headline} isApartmentRobbery={isApartmentRobbery} onClose={onClose} />;
   }
   return <ModernNewspaperModal headline={headline} onClose={onClose} />;
 }
 
-function ModernNewspaperModal({ headline, onClose }: Omit<NewspaperModalProps, 'rules'>) {
+function ModernNewspaperModal({ headline, onClose }: Pick<NewspaperModalProps, 'headline' | 'onClose'>) {
   const { t } = useTranslation();
   if (!headline) return null;
 

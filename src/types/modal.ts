@@ -3,8 +3,7 @@ export type ActiveModal =
   | { type: 'newspaper' }
   | { type: 'inventory'; section?: string | null }
   | { type: 'goals'; playerIndex?: number }
-  | { type: 'diploma'; degreeId?: string; degreeName?: string; playerName?: string }
-  | { type: 'lottery'; prizeAmount: number }
+  | { type: 'diploma'; degreeName: string }
   | { type: 'settings' }
   | { type: 'log' }
   | null;

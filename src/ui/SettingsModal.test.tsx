@@ -101,6 +101,7 @@ describe('SettingsModal', () => {
 
   it.each([
     ['setting-enable-animations', 'enableAnimations', 'fastlane_animations'],
+    ['setting-type-clerk-text', 'typeClerkText', 'fastlane_type_clerk_text'],
     ['setting-show-item-images', 'showItemImages', 'fastlane_item_images'],
     ['setting-pixelated-sprites', 'pixelatedSprites', 'fastlane_pixelated_sprites'],
     ['setting-remove-character-bg', 'removeCharacterBg', 'fastlane_remove_character_bg'],

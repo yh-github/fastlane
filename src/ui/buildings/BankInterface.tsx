@@ -44,7 +44,7 @@ export function BankInterface({
   const loanPaymentAmount = campaign?.config?.economyRules?.loanPaymentAmount ?? 50;
   const loanDetails = calcLoanPaymentDetails(player.loanDebt || 0, rules, campaign?.config?.economyRules);
   const [showLoanDialog, setShowLoanDialog] = useState(false);
-  const assessment = calcLoanAssessment(player, campaign, turn, rules);
+  const assessment = calcLoanAssessment(player, campaign, turn, rules, { economicIndex, economySimulation });
 
   const canDeposit = player.money > 0;
   const canWithdraw = player.bankSavings > 0;

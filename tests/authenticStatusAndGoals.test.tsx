@@ -4,6 +4,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { AuthenticInventoryModal } from '../src/ui/authentic/AuthenticInventoryModal';
 import { AuthenticGoalsModal } from '../src/ui/authentic/AuthenticGoalsModal';
 import { InventoryModal } from '../src/ui/InventoryModal';
+import type { PlayerState } from '../src/engine/gameState';
+import { TEST_BASE_CAMPAIGN_CONFIG, createMockCampaign, createTestGameState } from '../src/engine/testFactories';
 
 const mockCampaign: any = {
   config: {
@@ -58,7 +60,7 @@ const createMockPlayer = (overrides: any = {}): any => ({
     dressClothesWeeks: 2,
     businessClothesWeeks: 0,
     appliances: [
-      { id: 'tv', pricePaid: 350, condition: 'used', isBroken: false }
+      { id: 'tv', purchasePrice: 350, isBroken: false }
     ],
     stocks: {
       tBills: 1,
@@ -116,6 +118,8 @@ describe('Authentic Status / Inventory Modal (Script 231)', () => {
     // Check finances
     expect(screen.getByText(/Cash: \$200/i)).toBeInTheDocument();
     expect(screen.getByText(/Savings: \$500/i)).toBeInTheDocument();
+    expect(screen.getByText('Total Goods: $350')).toBeInTheDocument();
+    expect(screen.getByText('12 Weeks of Food')).toBeInTheDocument();
 
     // Done button closes modal
     const doneBtn = screen.getByTestId('btn-inventory-done');
@@ -184,31 +188,36 @@ describe('Authentic Status / Inventory Modal (Script 231)', () => {
   });
 });
 
+/** A game in which only happiness and career count, unless told otherwise. */
+function gameWith(...players: Partial<PlayerState>[]) {
+  const { winConditions } = TEST_BASE_CAMPAIGN_CONFIG;
+  const campaign = createMockCampaign({ config: { winConditions } });
+  const gameState = createTestGameState(campaign, players.map((_, i) => ({ name: `Player ${i + 1}`, isAi: false })));
+  gameState.players = gameState.players.map((player, i) => ({
+    ...player,
+    currentJobId: campaign.jobs[0].id,
+    hasEarnedIncome: true,
+    goalAllotment: { wealth: 0, happiness: 100, education: 0, career: 100 },
+    ...players[i],
+  }));
+  return { gameState, campaign };
+}
+
 describe('Authentic Goals Modal (Script 238)', () => {
   it('renders thermometer view with accurate calculation for 1 player (centered with +65px offset)', () => {
-    // Player 1 with 50% on all goals -> percent should be 50%
-    const player = createMockPlayer({
-      money: 50,
-      bankSavings: 0,
-      happiness: 50,
-      degrees: ['academic', 'degree2'], // 2 * 25 = 50
-      dependability: 40, // 1.25 * 40 = 50
-      goalAllotment: { wealth: 100, happiness: 100, education: 100, career: 100 }
-    });
-
     const handleClose = vi.fn();
     const handleOpenStatus = vi.fn();
 
     render(
       <AuthenticGoalsModal
-        players={[player]}
+        {...gameWith({ happiness: 50, dependability: 40 })}
         onClose={handleClose}
         onOpenStatus={handleOpenStatus}
       />
     );
 
     expect(screen.getByTestId('goals-modal')).toBeInTheDocument();
-    expect(screen.getByAltText('Goals Background')).toHaveAttribute('src', '/assets/authentic/status/bg_goals.png');
+    expect(screen.getByAltText("Who's Winning")).toHaveAttribute('src', '/assets/authentic/status/bg_goals.png');
 
     // 1 Player: 50% achieved -> percent = 50%
     const pctText = screen.getByTestId('goals-percent-0');
@@ -237,32 +246,10 @@ describe('Authentic Goals Modal (Script 238)', () => {
   });
 
   it('renders multi-player thermometers with fine meniscus fill and correct offsets', () => {
-    // Player 1 has remainder: 47% (cel = 4, fineCel = floor(7/2) = 3)
-    const p1 = createMockPlayer({
-      name: 'Player 1',
-      money: 47,
-      bankSavings: 0,
-      happiness: 47,
-      degrees: [],
-      dependability: 38, // 1.25 * 38 = 47
-      goalAllotment: { wealth: 100, happiness: 100, education: 0, career: 100 } // total 300
-      // achieved = 47 + 47 + 0 + 47 = 141. 141 / 300 = 47%
-    });
-
-    const p2 = createMockPlayer({
-      name: 'Player 2',
-      money: 80,
-      bankSavings: 0,
-      happiness: 80,
-      degrees: [],
-      dependability: 64, // 1.25 * 64 = 80
-      goalAllotment: { wealth: 100, happiness: 100, education: 0, career: 100 }
-      // achieved = 240 / 300 = 80%
-    });
-
+    // (44 + 50) / 200 = 47%: 4 tens, and 3 twos in the fine part
     render(
       <AuthenticGoalsModal
-        players={[p1, p2]}
+        {...gameWith({ happiness: 44, dependability: 40 }, { happiness: 100, dependability: 80 })}
         onClose={() => {}}
       />
     );
@@ -288,29 +275,24 @@ describe('Authentic Goals Modal (Script 238)', () => {
   });
 
   it('clicking a player badge opens the detailed goal breakdown card and returns', () => {
-    const p1 = createMockPlayer({ name: 'Jones' });
-    render(
-      <AuthenticGoalsModal
-        players={[p1]}
-        onClose={() => {}}
-      />
-    );
+    const handleClose = vi.fn();
+    render(<AuthenticGoalsModal {...gameWith({ happiness: 100, dependability: 40 })} onClose={handleClose} />);
 
-    // Click player badge to open details
-    const badge = screen.getByTestId('goals-player-badge-0');
-    fireEvent.click(badge);
-
-    // Detailed view should be shown with bg_detailed_goals.png
+    fireEvent.click(screen.getByTestId('goals-player-badge-0'));
     expect(screen.getByTestId('goals-detailed-view')).toBeInTheDocument();
-    expect(screen.getByAltText('Goals Background')).toHaveAttribute('src', '/assets/authentic/status/bg_detailed_goals.png');
-    expect(screen.getByText(/Jones/i)).toBeInTheDocument();
-    expect(screen.getByText(/Wealth:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Goal Points:/i)).toBeInTheDocument();
+    expect(screen.getByTestId('goal-points')).toHaveTextContent('Goal Points = 200');
+    expect(screen.getByTestId('goal-marker-happiness')).toHaveAttribute('alt', 'Reached');
+    expect(screen.getByTestId('goal-marker-career')).toHaveAttribute('alt', '50');
 
-    // Click back button to return to thermometers
-    const backBtn = screen.getByTestId('btn-back-to-thermometers');
-    fireEvent.click(backBtn);
-    expect(screen.queryByTestId('goals-detailed-view')).toBeNull();
+    fireEvent.click(screen.getByTestId('btn-goals-done'));
+    expect(handleClose).not.toHaveBeenCalled();
     expect(screen.getByTestId('goals-thermometers-view')).toBeInTheDocument();
+  });
+
+  it('counts savings and debts as the winning rules do, not just cash', () => {
+    const goalAllotment = { wealth: 100, happiness: 0, education: 0, career: 0 };
+    render(<AuthenticGoalsModal {...gameWith({ money: 0, bankSavings: 5000, goalAllotment }, { money: 0, bankSavings: 5000, loanDebt: 3000, goalAllotment })} onClose={() => {}} />);
+    expect(screen.getByTestId('goals-percent-0').textContent).toBe('50%');
+    expect(screen.getByTestId('goals-percent-1').textContent).toBe('20%');
   });
 });

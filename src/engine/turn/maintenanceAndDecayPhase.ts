@@ -3,8 +3,8 @@ import { recalculateLifestyle } from '../synergyEngine';
 import type { CampaignBundle } from '../dataLoader';
 import type { Random } from '../../utils/rng';
 import { resolveDecision, type ReplayContext } from '../replayTypes';
-import { calcDependabilityDecay, calcWealthProgress, calcEducationProgress, calcCareerProgress, calcWellbeingScore, calcMaxSkillCap, roundToResolution } from '../statMath';
-import { calcLiquidAssets, applyMarketCrash, applyEconomicBoom } from '../economyEngine';
+import { calcDependabilityDecay, calcMaxSkillCap, roundToResolution } from '../statMath';
+import { applyMarketCrash, applyEconomicBoom } from '../economyEngine';
 import { applyHappinessChange, applyMentalChange } from '../statEffects';
 import { CURIO_CATALOG, ensurePlayerCurios } from '../curioCatalog';
 import { processApartmentRobbery, processDonations } from '../eventEngine';
@@ -12,41 +12,14 @@ import { processWeekend, generateWeekendChoices, resolveWeekendChoice, removeApp
 import { selectAiWeekendCard } from '../aiEngine';
 import { resetPlayerClock } from '../timeManager';
 import { isBaseVersion } from '../rules';
+import { processSierraBreakage } from '../sierraRules';
+import { getGoalProgress } from '../goalProgress';
 import type { EconomicTurnResult } from './types';
 
 function checkPlayerWinConditions(player: PlayerState, state: GameState, campaign: CampaignBundle): boolean {
-  for (const cond of campaign.config.winConditions) {
-    const target = player.goalAllotment[cond.stat] || 0;
-    let progress = 0;
-    if (cond.stat === 'wealth') {
-      const hasEarnedIncome = player.hasEarnedIncome ?? (state.turn > 1 || !!player.turnFlags?.hasWorked);
-      progress = calcWealthProgress(calcLiquidAssets(player, campaign, state.economicIndex, state.turn, state.economySimulation), hasEarnedIncome);
-    } else if (cond.stat === 'education') {
-      progress = calcEducationProgress(player.degrees.length);
-    } else if (cond.stat === 'career') {
-      const currentJob = player.currentJobId ? campaign.jobs.find(j => j.id === player.currentJobId) : null;
-      progress = calcCareerProgress(player.dependability, player.currentJobId !== null, {
-        job: currentJob,
-        allJobs: campaign.jobs,
-        raisesAtCurrentJob: player.raisesAtCurrentJob,
-        rules: state.rules,
-        statRules: campaign.config.statRules,
-      });
-    } else if (cond.stat === 'happiness') {
-      progress = player.happiness;
-    } else if (cond.stat === 'lifestyle') {
-      progress = player.lifestyle || 0;
-    } else if (cond.stat === 'wellbeing') {
-      progress = calcWellbeingScore(player.physicalCondition ?? 0, player.mentalCondition ?? 0);
-    } else {
-      progress = (player as any)[cond.stat] || 0;
-    }
-
-    if (progress < target) {
-      return false;
-    }
-  }
-  return true;
+  return campaign.config.winConditions.every(({ stat }) =>
+    getGoalProgress(stat, player, state, campaign) >= (player.goalAllotment[stat] || 0)
+  );
 }
 
 function processLotteryDrawing(
@@ -136,7 +109,7 @@ function processApartmentRobberyStep(
       p = robberyResult.updated;
     }
   } else {
-    const robberyResult = processApartmentRobbery(p, rng, state.rules.protectBuiltInAppliances, state.rules, state.turn, robberyStartWeek, replay, campaign.config.statRules);
+    const robberyResult = processApartmentRobbery(p, rng, state.rules.protectBuiltInAppliances, state.rules, state.turn, robberyStartWeek, replay, campaign.config.statRules, false, undefined, campaign.config.eventRules.robberyImmuneItemIds);
     p = robberyResult.updated;
   }
   return { updatedPlayer: p, preRobberyStorage };
@@ -556,6 +529,8 @@ export function processPostHealthMaintenance(
     } else {
       player.turnEvents.push({ key: 'debug.event_cancelled', params: { event: 'Appliance Break', reason: 'Player owns 0 eligible appliances' } });
     }
+  } else if (state.rules.exactSierraRules) {
+    player = processSierraBreakage(player, campaign, state.rules, rng, replay);
   } else if (state.turn >= campaign.config.eventRules.applianceBreakStartWeek) {
     rollRemainingApplianceBreaks(player.inventory.appliances);
   }

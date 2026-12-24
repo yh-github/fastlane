@@ -1,133 +1,75 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
+import '../src/i18n';
 import { AuthenticStreetRobberyModal } from '../src/ui/authentic/AuthenticStreetRobberyModal';
-import { AuthenticLotteryModal } from '../src/ui/authentic/AuthenticLotteryModal';
+import { AuthenticTurnNotices } from '../src/ui/authentic/AuthenticTurnNotices';
+import { createTestPlayer } from '../src/engine/testFactories';
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, options?: any) => {
-      if (key === 'building.bank') return 'First National Bank';
-      if (key === 'lottery.title') return 'Instant Scratchers';
-      if (options?.defaultValue) return options.defaultValue;
-      return key;
-    },
-  }),
-}));
+afterEach(() => vi.useRealTimers());
+
+const willy = () => screen.getByTestId('willy-sprite');
 
 describe('AuthenticStreetRobberyModal (Script 114)', () => {
-  it('plays Wild Willy mugging sequence then transitions to alert dialog', () => {
+  it.each([['bank', '6_0'], ['blacks_market', '7_0']])('Willy holds up the player at %s, runs, and makes the news', (location, aiming) => {
     vi.useFakeTimers();
-
     const onClose = vi.fn();
-    render(
-      <AuthenticStreetRobberyModal
-        lostAmount={250}
-        location="bank"
-        onClose={onClose}
-        isHelpfulUI={true}
-      />
-    );
+    render(<AuthenticStreetRobberyModal location={location} onClose={onClose} />);
 
-    // Initial stage with Willy sprite
-    expect(screen.getByTestId('willy-mugging-stage')).toBeInTheDocument();
-    expect(screen.getByTestId('willy-sprite')).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect(willy()).toHaveAttribute('src', `/assets/authentic/willy/${aiming}.png`);
 
-    // Advance timers through all 20 frames (20 * 80ms = 1600ms)
-    act(() => {
-      vi.advanceTimersByTime(2000);
-    });
-
-    // Alert dialog is displayed
-    expect(screen.getByTestId('willy-alert-dialog')).toBeInTheDocument();
-    expect(screen.getByText(/Street Robbery!/i)).toBeInTheDocument();
-    expect(screen.getByText(/First National Bank/i)).toBeInTheDocument();
-    expect(screen.getByText(/Loss: -\$250/i)).toBeInTheDocument();
-
-    // Click OK / Done button
-    const okBtn = screen.getByTestId('willy-dismiss-btn');
-    fireEvent.click(okBtn);
-    expect(onClose).toHaveBeenCalledTimes(1);
-
-    vi.useRealTimers();
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(screen.queryByTestId('willy-sprite')).toBeNull();
+    expect(screen.getByTestId('authentic-newspaper-modal')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('allows clicking overlay to skip animation directly to alert dialog', () => {
+  it('can be skipped with a click', () => {
     const onClose = vi.fn();
-    render(
-      <AuthenticStreetRobberyModal
-        lostAmount={100}
-        location="bank"
-        onClose={onClose}
-      />
-    );
-
-    const overlay = screen.getByTestId('authentic-street-robbery-modal');
-    expect(screen.getByTestId('willy-mugging-stage')).toBeInTheDocument();
-
-    // Click to skip
-    fireEvent.click(overlay);
-
-    expect(screen.getByTestId('willy-alert-dialog')).toBeInTheDocument();
-    expect(screen.getByText(/Loss: -\$100/i)).toBeInTheDocument();
-
-    // Dismiss with Escape key
-    fireEvent.keyDown(window, { key: 'Escape' });
+    render(<AuthenticStreetRobberyModal location="bank" onClose={onClose} />);
+    fireEvent.click(screen.getByTestId('authentic-street-robbery'));
+    fireEvent.click(screen.getByTestId('authentic-newspaper-modal'));
+    fireEvent.click(screen.getByTestId('newspaper-done-btn'));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('AuthenticLotteryModal (Script 116)', () => {
-  it('renders scratch ticket with 3 boxes and allows scratching each box', () => {
-    const onClose = vi.fn();
+describe('AuthenticTurnNotices (Scripts 111 and 116)', () => {
+  const player = createTestPlayer({ name: 'Pat', currentWage: 7 });
+
+  it('shows one notice at a time', () => {
+    const onComplete = vi.fn();
     render(
-      <AuthenticLotteryModal
-        prizeAmount={500}
-        onClose={onClose}
+      <AuthenticTurnNotices
+        player={player} onComplete={onComplete}
+        events={[{ key: 'events.starvation' }, { key: 'events.marketCrash.wageCut' }]}
       />
     );
+    expect(screen.getByTestId('turn-notice').querySelector('img')).toHaveAttribute('src', '/assets/authentic/notices/starvation.png');
 
-    expect(screen.getByTestId('lottery-ticket')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('turn-events-overlay'));
+    expect(screen.getByTestId('turn-notice')).toHaveTextContent('Pat$7 an hour');
+    expect(onComplete).not.toHaveBeenCalled();
 
-    // 3 boxes
-    const box0 = screen.getByTestId('lottery-box-0');
-    const box1 = screen.getByTestId('lottery-box-1');
-    const box2 = screen.getByTestId('lottery-box-2');
-
-    // Scratch box 0
-    fireEvent.click(box0);
-    expect(screen.getByText('$500')).toBeInTheDocument();
-
-    // Scratch remaining boxes
-    fireEvent.click(box1);
-    fireEvent.click(box2);
-
-    // Winning message displayed
-    expect(screen.getByTestId('lottery-result-text')).toHaveTextContent(/MATCH 3! YOU WON \$500!/i);
-
-    // Click Done button
-    const doneBtn = screen.getByTestId('lottery-done-btn');
-    fireEvent.click(doneBtn);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
-  it('allows Scratch All button to reveal whole ticket at once', () => {
-    const onClose = vi.fn();
-    render(
-      <AuthenticLotteryModal
-        prizeAmount={0}
-        onClose={onClose}
-      />
-    );
+  it('rains money on a lottery winner', () => {
+    render(<AuthenticTurnNotices player={player} onComplete={vi.fn()} events={[{ key: 'events.lottery', params: { amount: 200 } }]} />);
+    expect(screen.getAllByTestId('lottery-bill')).toHaveLength(7);
+    expect(screen.getByTestId('turn-notice')).toHaveTextContent('Pat200');
+  });
 
-    const scratchAllBtn = screen.getByTestId('lottery-scratch-all-btn');
-    fireEvent.click(scratchAllBtn);
+  it('sends an ambulance to the sick', () => {
+    render(<AuthenticTurnNotices player={player} onComplete={vi.fn()} events={[{ key: 'events.doctorVisit', params: { cost: 90 } }]} />);
+    expect(screen.getByTestId('notice-ambulance')).toBeInTheDocument();
+    expect(screen.getByTestId('turn-notice')).toHaveTextContent('$90');
+  });
 
-    // Loss message displayed
-    expect(screen.getByTestId('lottery-result-text')).toHaveTextContent(/NO MATCH!/i);
-
-    // Dismiss with Enter key
-    fireEvent.keyDown(window, { key: 'Enter' });
-    expect(onClose).toHaveBeenCalledTimes(1);
+  it('still tells about events the original did not have', () => {
+    render(<AuthenticTurnNotices player={player} onComplete={vi.fn()} events={[{ key: 'Something new' }]} />);
+    expect(screen.getByTestId('turn-notice')).toHaveTextContent('Something new');
   });
 });

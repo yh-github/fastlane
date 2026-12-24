@@ -6,6 +6,7 @@ import { type GameState, type PlayerState, type StatModification, type PawnedIte
 import { type CampaignBundle } from './dataLoader';
 import { applyMoraleEffect } from './statEffects';
 import { messGrowth, calcMaxMental, calcMaxMess, getRobotVacuumStatus, ROBOT_VACUUM_CLUTTER_THRESHOLD, ROBOT_VACUUM_CLEAN_AMOUNT } from './statMath';
+import { calcExtraCredits } from './educationEngine';
 import { resetPlayerClock } from './timeManager';
 import { Random } from '../utils/rng';
 import { resolveDecision, type ReplayContext } from './replayTypes';
@@ -48,6 +49,8 @@ function resetCommonTurnState(player: PlayerState, state: GameState, campaign: C
     workMistakesThisTurn: 0,
     jobsRejectedThisTurn: [],
     fastFoodMealsThisTurn: 0,
+    // Counted before burglars come, so goods stolen this turn still help until it ends
+    ...(state.rules.exactSierraRules ? { extraCredits: calcExtraCredits(p) } : {}),
     ...(state.rules.enableCaffeineSystem ? { caffeineIntake: 0 } : {}),
     ...(state.rules.clothingDecaysAll === false || (state.rules.clothesSwitching && state.rules.clothesSwitching !== 'autoBest')
       ? { clothesWornThisTurn: [] }
@@ -412,7 +415,10 @@ export function processTurnStart(state: GameState, campaign: CampaignBundle, rep
     nextBusyLocations = { red_pirate: isBusyWeek };
   }
 
-  const previousPlayerWeekends: string[] = [];
+  // Sierra remembers the last weekend shown across weeks, so the first player cannot repeat it either
+  const previousPlayerWeekends: string[] = state.rules.exactSierraRules
+    ? state.players.flatMap(p => (p.weekendResult ? [p.weekendResult.event.key] : []))
+    : [];
   const newPawnShopItemsForSale = [...(state.pawnShopItemsForSale || [])];
 
   // Dispatch to Base vs. Advanced player turn pipeline

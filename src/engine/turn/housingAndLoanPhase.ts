@@ -1,9 +1,10 @@
-import { bestAvailableClothes } from '../clothes';
+import { bestAvailableClothes, resolveWornClothes } from '../clothes';
 import type { PlayerState, GameState } from '../gameState';
 import type { CampaignBundle } from '../dataLoader';
 import { calcEconomyPrice } from '../economyEngine';
 import { applyHappinessChange } from '../statEffects';
 import { calcLandlordStanding, calcAdvancedLoanDeadline } from '../statMath';
+import { expireSierraTickets, extendSierraRent, processSierraLoanWeek } from '../sierraRules';
 
 export function processHousingAndLoanPhase(
   p: PlayerState,
@@ -53,10 +54,11 @@ export function processHousingAndLoanPhase(
       p.rentExtensionActive = false;
       p.turnEvents.push({ key: 'events.rent.extensionExpired' });
     } else {
-      p.rentExtensionsDeniedPermanently = true; 
+      // In the 1990 scripts the landlord loses patience only once wages are garnished
+      if (!state.rules.exactSierraRules) p.rentExtensionsDeniedPermanently = true;
       const debtAmount = p.currentRentPrice;
       p.rentDebt += debtAmount;
-      p.rentPaidUntilWeek = state.turn + 4; 
+      p.rentPaidUntilWeek = state.rules.exactSierraRules ? extendSierraRent(p.rentPaidUntilWeek, state.turn) : state.turn + 4;
       p.turnEvents.push({
         key: 'events.rent.charged',
         params: { amount: debtAmount },
@@ -139,24 +141,22 @@ export function processHousingAndLoanPhase(
     }
   }
 
-  const hasCasual = p.inventory.casualClothesWeeks > 0;
-  const hasDress = p.inventory.dressClothesWeeks > 0;
-  const hasBusiness = p.inventory.businessClothesWeeks > 0;
-  let activeClothes: 'casual' | 'dress' | 'business' | 'none' = (p.inventory.selectedClothes as any) || 'none';
+  const activeClothes = state.rules.autoEquipBestClothes
+    ? bestAvailableClothes(p.inventory)
+    : resolveWornClothes(p.inventory) || 'none';
+  p.inventory.selectedClothes = activeClothes;
 
-  if (state.rules.autoEquipBestClothes) {
-    activeClothes = bestAvailableClothes(p.inventory);
-  } else {
-    if (activeClothes === 'business' && !hasBusiness) activeClothes = hasDress ? 'dress' : (hasCasual ? 'casual' : 'none');
-    if (activeClothes === 'dress' && !hasDress) activeClothes = hasBusiness ? 'business' : (hasCasual ? 'casual' : 'none');
-    if (activeClothes === 'casual' && !hasCasual) activeClothes = hasDress ? 'dress' : (hasBusiness ? 'business' : 'none');
-  }
-  p.inventory.selectedClothes = activeClothes as any;
-
-  if (activeClothes === 'none') {
+  if (state.rules.exactSierraRules) {
+    // Counted with the other signs of poverty: see processSierraDonation
+  } else if (activeClothes === 'none') {
     p.nakedTurns++;
   } else {
     p.nakedTurns = 0;
+  }
+
+  if (state.rules.exactSierraRules) {
+    p.inventory.tickets = expireSierraTickets(p.inventory.tickets);
+    return processSierraLoanWeek(p, state.turn, prevPlayer?.turnFlags?.loanPaidThisTurn ?? false, state.rules, campaign);
   }
 
   // 14. Loan Payments & Warnings

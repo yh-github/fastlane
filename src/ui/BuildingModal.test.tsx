@@ -1197,10 +1197,7 @@ describe('BuildingModal Component', () => {
     expect(unenrolledCard).toBeInTheDocument();
     fireEvent.click(unenrolledCard);
 
-    // Speech bubble displays clerk response with typewriter effect
-    await waitFor(() => {
-      expect(screen.getByText(/You are not enrolled/i)).toBeInTheDocument();
-    }, { timeout: 2500 });
+    expect(screen.getByText(/You are not enrolled/i)).toBeInTheDocument();
 
     // Switch to Class Tree tab ear
     fireEvent.click(screen.getByTestId('tab-ear-tree'));

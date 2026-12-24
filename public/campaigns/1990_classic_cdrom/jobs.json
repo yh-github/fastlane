@@ -65,7 +65,7 @@
     "id": "socket_salesperson",
     "baseWage": 7,
     "requirements": {
-      "experience": 30
+      "experience": 20
     }
   },
   {

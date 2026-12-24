@@ -1,337 +1,42 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { ControllerAction } from '../../../engine/gameController';
-import type { PlayerState, GameRules } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
-import { calcItemPrice } from '../../../engine/economyEngine';
-import { BLACKS_MARKET_ITEMS, BLACKS_MARKET_DIALOGUE, type MarketItemEntry } from './blacksMarketData';
-import { useAuthenticBuilding } from './useAuthenticBuilding';
+import type { PlayerState } from '../../../engine/gameState';
+import { sierraLine, sierraLines } from '../../authentic/sierraText';
+import { AuthenticShop, priceFixedGoods, type ShopLayout } from './AuthenticShop';
+
+/** Script 203, views 803, 353 and 703. */
+const LAYOUT: ShopLayout = {
+  buildingId: 'blacks_market',
+  folder: 'blacks_market',
+  slug: 'blacks-market',
+  itemTestId: 'market-item',
+  greetings: sierraLines('203', 0, 13),
+  thanks: sierraLines('203', 14, 46),
+  notEnoughCash: sierraLine('203', 47),
+  colors: { color: '#404858', shadow: '#a0b0c8' },
+  lineWidth: 106,
+  clerkTop: 0,
+  display: { left: 0, top: 57 },
+};
+
+const GOODS = [
+  { id: 'food_1week', label: 'Food For 1 Week', left: 6, top: 31, hotkey: '1', picture: '1_0' },
+  { id: 'food_2weeks', label: 'Food For 2 Weeks', left: 6, top: 46, hotkey: '2', picture: '1_1' },
+  { id: 'food_4weeks', label: 'Food For 4 Weeks', left: 75, top: 64, hotkey: '3', picture: '1_2' },
+  { id: 'lottery_tickets', label: '10 Lottery Tickets', left: 74, top: 79, hotkey: '4', picture: '1_3' },
+  { id: 'newspaper', label: 'Newspaper', left: 75, top: 94, hotkey: '5', picture: '1_4' },
+];
 
 interface AuthenticBlacksMarketProps {
   player: PlayerState;
-  onAction: (action: ControllerAction) => void;
+  onAction: (action: ControllerAction) => unknown;
   onClose: () => void;
   campaign: CampaignBundle;
   economicIndex: number;
-  rules?: GameRules;
 }
 
-export const AuthenticBlacksMarket: React.FC<AuthenticBlacksMarketProps> = ({
-  player,
-  onAction,
-  onClose,
-  campaign,
-  economicIndex,
-  rules: _rules,
-}) => {
-  const isCdrom = campaign.id === '1990_classic_cdrom';
-  const basePath = '/assets/authentic/buildings/blacks_market';
-
-  const {
-    activeSpeech,
-    talkerCel,
-    talkerFolder,
-    triggerSpeech,
-    addAnimTimer,
-  } = useAuthenticBuilding({
-    isCdrom,
-    greetings: BLACKS_MARKET_DIALOGUE.welcomeGreetings,
-    defaultDurationMs: 3200,
-    greetingDurationMs: 3500,
-  });
-  const [isPunchingCard, setIsPunchingCard] = useState<boolean>(false);
-  const [punchCel, setPunchCel] = useState<number>(0);
-  const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
-
-  const itemsMap = useMemo(() => {
-    const map = new Map<string, { itemDef: any; price: number }>();
-    const bld = campaign.buildings.find(b => b.id === 'blacks_market');
-    for (const mItem of BLACKS_MARKET_ITEMS) {
-      const def = campaign.items.find(i => i.id === mItem.id);
-      if (def) {
-        const invEntry = bld?.inventory?.find(inv => inv.itemId === mItem.id);
-        if (bld?.inventory && !invEntry) continue;
-        const basePrice = invEntry?.priceOverride ?? def.basePrice ?? 0;
-        const price = calcItemPrice({ ...def, basePrice }, economicIndex);
-        map.set(mItem.id, { itemDef: def, price });
-      }
-    }
-    return map;
-  }, [campaign.items, campaign.buildings, economicIndex]);
-
-  const handleBuyItem = (mItem: MarketItemEntry) => {
-    const itemData = itemsMap.get(mItem.id);
-    if (!itemData) return;
-
-    if (player.money < itemData.price) {
-      triggerSpeech(BLACKS_MARKET_DIALOGUE.notEnoughCash, 2800);
-      return;
-    }
-
-    onAction({ type: 'buy', itemId: mItem.id });
-    const banter = BLACKS_MARKET_DIALOGUE.clerkBanter[
-      Math.floor(Math.random() * BLACKS_MARKET_DIALOGUE.clerkBanter.length)
-    ];
-    triggerSpeech(banter, 3200);
-  };
-
-  const playerJobHere = player.currentJobId
-    ? campaign.jobs.find(j => j.id === player.currentJobId && j.locationId === 'blacks_market')
-    : null;
-
-  const handleWorkShift = () => {
-    if (!playerJobHere) return;
-
-    if ((player.hoursRemaining ?? 0) <= 0) {
-      triggerSpeech('You do not have enough time left to work today.', 2800);
-      return;
-    }
-
-    setIsPunchingCard(true);
-    setPunchCel(0);
-
-    addAnimTimer(() => setPunchCel(1), 120);
-    addAnimTimer(() => setPunchCel(2), 240);
-    addAnimTimer(() => setPunchCel(3), 360);
-    addAnimTimer(() => {
-      // Keep punch card in the window after work
-      setPunchCel(3);
-      onAction({ type: 'work', jobId: playerJobHere.id });
-      triggerSpeech('Another hard shift in the checkout lines done!', 3000);
-    }, 550);
-  };
-
-  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
-  useEffect(() => {
-    keyHandlerRef.current = (e: KeyboardEvent) => {
-      const key = e.key.toUpperCase();
-      if (key === 'ESCAPE' || key === 'D') {
-        e.preventDefault();
-        if (key === 'ESCAPE') {
-          e.stopImmediatePropagation();
-        }
-        onClose();
-      } else if (key === 'W' && playerJobHere) {
-        e.preventDefault();
-        handleWorkShift();
-      } else {
-        const item = BLACKS_MARKET_ITEMS.find(it => it.hotkey === key);
-        if (item) {
-          e.preventDefault();
-          handleBuyItem(item);
-        }
-      }
-    };
-  });
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, []);
-
-  return (
-    <div
-      data-testid="authentic-blacks-market"
-      style={{
-        width: '100%',
-        height: '100%',
-        position: 'relative',
-        imageRendering: 'pixelated',
-        userSelect: 'none',
-        overflow: 'visible',
-        backgroundColor: '#000000',
-      }}
-    >
-      <div
-        style={{
-          width: '183px',
-          height: '112px',
-          position: 'absolute',
-          left: '50%',
-          top: '50%',
-          transform: 'translate(-50%, -50%) scale(calc(var(--board-scale, 1) * 3.75))',
-          transformOrigin: 'center center',
-          imageRendering: 'pixelated',
-        }}
-      >
-        {/* Background (view.803) */}
-      <img
-        src={`${basePath}/bg.png`}
-        alt="Black's Market Backdrop"
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          width: '183px',
-          height: '112px',
-          display: 'block',
-          pointerEvents: 'none',
-        }}
-      />
-
-      {/* Talker (view.353 at x=115, y=0) */}
-      <img
-        data-testid="blacks-market-talker"
-        src={`${basePath}/${talkerFolder}/talker_${talkerCel}.png`}
-        alt="Clerk"
-        style={{
-          position: 'absolute',
-          left: '115px',
-          top: '0px',
-          width: '68px',
-          height: '55px',
-          display: 'block',
-          pointerEvents: 'none',
-          zIndex: 3,
-        }}
-      />
-
-      {/* Speech Bubble with pointer tail pointing to clerk's face */}
-      {activeSpeech && (
-        <div
-          data-testid="blacks-market-speech-bubble"
-          style={{
-            position: 'absolute',
-            left: '6px',
-            top: '4px',
-            width: '102px',
-            minHeight: '26px',
-            backgroundColor: '#ffffea',
-            border: '1px solid #000',
-            borderRadius: '2px',
-            padding: '2px 4px',
-            boxSizing: 'border-box',
-            fontFamily: 'monospace, "Courier New"',
-            fontSize: '5px',
-            lineHeight: '7.5px',
-            color: '#000',
-            zIndex: 10,
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-word',
-          }}
-        >
-          {/* Speech bubble tail pointing right towards clerk mouth */}
-          <div
-            data-testid="speech-tail-right"
-            style={{
-              position: 'absolute',
-              right: '-7px',
-              top: '12px',
-              width: 0,
-              height: 0,
-              borderTop: '3.5px solid transparent',
-              borderBottom: '3.5px solid transparent',
-              borderLeft: '7px solid #000',
-            }}
-          >
-            <div
-              style={{
-                position: 'absolute',
-                left: '-7px',
-                top: '-2.5px',
-                width: 0,
-                height: 0,
-                borderTop: '2.5px solid transparent',
-                borderBottom: '2.5px solid transparent',
-                borderLeft: '5.5px solid #ffffea',
-              }}
-            />
-          </div>
-          {activeSpeech}
-        </div>
-      )}
-
-      {/* Market Items List */}
-      {BLACKS_MARKET_ITEMS.map((item) => {
-        const data = itemsMap.get(item.id);
-        if (!data) return null;
-        const isHovered = hoveredItemId === item.id;
-        const canAfford = player.money >= data.price;
-
-        return (
-          <div
-            key={item.id}
-            data-testid={`market-item-${item.id}`}
-            onClick={() => handleBuyItem(item)}
-            onMouseEnter={() => setHoveredItemId(item.id)}
-            onMouseLeave={() => setHoveredItemId(null)}
-            style={{
-              position: 'absolute',
-              left: `${item.left}px`,
-              top: `${item.top}px`,
-              cursor: canAfford ? 'pointer' : 'default',
-              fontFamily: 'monospace, "Courier New"',
-              fontSize: '5px',
-              fontWeight: 'bold',
-              lineHeight: '7px',
-              color: isHovered ? '#ffffff' : canAfford ? '#000000' : '#888888',
-              backgroundColor: isHovered ? '#1e3a8a' : 'transparent',
-              padding: '0 2px',
-              whiteSpace: 'pre',
-              zIndex: 4,
-            }}
-            title={`${item.name} ($${data.price}) - Press ${item.hotkey}`}
-          >
-            {item.name}  ${data.price}
-          </div>
-        );
-      })}
-
-      {/* Work & Done Action Buttons (view.250 at nsTop: 108 sticking 3px out of 112px window) */}
-      {playerJobHere && (
-        <img
-          data-testid="btn-blacks-market-work"
-          src={`${basePath}/buttons/work.png`}
-          alt="Work"
-          onClick={handleWorkShift}
-          style={{
-            position: 'absolute',
-            left: '75px',
-            top: '108px',
-            width: '30px',
-            height: '7px',
-            cursor: 'pointer',
-            zIndex: 10,
-          }}
-          title="Work shift (W)"
-        />
-      )}
-
-      <img
-        data-testid="btn-blacks-market-done"
-        src={`${basePath}/buttons/done.png`}
-        alt="Done"
-        onClick={onClose}
-        style={{
-          position: 'absolute',
-          left: '143px',
-          top: '108px',
-          width: '30px',
-          height: '7px',
-          cursor: 'pointer',
-          zIndex: 10,
-        }}
-        title="Done / Exit (Esc / D)"
-      />
-
-      {/* Time Clock Punch Card Animation */}
-      {isPunchingCard && (
-        <img
-          data-testid="punch-card-anim"
-          src={`/assets/authentic/punch_card/punch_${punchCel}.png`}
-          alt="Punching Card"
-          style={{
-            position: 'absolute',
-            left: '1px',
-            top: '57px',
-            width: '68px',
-            height: '55px',
-            zIndex: 20,
-            pointerEvents: 'none',
-          }}
-        />
-      )}
-      </div>
-    </div>
-  );
-};
+export function AuthenticBlacksMarket({ campaign, economicIndex, ...props }: AuthenticBlacksMarketProps) {
+  const goods = useMemo(() => priceFixedGoods(GOODS, LAYOUT.buildingId, campaign, economicIndex), [campaign, economicIndex]);
+  return <AuthenticShop layout={LAYOUT} goods={goods} campaign={campaign} {...props} />;
+}

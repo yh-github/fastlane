@@ -171,8 +171,8 @@ describe('AuthenticBroker Component', () => {
       quantity: 1,
     });
 
-    const bubble = screen.getByTestId('broker-speech-bubble');
-    expect(bubble).toHaveTextContent('You bought 1 share of T-Bills.');
+    // The original says nothing after a purchase: the holdings change
+    expect(screen.queryByTestId('broker-speech-bubble')).toBeNull();
   });
 
   it('prevents buy action when player does not have enough cash', () => {
@@ -214,7 +214,7 @@ describe('AuthenticBroker Component', () => {
     });
 
     const bubble = screen.getByTestId('broker-speech-bubble');
-    expect(bubble).toHaveTextContent("You sold 1 share of T-Bills. (A $3 Broker's fee is deducted for the sale of each T-Bill.)");
+    expect(bubble).toHaveTextContent(/\$3 Broker's fee is deducted for the sale of each T-Bill/);
   });
 
   it('prevents sell action when player owns 0 shares', () => {

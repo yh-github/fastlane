@@ -87,6 +87,11 @@ The following tests are sensitive to changes in specific areas. Check this table
   - Modal overlay pointer interception (e.g. "Relax Anyway", "Game Over", or event popups) will block clicks and trigger a 30-second timeout.
 - **Triage & Handling**:
   - If you introduce a modal or confirmation prompt during normal turn flow, ensure `gameplayFlows.spec.ts` checks for and dismisses the modal.
+- **Keeping browser tests independent of machine speed**:
+  - The browser asks for reduced motion (`playwright.config.ts`), so windows appear in their final state. Clerks' text appears at once because `typeClerkText` is off by default. An animation that ignores `prefers-reduced-motion` can make a test depend on timing again.
+  - The timeouts in `playwright.config.ts` are ceilings for a busy machine. Do not pass a shorter `{ timeout }` to an assertion.
+  - Wait for a condition (`await expect(...)`), not for a fixed time (`waitForTimeout`), and do not guard a step with `if (await x.isVisible())`: it looks only once, and hides a step that never runs. Shared steps are in `tests/e2e/helpers.ts`.
+  - The clerk's greeting is random, and a long one covers part of a small window. Use `dismissGreeting` before clicking inside the window.
 
 ---
 

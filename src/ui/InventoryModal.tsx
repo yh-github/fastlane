@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { type PlayerState, calcCurioScaledLifestyle, LIFESTYLE_CURIO_MAX_COUNT } from '../engine/gameState';
+import { type EconomySimulationState, type PlayerState, calcCurioScaledLifestyle, LIFESTYLE_CURIO_MAX_COUNT } from '../engine/gameState';
 import type { CampaignBundle } from '../engine/dataLoader';
 import { ensurePlayerCurios, getCurioDef } from '../engine/curioCatalog';
 import { useTranslation } from 'react-i18next';
@@ -17,29 +17,31 @@ interface InventoryModalProps {
   player: PlayerState;
   campaign?: CampaignBundle;
   turn?: number;
+  economicIndex?: number;
+  economySimulation?: EconomySimulationState;
   onAction?: (payload: any) => void;
   onClose: () => void;
   rules?: import('../hooks/useDisplaySettings').ViewRules;
   onOpenGoals?: () => void;
   onOpenDiploma?: (degreeId: string, degreeName: string) => void;
-  onOpenLottery?: (prizeAmount: number) => void;
   onOpenLog?: () => void;
   scrollToSection?: string | null;
 }
 
-export function InventoryModal({ player, campaign, turn, onAction, onClose, rules, onOpenGoals, onOpenDiploma, onOpenLottery, onOpenLog, scrollToSection }: InventoryModalProps) {
+export function InventoryModal({ player, campaign, turn, economicIndex, economySimulation, onAction, onClose, rules, onOpenGoals, onOpenDiploma, onOpenLog, scrollToSection }: InventoryModalProps) {
   if (rules?.guiStyle === 'authentic') {
     return (
       <AuthenticInventoryModal
         player={player}
         campaign={campaign}
         turn={turn}
+        economicIndex={economicIndex}
+        economySimulation={economySimulation}
         onAction={onAction}
         onClose={onClose}
         rules={rules}
         onOpenGoals={onOpenGoals}
         onOpenDiploma={onOpenDiploma}
-        onOpenLottery={onOpenLottery}
         onOpenLog={onOpenLog}
         scrollToSection={scrollToSection}
       />
@@ -56,7 +58,6 @@ export function InventoryModal({ player, campaign, turn, onAction, onClose, rule
       rules={rules}
       onOpenGoals={onOpenGoals}
       onOpenDiploma={onOpenDiploma}
-      onOpenLottery={onOpenLottery}
       onOpenLog={onOpenLog}
       scrollToSection={scrollToSection}
     />

@@ -7,7 +7,12 @@ import type { DebugQueuedEvent } from '../debugEvents';
 export type PawnableItem = OwnedAppliance | { id: string; purchasePrice: number; purchaseSource?: 'socket_city' | 'z_mart' | 'pawnshop'; condition?: 'new' | 'used'; isBook?: boolean; isBroken?: boolean };
 
 /** Names an item the player owns. The engine looks up its value and condition itself. */
-export interface PawnableRef { id: string; isBroken?: boolean }
+export interface PawnableRef {
+  id: string;
+  isBroken?: boolean;
+  /** Tells apart copies bought at different prices. Only selects a copy: the engine never pays by it. */
+  purchasePrice?: number;
+}
 /** Names an item held by the pawn shop. */
 export interface PawnedRef { itemId: string }
 
@@ -27,7 +32,8 @@ export type GameAction =
   | { type: 'move'; nodeId: string; passThrough?: boolean }
   | { type: 'buy_stock'; stockId: string; quantity: number }
   | { type: 'sell_stock'; stockId: string; quantity: number }
-  | { type: 'take_loan' }
+  /** `decline` hears the bank's offer, which takes time, and turns it down. */
+  | { type: 'take_loan'; decline?: boolean }
   | { type: 'pay_loan'; amount?: number }
   | { type: 'resolve_weekend'; cardId: string }
   | { type: 'rent_transaction' }

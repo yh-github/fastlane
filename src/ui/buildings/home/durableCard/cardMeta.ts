@@ -11,6 +11,7 @@ import {
 import type { FastFoodEatMode } from '../../../../engine/actions/types';
 import type { ActionPreview } from '../../../../engine/actionPreview';
 import { calcCaffeineBuffer, hasHighCoffeeIntake, getRobotVacuumStatus } from '../../../../engine/statMath';
+import { calcDurableHappiness, isDurable } from '../../../../engine/shoppingEngine';
 import { MessIcon } from '../../../icons/MessIcon';
 import { DEFAULT_APPLIANCE_SPACE } from '../durableDescriptions';
 
@@ -25,6 +26,12 @@ export interface OnBuyModifier {
 }
 
 export const formatDelta = (val: number) => (val > 0 ? `+${val}` : `${val}`);
+
+/** Happiness an item gives when bought; with a player, only if they don't own one already. */
+function calcBuyHappiness(itemDef?: ItemDef, rules?: GameRules, player?: PlayerState): number {
+  if (!itemDef || rules?.usePhysicalMentalConditions) return 0;
+  return isDurable(itemDef) ? calcDurableHappiness(itemDef, rules, player) : itemDef.happinessBonus;
+}
 
 export function computeOwnershipSummary(params: {
   itemId: string;
@@ -165,6 +172,7 @@ export function buildEffectBadges(params: {
   } = params;
 
   const effectBadges: EffectBadge[] = [];
+  const buyHappiness = calcBuyHappiness(itemDef, rules);
 
   if (itemId === 'refrigerator') {
     effectBadges.push({ label: '🧊 Preserves up to 6 Fresh Food/turn' });
@@ -175,8 +183,8 @@ export function buildEffectBadges(params: {
     } else {
       effectBadges.push({ label: '🧊 Stores up to 12 Food (Needs Refrigerator)' });
     }
-    if (!rules?.usePhysicalMentalConditions && itemDef?.happinessBonus) {
-      effectBadges.push({ label: `🎁 One-time: ${formatDelta(itemDef.happinessBonus)} 😊 on buy`, isOneTime: true });
+    if (buyHappiness) {
+      effectBadges.push({ label: `🎁 One-time: ${formatDelta(buyHappiness)} 😊 on buy`, isOneTime: true });
     }
   } else if (itemId === 'stove') {
     if (rules?.enableCookingSystem) {
@@ -217,13 +225,13 @@ export function buildEffectBadges(params: {
   } else if (itemId === 'computer') {
     effectBadges.push({ label: '🎓 Bonus Study Credit (-1 Lesson)' });
     effectBadges.push({ label: '💻 Freelance Income ($10–$150/turn chance)' });
-    if (!rules?.usePhysicalMentalConditions && itemDef?.happinessBonus) {
-      effectBadges.push({ label: `🎁 One-time: ${formatDelta(itemDef.happinessBonus)} 😊 on buy`, isOneTime: true });
+    if (buyHappiness) {
+      effectBadges.push({ label: `🎁 One-time: ${formatDelta(buyHappiness)} 😊 on buy`, isOneTime: true });
     }
   } else if (itemId === 'hot_tub') {
     effectBadges.push({ label: '🛁 Prevents relaxation collapse' });
-    if (!rules?.usePhysicalMentalConditions && itemDef?.happinessBonus) {
-      effectBadges.push({ label: `🎁 One-time: ${formatDelta(itemDef.happinessBonus)} 😊 on buy`, isOneTime: true });
+    if (buyHappiness) {
+      effectBadges.push({ label: `🎁 One-time: ${formatDelta(buyHappiness)} 😊 on buy`, isOneTime: true });
     }
   }
 
@@ -262,8 +270,7 @@ export function buildEffectBadges(params: {
   }
 
   if (
-    !rules?.usePhysicalMentalConditions &&
-    itemDef?.happinessBonus &&
+    buyHappiness &&
     itemId !== 'freezer' &&
     itemId !== 'stove' &&
     itemId !== 'microwave' &&
@@ -271,7 +278,7 @@ export function buildEffectBadges(params: {
     itemId !== 'hot_tub' &&
     !effectBadges.some(b => b.isOneTime)
   ) {
-    effectBadges.push({ label: `🎁 One-time: ${formatDelta(itemDef.happinessBonus)} 😊 on buy`, isOneTime: true });
+    effectBadges.push({ label: `🎁 One-time: ${formatDelta(buyHappiness)} 😊 on buy`, isOneTime: true });
   }
 
   if (isCoffee) {
@@ -367,8 +374,9 @@ export function buildOnBuyModifiers(params: {
   const suppressPositiveFastFood = isFastFoodCardOptionEnabled && eatMode === 'quick';
 
   if (!hasPreviewStatMods) {
-    if (itemDef?.happinessBonus && !rules?.usePhysicalMentalConditions) {
-      onBuyModifiers.push({ label: `${formatDelta(itemDef.happinessBonus)} on buy`, icon: '😊' });
+    const buyHappiness = calcBuyHappiness(itemDef, rules, player);
+    if (buyHappiness) {
+      onBuyModifiers.push({ label: `${formatDelta(buyHappiness)} on buy`, icon: '😊' });
     }
 
     if (isLottery && rules?.usePhysicalMentalConditions) {

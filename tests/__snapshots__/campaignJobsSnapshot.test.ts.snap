@@ -151,7 +151,7 @@ exports[`Campaign Jobs Stability Snapshots > matches snapshot for 1990_classic_c
     "requirements": {
       "degrees": [],
       "dependability": 30,
-      "experience": 30,
+      "experience": 20,
       "uniform": "dress",
     },
     "title": "Salesperson",
@@ -747,7 +747,7 @@ exports[`Campaign Jobs Stability Snapshots > matches snapshot for advanced jobs 
     "requirements": {
       "degrees": [],
       "dependability": 30,
-      "experience": 30,
+      "experience": 20,
       "uniform": "dress",
     },
     "tags": [
@@ -1470,7 +1470,7 @@ exports[`Campaign Jobs Stability Snapshots > matches snapshot for qol_improved j
     "requirements": {
       "degrees": [],
       "dependability": 30,
-      "experience": 30,
+      "experience": 20,
       "uniform": "dress",
     },
     "title": "Salesperson",

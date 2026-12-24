@@ -389,6 +389,8 @@ export function calcCareerProgress(
     const score = cap * (baseShare + (1 - baseShare) * perfRatio);
     return Math.min(cap, Math.floor(score));
   }
+  // Script 108 moves in steps of ten: `(dependability / 8) * 10` in whole numbers.
+  if (options?.rules?.exactSierraRules) return Math.min(100, Math.floor(dependability / 8) * 10);
   return Math.min(100, Math.floor(1.25 * dependability));
 }
 

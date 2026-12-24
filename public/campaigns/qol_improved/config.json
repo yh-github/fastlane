@@ -2,7 +2,7 @@
   "versionClass": "base",
   "name": "The Fast Lane — Improved Version (QoL)",
   "version": "2.0.0",
-  "description": "An improved experience with helpful UI, strict eviction turned on, and other modern quality of life changes.",
+  "description": "The CD-ROM version with a helpful UI, bugs of the original fixed, and other modern quality of life changes.",
   "supportedGuiStyles": ["generated", "authentic"],
   "baseCampaign": "1990_classic_cdrom",
 
@@ -20,6 +20,7 @@
     "preventPawnArbitrage": true,
     "predictiveNewspaperStockTips": true,
     "reenterCurrentLocationCost": false,
-    "economicUpsideBonus": true
+    "economicUpsideBonus": true,
+    "fixSierraBugs": true
   }
 }
