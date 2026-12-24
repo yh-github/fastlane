@@ -224,12 +224,12 @@ export function JobBoard({ player, onAction, availableJobs, buildings, economicI
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '6px' }}>
                   <strong>{t(`job.${job.id}`, { defaultValue: job.title })}</strong>
-                  <span style={{ color: '#2ecc71', fontWeight: 'bold' }}>${offeredWage}/hr</span>
+                  <span style={{ color: '#2ecc71', fontWeight: 'bold' }}>{t('jobBoard.wage', { wage: offeredWage, defaultValue: `$${offeredWage}/hr` })}</span>
                 </div>
                 {rules?.helpfulUI && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: '#888', marginBottom: '6px' }}>
                     <span>
-                      {t('jobBoard.base')}: ${job.baseWage}/hr
+                      {t('jobBoard.base')}: {t('jobBoard.wage', { wage: job.baseWage, defaultValue: `$${job.baseWage}/hr` })}
                       {rules?.tieredCareerGoal && (
                         <span
                           style={{ marginLeft: '6px', color: '#93c5fd', fontWeight: 'bold' }}
@@ -237,7 +237,11 @@ export function JobBoard({ player, onAction, availableJobs, buildings, economicI
                             defaultValue: 'Maximum Career Goal points achievable in this job tier',
                           })}
                         >
-                          · 💼 T{getJobCareerTier(job, availableJobs)} (Max {getJobCareerCap(job, availableJobs, campaign?.config?.statRules)})
+                          · 💼 {t('jobBoard.careerTier', {
+                            tier: getJobCareerTier(job, availableJobs),
+                            max: getJobCareerCap(job, availableJobs, campaign?.config?.statRules),
+                            defaultValue: `T${getJobCareerTier(job, availableJobs)} (Max ${getJobCareerCap(job, availableJobs, campaign?.config?.statRules)})`
+                          })}
                         </span>
                       )}
                     </span>

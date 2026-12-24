@@ -82,6 +82,9 @@ export const WeekendCardView = React.forwardRef<HTMLDivElement, WeekendCardViewP
     return `$${card.costMin} – $${card.costMax}`;
   };
 
+  /** Goes through the translation so the signs end up on the right side of the numbers. */
+  const showNumbers = (text: string) => t('weekendCard.numbers', { text, defaultValue: text });
+
   const formatBonusText = () => {
     if (card.type === 'ticket_resale') {
       return t('weekendCard.resaleCash', { amount: card.resalePayout || 0, defaultValue: `+$${card.resalePayout || 0} Cash` });
@@ -90,32 +93,32 @@ export const WeekendCardView = React.forwardRef<HTMLDivElement, WeekendCardViewP
       const bonusStr = card.potentialBonusMin === card.potentialBonusMax
         ? `+${card.potentialBonusMin}`
         : `+${card.potentialBonusMin}..+${card.potentialBonusMax}`;
-      return `${bonusStr} 🧠`;
+      return showNumbers(`${bonusStr} 🧠`);
     }
     if (card.type === 'clean') {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+        <span dir="ltr" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
           -8..-12 <MessIcon />, -1 💪
         </span>
       );
     }
     if (card.type === 'rest') {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+        <span dir="ltr" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
           +2 🧠, +1 💪, +2 <MessIcon />
         </span>
       );
     }
     if (card.type === 'walk') {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+        <span dir="ltr" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
           +2 💪, +2 <MessIcon />
         </span>
       );
     }
     if (card.type === 'chat') {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+        <span dir="ltr" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
           +2 👥, +2 <MessIcon />
         </span>
       );
@@ -142,7 +145,7 @@ export const WeekendCardView = React.forwardRef<HTMLDivElement, WeekendCardViewP
         ? `+${card.potentialSecondaryBonusMin}..+${card.potentialSecondaryBonusMax}`
         : `+${card.potentialSecondaryBonusMin}`;
       const countNote = card.ticketCount && card.ticketCount > 1 ? ` ${t('weekendCard.tickets', { amount: card.ticketCount, defaultValue: `(${card.ticketCount} Tickets)` })}` : '';
-      return `${p1} 🧠, ${p2} 👥${countNote}`;
+      return showNumbers(`${p1} 🧠, ${p2} 👥${countNote}`);
     }
     if (!card.targetStat || card.potentialBonusMax === 0) {
       return t('weekendScreen.noBonusStat', { defaultValue: 'No extra bonus' });
@@ -152,7 +155,7 @@ export const WeekendCardView = React.forwardRef<HTMLDivElement, WeekendCardViewP
     const bonusStr = card.potentialBonusMin === card.potentialBonusMax
       ? `+${card.potentialBonusMin}`
       : `+${card.potentialBonusMin}..+${card.potentialBonusMax}`;
-    return `${bonusStr} ${statIcon} (${statLabel})`;
+    return showNumbers(`${bonusStr} ${statIcon} (${statLabel})`);
   };
 
   return (

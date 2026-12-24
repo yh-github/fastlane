@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 export interface MessIconProps {
   size?: number | string;
@@ -11,8 +12,10 @@ export const MessIcon: React.FC<MessIconProps> = ({
   size = '1.15em',
   style,
   className,
-  title = 'Mess'
+  title: givenTitle
 }) => {
+  const { t } = useTranslation();
+  const title = givenTitle ?? t('stats.mess', { defaultValue: 'Mess' });
   const dimension = typeof size === 'number' ? `${size}px` : size;
 
   return (

@@ -100,7 +100,7 @@ export function SettingsModal({ gameState, displaySettings, onChangeDisplay, onA
           data-testid="settings-modal-content"
           style={{ display: 'flex', flexDirection: 'column' }}
         >
-          <button className="building-modal__close settings-modal__close" onClick={onClose} aria-label="Close">×</button>
+          <button className="building-modal__close settings-modal__close" onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })}>×</button>
           <button 
             type="button"
             className="settings-modal__fullscreen-btn"
@@ -308,7 +308,7 @@ export function SettingsModal({ gameState, displaySettings, onChangeDisplay, onA
           <div className="settings-modal-footer">
             {replayData && (
               <button className="action-panel__btn" onClick={handleExportReplay}>
-                Export Replay
+                {t('autoSave.exportReplay', { defaultValue: 'Export Replay' })}
               </button>
             )}
             <button className="action-panel__btn" data-testid="btn-export-save" onClick={handleExportSave}>

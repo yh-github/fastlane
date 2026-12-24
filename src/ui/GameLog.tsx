@@ -58,7 +58,7 @@ export const GameLog: React.FC<GameLogProps> = ({
       <div className="game-log">
         {filteredEntries.length === 0 ? (
           <div className="game-log__entry" style={{ fontStyle: 'italic', color: '#888' }}>
-            No log entries found for this filter.
+            {t('gameLog.empty', { defaultValue: 'No log entries found for this filter.' })}
           </div>
         ) : (
           filteredEntries.slice().reverse().map((e, i) => {
@@ -70,7 +70,7 @@ export const GameLog: React.FC<GameLogProps> = ({
 
             return (
               <div key={`${e.week}-${i}`} className="game-log__entry" style={playerColor ? { color: playerColor } : undefined}>
-                <span>[Week {e.week}]</span>{playerName && <span className="game-log__player"> {playerName}:</span>} {msg}{diff}
+                <span>[{t('gameLog.week', { week: e.week, defaultValue: `Week ${e.week}` })}]</span>{playerName && <span className="game-log__player"> {playerName}:</span>} {msg}{diff}
               </div>
             );
           })

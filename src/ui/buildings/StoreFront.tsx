@@ -117,6 +117,11 @@ export function StoreFront({ player, onAction, availableItems, economicIndex = 0
 
           let canBuy = true;
           let blockedTooltip: string | undefined;
+          const freeSpace = Math.max(0, maxSpace - currentSpace);
+          const explainNoSpace = () => t('pawnShop.notEnoughSpace', {
+            space: itemSpace, free: freeSpace, defaultValue: `Not enough space (Requires ${itemSpace} space, you have ${freeSpace} free)`
+          });
+          const explainNoTime = () => t('storeFront.noTimeForMeal', { defaultValue: 'Not enough time (Costs 1 hour for 2nd+ fast food meal)' });
 
           if (campaign) {
             const previewEatMode = supportsFastFoodCards(item, rules) ? 'quick' : undefined;
@@ -128,9 +133,9 @@ export function StoreFront({ player, onAction, availableItems, economicIndex = 0
             canBuy = preview.feasible;
             if (!canBuy && preview.blockedReason) {
               if (preview.blockedReason.key === 'action.error.notEnoughSpace') {
-                blockedTooltip = `Not enough space (Requires ${itemSpace} space, you have ${Math.max(0, maxSpace - currentSpace)} free)`;
+                blockedTooltip = explainNoSpace();
               } else if (preview.blockedReason.key === 'action.error.notEnoughTimeBuy') {
-                blockedTooltip = 'Not enough time (Costs 1 hour for 2nd+ fast food meal)';
+                blockedTooltip = explainNoTime();
               } else {
                 blockedTooltip = t(preview.blockedReason.key, {
                   ...preview.blockedReason.params,
@@ -145,7 +150,8 @@ export function StoreFront({ player, onAction, availableItems, economicIndex = 0
             const isSecondFastFood = !supportsFastFoodCards(item, rules) && isFastFood && givesSocial && fastFoodMealsCount >= 1;
             const hasTime = !isSecondFastFood || (player.hoursRemaining ?? 0) >= 1;
             canBuy = canAfford && (!rules?.helpfulUI || hasSpace) && hasTime;
-            blockedTooltip = !hasTime ? 'Not enough time (Costs 1 hour for 2nd+ fast food meal)' : (!hasSpace ? `Not enough space (Requires ${itemSpace} space, you have ${Math.max(0, maxSpace - currentSpace)} free)` : undefined);
+            if (!hasTime) blockedTooltip = explainNoTime();
+            else if (!hasSpace) blockedTooltip = explainNoSpace();
           }
 
           const isCoffeeItem = Boolean(
@@ -198,7 +204,7 @@ export function StoreFront({ player, onAction, availableItems, economicIndex = 0
                 {rules?.showItemImages && (
                   <img 
                     src={getItemImagePath(item.id)} 
-                    alt={item.name} 
+                    alt={getItemDisplayName(item.id, item, t, !!rules?.usePhysicalMentalConditions, !!rules?.advancedStores)}
                     style={{ width: '28px', height: '28px', objectFit: 'contain', flexShrink: 0 }}
                     onError={(e) => { 
                       const target = e.target as HTMLElement;
@@ -228,7 +234,10 @@ export function StoreFront({ player, onAction, availableItems, economicIndex = 0
                       <span style={{ color: '#4caf50', fontWeight: 'bold' }}>✓ {ownedCount > 1 ? `(${ownedCount})` : ''}</span>
                     )}
                     {rules?.helpfulUI && item.category === 'clothes' && (
-                      <span style={{ color: '#c084fc', fontWeight: '500' }}>👔 {item.weeks ?? (item.id === 'business_suit' ? 12 : 8)}w</span>
+                      <span style={{ color: '#c084fc', fontWeight: '500' }}>👔 {t('storeFront.clothesWeeks', {
+                        weeks: item.weeks ?? (item.id === 'business_suit' ? 12 : 8),
+                        defaultValue: `${item.weeks ?? (item.id === 'business_suit' ? 12 : 8)}w`
+                      })}</span>
                     )}
                     {rules?.spaceCapping && itemSpace > 0 && (
                       <span style={{ color: !hasSpace ? '#e74c3c' : '#00e5ff' }}>📦 {itemSpace}</span>

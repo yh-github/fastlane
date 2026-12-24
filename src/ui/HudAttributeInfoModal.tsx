@@ -143,7 +143,7 @@ export const HudAttributeInfoModal: React.FC<HudAttributeInfoModalProps> = ({
             className="hud-info-close-btn"
             data-testid="hud-info-close"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('common.close', { defaultValue: 'Close' })}
             style={{
               background: 'none',
               border: 'none',

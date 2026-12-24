@@ -11,7 +11,9 @@ import {
   calcRaiseThreshold
 } from '../engine/statMath';
 import { getClothesSwitchingRule } from '../engine/rules';
+import { translateEngineText } from '../locales/engineText';
 import { AuthenticInventoryModal } from './authentic/AuthenticInventoryModal';
+import { scopedTranslate } from './scopedTranslate';
 
 interface InventoryModalProps {
   player: PlayerState;
@@ -105,9 +107,19 @@ function ModernInventoryModal({ player, campaign, turn, onAction, onClose, rules
   const raiseThreshold = currentJob ? calcRaiseThreshold(jobReqDep, player.raisesAtCurrentJob || 0, player.innovationCount || 0) : null;
 
   const isCurved = rules?.authenticCurvedPaths !== false;
+  const say = scopedTranslate(t, 'statusModal');
+  const innovations = player.innovationCount || 0;
+  const nextRentWeek = Math.max(turn || 1, player.rentPaidUntilWeek - 1);
+  const describeSpace = (space: number) => t('common.spaceUnits', { space, defaultValue: `${space} space` });
+  const describeJob = () => {
+    if (!currentJob) return say('unemployed', 'Unemployed');
+    const jobTitle = t(`job.${currentJob.id}`, { defaultValue: currentJob.title });
+    const place = t(`building.${currentJob.locationId}`, { defaultValue: currentJob.locationId });
+    return say('jobLine', `${jobTitle} at ${place} ($${player.currentWage}/hr)`, { jobTitle, place, wage: player.currentWage });
+  };
 
   return (
-    <div 
+    <div
       className={`building-modal ${isCurved ? 'building-modal--curved' : 'building-modal--schematic'}`}
       style={{ zIndex: 75, display: 'flex', flexDirection: 'column' }}
       data-testid="inventory-modal"
@@ -115,7 +127,7 @@ function ModernInventoryModal({ player, campaign, turn, onAction, onClose, rules
       <button 
         className="building-modal__close"
         onClick={onClose}
-        aria-label="Close"
+        aria-label={t('common.close', { defaultValue: 'Close' })}
         data-testid="status-modal-close"
       >
         &times;
@@ -134,13 +146,25 @@ function ModernInventoryModal({ player, campaign, turn, onAction, onClose, rules
       >
 
         <div style={{ marginBottom: '20px' }}>
-          <h3 style={{ color: '#f39c12', marginBottom: '5px' }}>Overview</h3>
+          <h3 style={{ color: '#f39c12', marginBottom: '5px' }}>{say('overview', 'Overview')}</h3>
           <ul style={{ margin: 0, paddingInlineStart: '20px' }}>
-            <li><strong>Job:</strong> {currentJob ? `${currentJob.title} at ${t(`building.${currentJob.locationId}`, { defaultValue: currentJob.locationId })}` : 'Unemployed'} {currentJob ? `($${player.currentWage}/hr)` : ''}{(player.innovationCount || 0) > 0 ? ` | 💡 ${player.innovationCount} ${player.innovationCount === 1 ? 'Innovation' : 'Innovations'}` : ''}</li>
-            <li><strong>Finances:</strong> Cash: ${player.money} | Savings: ${player.bankSavings} | T-Bills: {inventory.stocks.tBills} | Stocks: {totalStocks} shares</li>
-            <li><strong>Debt:</strong> Loans: ${player.loanDebt} | Rent Arrears: ${player.rentDebt}</li>
-            <li><strong>Housing:</strong> {currentHousing ? t(`building.${currentHousing.id}`, { defaultValue: currentHousing.name }) : 'Homeless'} | Rent Paid Until Week {player.rentPaidUntilWeek} (Next due: Week {Math.max(turn || 1, player.rentPaidUntilWeek - 1)})</li>
-            {rules?.trackMess && <li><strong>Mess Level:</strong> {player.mess || 0} / 20</li>}
+            <li><strong>{say('job', 'Job:')}</strong> {describeJob()}{innovations > 0 ? ` | 💡 ${innovations === 1
+              ? say('oneInnovation', '1 Innovation')
+              : say('innovationCount', `${innovations} Innovations`, { amount: innovations })}` : ''}</li>
+            <li><strong>{say('finances', 'Finances:')}</strong> {say(
+              'financesLine',
+              `Cash: $${player.money} | Savings: $${player.bankSavings} | T-Bills: ${inventory.stocks.tBills} | Stocks: ${totalStocks} shares`,
+              { cash: player.money, savings: player.bankSavings, tBills: inventory.stocks.tBills, shares: totalStocks }
+            )}</li>
+            <li><strong>{say('debt', 'Debt:')}</strong> {say(
+              'debtLine', `Loans: $${player.loanDebt} | Rent Arrears: $${player.rentDebt}`, { loans: player.loanDebt, rent: player.rentDebt }
+            )}</li>
+            <li><strong>{say('housing', 'Housing:')}</strong> {currentHousing
+              ? t(`housing.${currentHousing.id}`, { defaultValue: currentHousing.name })
+              : say('homeless', 'Homeless')} | {say(
+              'rentLine', `Rent Paid Until Week ${player.rentPaidUntilWeek} (Next due: Week ${nextRentWeek})`, { paid: player.rentPaidUntilWeek, next: nextRentWeek }
+            )}</li>
+            {rules?.trackMess && <li><strong>{say('mess', 'Mess Level:')}</strong> {player.mess || 0} / 20</li>}
           </ul>
         </div>
 
@@ -155,27 +179,31 @@ function ModernInventoryModal({ player, campaign, turn, onAction, onClose, rules
                   {(() => {
                     const isProtectedHousing = player.currentHousingId === 'security' || player.currentHousingId === 'security_apartments' || player.currentHousingId === 'penthouse';
                     if (isProtectedHousing) {
-                      return '🛡️ 0.0% (Protected by Security Housing)';
+                      return say('robberyProtected', '🛡️ 0.0% (Protected by Security Housing)');
                     }
                     const willyStartWeek = campaign?.config?.eventRules?.willyRobberyStartWeek ?? 4;
                     const isInactive = (turn || 1) < willyStartWeek;
-                    const inactivityNote = isInactive ? ` [Inactive until Week ${willyStartWeek}, currently 0.0%]` : '';
+                    const inactivityNote = isInactive
+                      ? ` ${say('robberyInactive', `[Inactive until Week ${willyStartWeek}, currently 0.0%]`, { week: willyStartWeek })}`
+                      : '';
 
                     if (rules?.useHomeTimeRobbery) {
                       const history = [...(player.homeTimeHistory || []), player.homeTimeThisTurn || 0];
                       const meanHome = history.length > 0 ? (history.reduce((a, b) => a + b, 0) / history.length) : 0;
                       const theoretical = (1 / (11 + meanHome)) * 100;
-                      return `📐 Formula: 1 / (11 + ${meanHome.toFixed(1)}h avg home time) = ${theoretical.toFixed(1)}%${inactivityNote}`;
+                      const values = { hours: meanHome.toFixed(1), percent: theoretical.toFixed(1) };
+                      return say('robberyByHomeTime', `📐 Formula: 1 / (11 + ${values.hours}h avg home time) = ${values.percent}%`, values) + inactivityNote;
                     } else {
                       const relax = player.relaxation || 0;
                       const theoretical = (1 / (relax + 1)) * 100;
-                      return `📐 Formula: 1 / (Relaxation [${relax}] + 1) = ${theoretical.toFixed(1)}%${inactivityNote}`;
+                      const values = { relaxation: relax, percent: theoretical.toFixed(1) };
+                      return say('robberyByRelaxation', `📐 Formula: 1 / (Relaxation [${relax}] + 1) = ${values.percent}%`, values) + inactivityNote;
                     }
                   })()}
                 </div>
               </li>
-              <li><strong>{t('statusModal.dependabilityCap', 'Dependability Cap:')}</strong> {player.dependability} / {maxDep} (Current / Max Cap)</li>
-              <li><strong>{t('statusModal.experienceCap', 'Experience Cap:')}</strong> {player.experience} / {maxExp} (Current / Max Cap)</li>
+              <li><strong>{t('statusModal.dependabilityCap', 'Dependability Cap:')}</strong> {player.dependability} / {maxDep} {say('currentAndCap', '(Current / Max Cap)')}</li>
+              <li><strong>{t('statusModal.experienceCap', 'Experience Cap:')}</strong> {player.experience} / {maxExp} {say('currentAndCap', '(Current / Max Cap)')}</li>
               <li><strong>{t('statusModal.nextRaiseReq', 'Dependability for Next Raise:')}</strong> {raiseThreshold !== null ? `${player.dependability} / ${raiseThreshold}` : t('statusModal.notEmployed', 'N/A (Unemployed)')}</li>
               {(player.innovationCount || 0) > 0 && (
                 <li><strong>{t('statusModal.innovations', 'Workplace Innovations:')}</strong> 💡 {player.innovationCount}</li>
@@ -186,7 +214,7 @@ function ModernInventoryModal({ player, campaign, turn, onAction, onClose, rules
 
         {(player.turnFlags.freeNewspaper || player.turnFlags.readNewspaper) && player.newspaperHeadline && (
           <div style={{ marginBottom: '20px' }}>
-            <h3 style={{ color: '#f39c12', marginBottom: '5px' }}>Newspaper Headline</h3>
+            <h3 style={{ color: '#f39c12', marginBottom: '5px' }}>{say('headline', 'Newspaper Headline')}</h3>
             <p style={{ margin: 0, fontStyle: 'italic', paddingInlineStart: '20px' }}>
               {t(player.newspaperHeadline.key, player.newspaperHeadline.params as any) as string}
             </p>
@@ -195,7 +223,7 @@ function ModernInventoryModal({ player, campaign, turn, onAction, onClose, rules
 
         {player.turnEvents && player.turnEvents.length > 0 && (
           <div style={{ marginBottom: '20px' }}>
-            <h3 style={{ color: '#f39c12', marginBottom: '5px' }}>Notices (This Turn)</h3>
+            <h3 style={{ color: '#f39c12', marginBottom: '5px' }}>{say('notices', 'Notices (This Turn)')}</h3>
             <ul style={{ margin: 0, paddingInlineStart: '20px' }}>
               {player.turnEvents.map((evt, i) => (
                 <li key={i}>{t(evt.key, evt.params as any) as string}</li>
@@ -406,7 +434,7 @@ function ModernInventoryModal({ player, campaign, turn, onAction, onClose, rules
                 {t('inventoryModal.curiosAndParts', 'Curios & Spare Parts')}
                 {showCurioLifestyle && (
                   <span style={{ fontSize: '0.78rem', color: '#fef08a', fontWeight: 'normal', marginInlineStart: '8px' }}>
-                    (+{curioLifestyle} Lifestyle, up to {LIFESTYLE_CURIO_MAX_COUNT})
+                    {say('curioLifestyle', `(+${curioLifestyle} Lifestyle, up to ${LIFESTYLE_CURIO_MAX_COUNT})`, { lifestyle: curioLifestyle, max: LIFESTYLE_CURIO_MAX_COUNT })}
                   </span>
                 )}
               </h3>
@@ -419,7 +447,7 @@ function ModernInventoryModal({ player, campaign, turn, onAction, onClose, rules
                 <ul style={{ margin: 0, paddingInlineStart: '20px' }}>
                   {curioDisplayList.length > 0 && (
                     <li style={{ marginBottom: '6px' }}>
-                      🏺 {t('inventoryModal.curios', 'Curios on Display')}: {curiosOnDisplay} ({curiosOnDisplay * 2} space)
+                      🏺 {t('inventoryModal.curios', 'Curios on Display')}: {curiosOnDisplay} ({describeSpace(curiosOnDisplay * 2)})
                       <ul style={{ marginTop: '4px', paddingInlineStart: '16px', listStyle: 'none' }}>
                         {curioDisplayList.map((c: any) => {
                           const def = getCurioDef(c.catalogId);
@@ -441,16 +469,16 @@ function ModernInventoryModal({ player, campaign, turn, onAction, onClose, rules
                               <div style={{ minWidth: 0 }}>
                                 <div>
                                   <span style={{ marginInlineEnd: '6px' }}>{icon}</span>
-                                  <strong>{c.name}</strong>
+                                  <strong>{translateEngineText(t, c.name)}</strong>
                                   {c.acquiredWeek && (
                                     <span style={{ fontSize: '11px', color: '#94a3b8', marginInlineStart: '6px' }}>
-                                      (Wk {c.acquiredWeek})
+                                      ({say('week', `Wk ${c.acquiredWeek}`, { week: c.acquiredWeek })})
                                     </span>
                                   )}
                                 </div>
                                 {flavor && (
                                   <div style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>
-                                    {flavor}
+                                    {translateEngineText(t, flavor)}
                                   </div>
                                 )}
                               </div>
@@ -484,7 +512,7 @@ function ModernInventoryModal({ player, campaign, turn, onAction, onClose, rules
                     <li data-testid="status-curio-uninspected" style={{ marginBottom: '6px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                         <span>
-                          📦 {t('inventoryModal.uninspectedCurios', 'Uninspected Curios (Pending Weekend Appraisal)')}: {uninspectedCount} ({uninspectedCount * 2} space)
+                          📦 {t('inventoryModal.uninspectedCurios', 'Uninspected Curios (Pending Weekend Appraisal)')}: {uninspectedCount} ({describeSpace(uninspectedCount * 2)})
                         </span>
                         {onAction && (
                           <button
@@ -510,7 +538,7 @@ function ModernInventoryModal({ player, campaign, turn, onAction, onClose, rules
                     </li>
                   )}
                   {sparePartsCount > 0 && (
-                    <li>⚙️ {t('inventoryModal.spareParts', 'Spare Parts (+30% DIY Repair)')}: {sparePartsCount} ({sparePartsCount * 2} space)</li>
+                    <li>⚙️ {t('inventoryModal.spareParts', 'Spare Parts (+30% DIY Repair)')}: {sparePartsCount} ({describeSpace(sparePartsCount * 2)})</li>
                   )}
                 </ul>
               )}

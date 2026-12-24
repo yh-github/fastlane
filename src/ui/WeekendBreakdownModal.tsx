@@ -72,7 +72,7 @@ export const WeekendBreakdownModal: React.FC<WeekendBreakdownModalProps> = ({
               padding: '4px 8px',
               borderRadius: '4px'
             }}
-            aria-label="Close"
+            aria-label={t('common.close', { defaultValue: 'Close' })}
           >
             ✕
           </button>

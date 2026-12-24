@@ -406,7 +406,7 @@ export function BuildingModal({
               }}
             >
               <span style={{ fontSize: '14px' }}>🏴‍☠️</span>
-              <span>ALL HANDS ON DECK! Mandatory rush shift required (+bonus Dep & wage).</span>
+              <span>{t('buildingModal.rushNotice', { defaultValue: 'ALL HANDS ON DECK! Mandatory rush shift required (+bonus Dep & wage).' })}</span>
             </div>
           )}
           {building.id === 'red_pirate' && rules?.enableArcade && (
@@ -648,7 +648,7 @@ export function BuildingModal({
                     <span style={{ fontSize: '0.95rem' }}>💼</span>
                     <span>{t('workStation.workBtnShort', { defaultValue: 'WORK' })}</span>
                     {building.id === 'red_pirate' && rules?.enableBusyWeeks && busyLocations?.['red_pirate'] && (
-                      <span style={{ fontSize: '0.68rem', background: '#ef4444', color: '#fff', borderRadius: '4px', padding: '1px 4px', fontWeight: 'bold' }}>🏴‍☠️ RUSH</span>
+                      <span style={{ fontSize: '0.68rem', background: '#ef4444', color: '#fff', borderRadius: '4px', padding: '1px 4px', fontWeight: 'bold' }}>🏴‍☠️ {t('buildingModal.rush', { defaultValue: 'RUSH' })}</span>
                     )}
                   </span>
                 </button>
@@ -707,7 +707,9 @@ export function BuildingModal({
                   onClick={() => handleActionIntercept({ type: 'work', jobId: playerJobHere.id })}
                   disabled={isWorkDisabled}
                   title={rules?.helpfulUI
-                    ? `Work (${formatHours(shiftCost)}h, +$${wageEarned})`
+                    ? t('buildingModal.workTooltip', {
+                      hours: formatHours(shiftCost), wage: wageEarned, defaultValue: `Work (${formatHours(shiftCost)}h, +$${wageEarned})`
+                    })
                     : undefined}
                   style={{
                     background: isWorkDisabled ? '#333' : 'linear-gradient(180deg, #0284c7 0%, #0369a1 100%)',

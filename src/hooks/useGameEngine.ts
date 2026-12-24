@@ -53,7 +53,7 @@ export function useGameEngine(
   const [logs, setLogs] = useState<LogEntry[]>(() =>
     initialLogs && initialLogs.length > 0
       ? initialLogs
-      : [{ week: initialGameState.turn, event: { key: 'Game started. Good luck!' } }]
+      : [{ week: initialGameState.turn, event: { key: 'log.gameStarted' } }]
   );
   const [activePlayerIndex, _setActivePlayerIndex] = useState(initialActivePlayerIndex ?? 0);
   const activePlayerIndexRef = useRef(activePlayerIndex);

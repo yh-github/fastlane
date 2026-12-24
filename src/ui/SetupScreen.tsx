@@ -25,7 +25,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ winConditions, onConfi
 
   const [players, setPlayers] = useState<PlayerConfig[]>([
     {
-      name: 'Player 1',
+      name: t('setupScreen.playerNumber', { number: 1, defaultValue: 'Player 1' }),
       isAi: false,
       goals: generateDefaultGoals(),
       characterIndex: 0,
@@ -53,7 +53,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ winConditions, onConfi
     setPlayers([
       ...players,
       {
-        name: `Player ${players.length + 1}`,
+        name: t('setupScreen.playerNumber', { number: players.length + 1, defaultValue: `Player ${players.length + 1}` }),
         isAi: false,
         goals: generateDefaultGoals(),
         characterIndex: players.length % CHARACTERS.length,

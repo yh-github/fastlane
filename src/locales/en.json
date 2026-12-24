@@ -82,7 +82,9 @@
     "dietUnfedDesc": "Prepare food at home or eat out before relaxing."
   },
   "log": {
-    "robbery": "Wild Willy robbed you on the street!"
+    "robbery": "Wild Willy robbed you on the street!",
+    "gameStarted": "Game started. Good luck!",
+    "outOfTime": "{{name}} is out of time for this week."
   },
   "action": {
     "socialize": "Hosted {{guests}} guest(s) at home (+{{reward}} Social).",

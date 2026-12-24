@@ -171,7 +171,7 @@ export function UniversityRegistry({
                               e.stopPropagation();
                               setHelpDegreeId(deg.id);
                             }}
-                            title="Course Standards & Mistake Info"
+                            title={t('courseStandards.help', { defaultValue: 'Course Standards & Mistake Info' })}
                             style={{
                               background: 'none',
                               border: '1px solid rgba(255,255,255,0.2)',
@@ -200,7 +200,10 @@ export function UniversityRegistry({
                             fontSize: '0.78rem', 
                             fontWeight: 'bold' 
                           }}
-                          title={`${player.academicStrikes?.[deg.id] || 0}/3 Academic Strikes (3 strikes fails course)`}
+                          title={t('courseStandards.strikes', {
+                            strikes: player.academicStrikes?.[deg.id] || 0,
+                            defaultValue: `${player.academicStrikes?.[deg.id] || 0}/3 Academic Strikes (3 strikes fails course)`
+                          })}
                         >
                           ⚠️ {player.academicStrikes?.[deg.id]}/3
                         </span>
@@ -576,7 +579,7 @@ export function UniversityRegistry({
             <div style={{ maxWidth: '380px', width: '100%' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                 <h3 style={{ margin: 0, color: 'var(--accent-cyan, #00e5ff)', fontSize: '1.1rem' }}>
-                  📚 {targetDeg.name} (Tier {prereqDepth})
+                  📚 {t(`education.${targetDeg.id}`, { defaultValue: targetDeg.name })} ({t('courseStandards.tier', { tier: prereqDepth, defaultValue: `Tier ${prereqDepth}` })})
                 </h3>
                 <button
                   type="button"
@@ -590,25 +593,29 @@ export function UniversityRegistry({
               <div style={{ fontSize: '0.85rem', color: '#ddd', lineHeight: 1.45, display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ background: 'rgba(255,255,255,0.05)', padding: '10px 12px', borderRadius: '6px' }}>
                   <div style={{ fontWeight: 'bold', color: '#38bdf8', marginBottom: '3px' }}>
-                    🧠 Cognitive Rigor
+                    {t('courseStandards.rigorTitle', { defaultValue: '🧠 Cognitive Rigor' })}
                   </div>
                   <div>
-                    Mistakes trigger below <strong>{effectiveThreshold} Mental</strong> (Base {baseMentalThreshold} + {2 * prereqDepth} Tier difficulty).
+                    {t('courseStandards.rigorBefore', { defaultValue: 'Mistakes trigger below' })}{' '}
+                    <strong>{t('courseStandards.rigorMental', { mental: effectiveThreshold, defaultValue: `${effectiveThreshold} Mental` })}</strong>{' '}
+                    {t('courseStandards.rigorBase', {
+                      base: baseMentalThreshold, tier: 2 * prereqDepth, defaultValue: `(Base ${baseMentalThreshold} + ${2 * prereqDepth} Tier difficulty).`
+                    })}
                   </div>
                   <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '4px' }}>
-                    ☕ Coffee & espresso provide an acute buffer against cognitive mistakes.
+                    {t('courseStandards.coffee', { defaultValue: '☕ Coffee & espresso provide an acute buffer against cognitive mistakes.' })}
                   </div>
                 </div>
 
                 <div style={{ background: 'rgba(255,255,255,0.05)', padding: '10px 12px', borderRadius: '6px' }}>
                   <div style={{ fontWeight: 'bold', color: '#f59e0b', marginBottom: '3px' }}>
-                    ⚠️ Academic Standards ({currentStrikes}/3 Strikes)
+                    {t('courseStandards.standardsTitle', { strikes: currentStrikes, defaultValue: `⚠️ Academic Standards (${currentStrikes}/3 Strikes)` })}
                   </div>
                   <div>
-                    Each study mistake loses <strong>10% progress</strong> (floored at 0%) and adds <strong>1 Strike</strong>.
+                    {t('courseStandards.mistakeCost', { defaultValue: 'Each study mistake loses 10% progress (floored at 0%) and adds 1 Strike.' })}
                   </div>
                   <div style={{ fontSize: '0.80rem', color: '#ef4444', marginTop: '5px' }}>
-                    3 Strikes results in course failure: progress is wiped, tuition is forfeit, and re-enrollment is suspended until next week.
+                    {t('courseStandards.failure', { defaultValue: '3 Strikes results in course failure: progress is wiped, tuition is forfeit, and re-enrollment is suspended until next week.' })}
                   </div>
                 </div>
               </div>
@@ -643,11 +650,11 @@ function ClassTreeNode({ degreeId, availableDegrees, player, depth = 0 }: { degr
   const canTake = degree.prerequisites.every(p => player.degrees.includes(p));
 
   let statusColor = '#666';
-  let statusText = 'Locked';
+  let statusText = t('courseStandards.locked', { defaultValue: 'Locked' });
   let bgColor = '#333';
-  if (isCompleted) { statusColor = '#2ecc71'; statusText = 'Completed ✓'; bgColor = 'rgba(46, 204, 113, 0.1)'; }
-  else if (isEnrolled) { statusColor = '#f39c12'; statusText = 'Enrolled'; bgColor = 'rgba(243, 156, 18, 0.1)'; }
-  else if (canTake) { statusColor = '#3498db'; statusText = 'Available'; bgColor = 'rgba(52, 152, 219, 0.1)'; }
+  if (isCompleted) { statusColor = '#2ecc71'; statusText = t('courseStandards.completed', { defaultValue: 'Completed ✓' }); bgColor = 'rgba(46, 204, 113, 0.1)'; }
+  else if (isEnrolled) { statusColor = '#f39c12'; statusText = t('courseStandards.enrolled', { defaultValue: 'Enrolled' }); bgColor = 'rgba(243, 156, 18, 0.1)'; }
+  else if (canTake) { statusColor = '#3498db'; statusText = t('courseStandards.available', { defaultValue: 'Available' }); bgColor = 'rgba(52, 152, 219, 0.1)'; }
 
   return (
     <div style={{ marginInlineStart: depth > 0 ? '20px' : '0', position: 'relative', marginTop: '10px' }}>

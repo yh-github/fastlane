@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CampaignBundle } from '../../engine/dataLoader';
 import type { GameRules, PlayerState } from '../../engine/gameState';
+import { translateEngineText } from '../../locales/engineText';
 import { useEscapeLayers } from '../hooks/useEscapeLayers';
 import { BasicHomePanel } from './home/BasicHomePanel';
 import { HomeApartmentView } from './home/HomeApartmentView';
@@ -71,7 +72,7 @@ export function HomeRelax({ player, onAction, onOpenInventory, campaign, rules, 
   const housing = campaign?.housing?.find(h => h.id === player.currentHousingId);
   const housingName = housing
     ? t(`housing.${housing.id}`, { defaultValue: housing.name })
-    : FALLBACK_HOUSING_NAMES[player.currentHousingId] ?? 'Low-Cost Housing';
+    : translateEngineText(t, FALLBACK_HOUSING_NAMES[player.currentHousingId] ?? 'Low-Cost Housing');
 
   const HomePanel = (rules?.advancedHomeGUI ?? rules?.usePhysicalMentalConditions) ? HomeApartmentView : BasicHomePanel;
 

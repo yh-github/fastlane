@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StatModification } from '../engine/gameState';
 import type { ViewRules } from '../hooks/useDisplaySettings';
+import { translateEngineText } from '../locales/engineText';
 import { StatModifierPills } from './StatModifierPills';
 import { AuthenticStreetRobberyModal } from './authentic/AuthenticStreetRobberyModal';
 
@@ -49,7 +50,7 @@ function GeneratedStreetRobberyModal({
     return () => clearTimeout(timer);
   }, [effectiveArmDelay]);
 
-  const locationName = t(`building.${location}`, { defaultValue: location });
+  const locationName = t(`building.${location}`, { defaultValue: translateEngineText(t, location) });
 
   const effectiveModifications: StatModification[] = modifications && modifications.length > 0
     ? modifications

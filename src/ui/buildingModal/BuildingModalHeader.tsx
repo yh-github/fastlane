@@ -63,7 +63,7 @@ export function BuildingWindowBar({
           type="button"
           data-testid="btn-margin-minus"
           onClick={() => onMarginChange(-1)}
-          title="Decrease margin"
+          title={t('buildingModal.marginLess', { defaultValue: 'Decrease margin' })}
           style={{
             background: 'rgba(255, 255, 255, 0.1)',
             border: '1px solid rgba(255, 255, 255, 0.25)',
@@ -87,7 +87,7 @@ export function BuildingWindowBar({
           type="button"
           data-testid="btn-margin-plus"
           onClick={() => onMarginChange(1)}
-          title="Increase margin"
+          title={t('buildingModal.marginMore', { defaultValue: 'Increase margin' })}
           style={{
             background: 'rgba(255, 255, 255, 0.1)',
             border: '1px solid rgba(255, 255, 255, 0.25)',
@@ -130,7 +130,7 @@ export function BuildingWindowBar({
       >
         <span>📐</span>
         <span>{`W:${measuredRect.width}px H:${measuredRect.height}px | X:${measuredRect.left}px Y:${measuredRect.top}px`}</span>
-        {copiedNotification && <span style={{ color: '#34d399', marginInlineStart: '4px' }}>✓ Copied!</span>}
+        {copiedNotification && <span style={{ color: '#34d399', marginInlineStart: '4px' }}>{t('buildingModal.copied', { defaultValue: '✓ Copied!' })}</span>}
       </button>
 
       {hasCustomLayout && (
@@ -149,7 +149,7 @@ export function BuildingWindowBar({
             cursor: 'pointer'
           }}
         >
-          ↺ Reset
+          {t('buildingModal.reset', { defaultValue: '↺ Reset' })}
         </button>
       )}
     </div>

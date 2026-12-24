@@ -32,7 +32,7 @@ export const GameOverScreen: React.FC<GameOverScreenProps> = ({ playerName, turn
         </button>
         {replayData && (
           <button className="title-screen__btn" onClick={handleExportReplay}>
-            Export Replay
+            {t('autoSave.exportReplay', { defaultValue: 'Export Replay' })}
           </button>
         )}
       </div>

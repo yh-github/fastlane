@@ -127,7 +127,7 @@ export function BurglaryDetailsModal({ player, campaign, rules, turn, onClose }:
                 <span style={{ color: '#94a3b8' }}>{t('buildingModal.breakInAvgHomeTime', { hours: Math.round(meanHome), defaultValue: `Avg Home Time: ${Math.round(meanHome)}h/wk` })}</span>
               </div>
               <div style={{ color: '#94a3b8', fontSize: '0.78rem' }}>
-                Formula: 1 / (11 + Mean Home Time)
+                {t('buildingModal.breakInFormulaHome', { defaultValue: 'Formula: 1 / (11 + Mean Home Time)' })}
               </div>
               <div style={{ color: '#cbd5e1', fontSize: '0.78rem', fontStyle: 'italic', marginTop: '2px' }}>
                 {t('buildingModal.breakInTip', { defaultValue: 'Spending more hours at home raises your mean home time and lowers your burglary risk.' })}
@@ -139,7 +139,7 @@ export function BurglaryDetailsModal({ player, campaign, rules, turn, onClose }:
                 <span style={{ color: '#94a3b8' }}>{t('buildingModal.breakInRelaxLevel', { level: player.relaxation ?? 0, defaultValue: `Relaxation: ${player.relaxation ?? 0}%` })}</span>
               </div>
               <div style={{ color: '#94a3b8', fontSize: '0.78rem' }}>
-                Formula: 1 / (Relaxation + 1)
+                {t('buildingModal.breakInFormulaRelax', { defaultValue: 'Formula: 1 / (Relaxation + 1)' })}
               </div>
               <div style={{ color: '#cbd5e1', fontSize: '0.78rem', fontStyle: 'italic', marginTop: '2px' }}>
                 {t('buildingModal.breakInTipRelax', { defaultValue: 'Maintaining higher relaxation decreases your burglary vulnerability.' })}

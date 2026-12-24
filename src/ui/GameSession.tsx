@@ -525,7 +525,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
             className={`dynamic-money-badge ${activeModal?.type === 'building' && currentBuildingId ? 'dynamic-money-badge--in-location' : 'dynamic-money-badge--center-stage'}`} 
             id="stat-money"
             data-testid="stat-money"
-            title={`Money: $${activePlayer.money}`}
+            title={`${t('dashboard.money', { defaultValue: 'Money' })}: $${activePlayer.money}`}
             style={{ pointerEvents: 'none' }}
           >
             <span className="dynamic-money-badge__icon">💰</span>
@@ -551,7 +551,10 @@ export const GameSession: React.FC<GameSessionProps> = ({
                   : ''
             }`} 
             data-testid="bottom-center-clock"
-            title={`Hours: ${formatQuarterHours(activePlayer.hoursRemaining)} / ${campaign.config.timeRules.hoursPerTurn} hrs`}
+            title={t('dashboard.hoursTooltip', {
+              hours: formatQuarterHours(activePlayer.hoursRemaining), total: campaign.config.timeRules.hoursPerTurn,
+              defaultValue: `Hours: ${formatQuarterHours(activePlayer.hoursRemaining)} / ${campaign.config.timeRules.hoursPerTurn} hrs`
+            })}
             onClick={() => setSelectedHudAttribute('time')}
             style={{ cursor: 'pointer' }}
           >
@@ -738,7 +741,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
             <button 
               className="building-modal__close" 
               onClick={closeModal}
-              aria-label="Close"
+              aria-label={t('common.close', { defaultValue: 'Close' })}
               data-testid="log-modal-close"
             >
               &times;

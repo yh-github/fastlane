@@ -160,7 +160,7 @@ function GeneratedWeekendScreen({ player, turn, onStartWeek, onSelectCard, rules
 
         {/* Touch Carousel Quick Pill Selector (when in carousel mode) */}
         {isCarouselMode && (
-          <div className="weekend-carousel-indicator" role="tablist" aria-label="Weekend card quick select">
+          <div className="weekend-carousel-indicator" role="tablist" aria-label={t('weekendCard.quickSelect', { defaultValue: 'Weekend card quick select' })}>
             {offeredCards.map((card, idx) => {
               const isCardActive = selectedCardId === card.id;
               return (

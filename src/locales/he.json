@@ -30,6 +30,7 @@
     "importFailed": "הקובץ אינו משחק שמור שניתן להמשיך."
   },
   "setupScreen": {
+    "playerNumber": "שחקן {{number}}",
     "title": "הגדרות משחק",
     "playerX": "שחקן {{count}}",
     "name": "שם: ",
@@ -46,6 +47,7 @@
     "replacesSave": "התחלת חיים חדשים תחליף את המשחק השמור (שבוע {{turn}})."
   },
   "common": {
+    "unavailable": "הפעולה אינה זמינה",
     "close": "סגור",
     "gotIt": "הבנתי!",
     "ok": "אישור",
@@ -69,9 +71,22 @@
     "close": "סגור תעודה"
   },
   "arcade": {
-    "title": "פינת הארקייד של הפיראט"
+    "title": "פינת הארקייד של הפיראט",
+    "cost": "⏳ -{{hours}} שע׳ • 💰 -{{cost}}$",
+    "summary": "{{cost}} • {{changes}} • 🕹️ קלף בונוס{{note}}",
+    "repeat": "(משחק חוזר)",
+    "repeatFatigue": "(עייפות ממשחק חוזר)",
+    "fatigued": "(עייף)",
+    "noTime": "לא נשארו מספיק שעות",
+    "noMoney": "דרושים {{cost}}$",
+    "odds": "80% בחירה בין 2 קלפים • 20% תקלה קלה",
+    "play": "שחק בארקייד (💰 {{cost}}$)"
   },
   "stats": {
+    "mentalMaxShort": "🧠 מרבי",
+    "physicalMaxShort": "💪 מרבי",
+    "capped": "מקס׳",
+    "cappedLong": "הגעת למקסימום",
     "money": "כסף (מזומן ביד)",
     "time": "זמן (שעות שנותרו)",
     "dependability": "אמינות",
@@ -270,6 +285,10 @@
     "generalDec": "עלויות ושחיקה"
   },
   "dashboard": {
+    "naked": "בלי בגדים",
+    "hoursTooltip": "שעות: {{hours}} מתוך {{total}}",
+    "characterTooltip": "לחץ כדי לראות את הסטטוס",
+    "characterLabel": "הדמות שלך — הצג סטטוס",
     "expandHUD": "הצג מדדים",
     "foldCareer": "קפל את עמודת הקריירה",
     "fold": "קפל קריירה",
@@ -324,7 +343,9 @@
     "dietUnfedDesc": "הכן אוכל בבית או אכול בחוץ לפני מנוחה."
   },
   "log": {
-    "robbery": "ווילי הפרא שדד אותך ברחוב!"
+    "robbery": "ווילי הפרא שדד אותך ברחוב!",
+    "gameStarted": "המשחק התחיל. בהצלחה!",
+    "outOfTime": "נגמר הזמן של {{name}} לשבוע הזה."
   },
   "action": {
     "socialize": "אירחת {{guests}} אורחים בבית (+{{reward}} מעמד חברתי).",
@@ -950,6 +971,8 @@
     "security_apartments": "דירות יוקרה"
   },
   "jobBoard": {
+    "wage": "{{wage}}$ לשעה",
+    "careerTier": "דרגה {{tier}} (מקס׳ {{max}})",
     "perHour": "${{wage}} לשעה",
     "unemployed": "ללא עבודה",
     "noOpeningBonusBadge": "בונוס התמדה ({{bonus}}%+)",
@@ -1026,6 +1049,8 @@
     "workBtnText": "עבודה"
   },
   "storeFront": {
+    "clothesWeeks": "{{weeks}} שב׳",
+    "noTimeForMeal":"אין מספיק זמן (הארוחה השנייה ואילך עולה שעה)",
     "fittingRoom": "תא מדידה",
     "onBuyModifiers": "השפעה בעת הקנייה",
     "diningOption": "אפשרות אכילה",
@@ -1650,6 +1675,29 @@
     "penny_stocks": "מניות פני"
   },
   "statusModal": {
+    "overview": "סקירה",
+    "job": "עבודה:",
+    "jobLine": "{{jobTitle}}, {{place}} ({{wage}}$ לשעה)",
+    "unemployed": "מובטל",
+    "oneInnovation": "חידוש אחד",
+    "innovationCount": "{{amount}} חידושים",
+    "finances": "כספים:",
+    "financesLine": "מזומן: {{cash}}$ | חיסכון: {{savings}}$ | אג״ח: {{tBills}} | מניות: {{shares}}",
+    "debt": "חובות:",
+    "debtLine": "הלוואות: {{loans}}$ | חוב שכירות: {{rent}}$",
+    "housing": "מגורים:",
+    "homeless": "בלי בית",
+    "rentLine": "השכירות שולמה עד שבוע {{paid}} (התשלום הבא: שבוע {{next}})",
+    "mess": "לכלוך:",
+    "robberyProtected": "🛡️ 0.0% (הבניין מוגן)",
+    "robberyInactive": "[לא פעיל עד שבוע {{week}}, כרגע 0.0%]",
+    "robberyByHomeTime": "📐 נוסחה: 1 חלקי (11 + {{hours}} שעות בבית בממוצע) = {{percent}}%",
+    "robberyByRelaxation": "📐 נוסחה: 1 חלקי (רגיעה {{relaxation}} + 1) = {{percent}}%",
+    "currentAndCap": "(נוכחי / תקרה)",
+    "headline": "כותרת העיתון",
+    "notices": "הודעות (בתור הזה)",
+    "curioLifestyle": "(+{{lifestyle}} רמת חיים, עד {{max}} פריטים)",
+    "week": "שבוע {{week}}",
     "title": "הסטטוס שלך",
     "education": "השכלה",
     "degrees": "תארים",
@@ -1665,6 +1713,8 @@
     "notEmployed": "לא מועסק"
   },
   "gameLog": {
+    "empty": "אין רשומות שמתאימות לסינון.",
+    "week": "שבוע {{week}}",
     "toggleLog": "הצג/הסתר יומן אירועים",
     "log": "יומן",
     "title": "יומן פעילות",
@@ -1675,6 +1725,15 @@
     "clearFilter": "נקה סינון"
   },
   "buildingModal": {
+    "rushNotice": "כל הידיים על הסיפון! חובה להגיע למשמרת עומס (בונוס אמינות ושכר).",
+    "rush": "עומס",
+    "workTooltip": "עבוד ({{hours}} שע׳, +{{wage}}$)",
+    "marginLess": "הקטן שוליים",
+    "marginMore": "הגדל שוליים",
+    "copied": "✓ הועתק!",
+    "reset": "↺ איפוס",
+    "breakInFormulaHome": "נוסחה: 1 חלקי (11 + ממוצע שעות בבית)",
+    "breakInFormulaRelax": "נוסחה: 1 חלקי (רגיעה + 1)",
     "resizeTooltip": "גרור את הפינה כדי לשנות את גודל החלון",
     "copyCoordsTooltip": "לחץ להעתקת המיקום והמידות",
     "resetTooltip": "החזר את גודל החלון ומיקומו לברירת המחדל",
@@ -3115,7 +3174,7 @@
     "player": "שחקן {{n1}}",
     "a_green_open_space_between_the_employment_office_and_hi_tech_u_great_for_jogging_reading_or_resting_on_a_bench": "שטח ירוק פתוח בין לשכת התעסוקה למכללה. מצוין לריצה קלה, לקריאה או למנוחה על ספסל.",
     "an_urban_city_park_connecting_qt_clothing_and_socket_city_a_refreshing_pause_in_a_busy_shopping_district": "פארק עירוני בין חנות הבגדים QT לסוקט סיטי. הפוגה מרעננת בלב אזור קניות סואן.",
-    "a_pleasant_residential_park_situated_near_security_apartments_quiet_trails_and_clean_air": "פארק שכונתי נעים ליד דירות סקיוריטי. שבילים שקטים ואוויר נקי.",
+    "a_pleasant_residential_park_situated_near_security_apartments_quiet_trails_and_clean_air": "פארק שכונתי נעים ליד דירות היוקרה. שבילים שקטים ואוויר נקי.",
     "a_pleasant_green_space_to_relax_outdoors_condition_your_fitness_and_meet_the_community": "פינה ירוקה ונעימה לנוח בחוץ, לשפר את הכושר ולפגוש את אנשי השכונה.",
     "vintage_tin_robot": "רובוט פח עתיק",
     "a_brightly_lithographed_tin_plate_automaton_from_the_s_with_clockwork_walking_gears": "רובוט פח צבעוני משנות ה־{{n1}}, שהולך בעזרת מנגנון קפיץ.",
@@ -3287,7 +3346,16 @@
     "relaxation_critically_low": "רגיעה נמוכה מאוד",
     "physical_condition_critically_low": "כושר גופני נמוך מאוד",
     "mental_condition_critically_low": "חוסן נפשי נמוך מאוד",
-    "your_home": "הבית שלך"
+    "your_home": "הבית שלך",
+    "penthouse_suite": "פנטהאוז יוקרתי",
+    "security_apartments": "דירות יוקרה",
+    "low_cost_housing": "דיור מוזל",
+    "weekly_upkeep": "שחיקה שבועית",
+    "weekly_maintenance": "תחזוקה שבועית",
+    "dependability_decay": "ירידת אמינות",
+    "weekend_cost": "עלות סוף השבוע",
+    "weekend_activity": "בילוי סוף השבוע",
+    "apartment_mess": "לכלוך בדירה"
   },
   "engineWord": {
     "physical": "גופני",
@@ -3304,7 +3372,26 @@
     "dress": "בגדים מהודרים",
     "business": "חליפה עסקית"
   },
+  "courseStandards": {
+    "help": "דרישות הקורס וטעויות",
+    "strikes": "{{strikes}}/3 אזהרות אקדמיות (3 אזהרות מכשילות את הקורס)",
+    "tier": "דרגה {{tier}}",
+    "rigorTitle": "🧠 עומס מחשבתי",
+    "rigorBefore": "טעויות מתחילות מתחת ל־",
+    "rigorMental": "{{mental}} נפשי",
+    "rigorBase": "(בסיס {{base}} + {{tier}} לפי דרגת הקושי).",
+    "coffee": "☕ קפה ואספרסו מגנים זמנית מפני טעויות של עייפות.",
+    "standardsTitle": "⚠️ דרישות אקדמיות ({{strikes}}/3 אזהרות)",
+    "mistakeCost": "כל טעות בלימודים מורידה 10% מההתקדמות (לא מתחת ל־0%) ומוסיפה אזהרה אחת.",
+    "failure": "3 אזהרות מכשילות את הקורס: ההתקדמות נמחקת, שכר הלימוד אובד, ואפשר להירשם שוב רק בשבוע הבא.",
+    "locked": "נעול",
+    "completed": "הושלם ✓",
+    "enrolled": "רשום",
+    "available": "זמין"
+  },
   "weekendCard": {
+    "quickSelect": "בחירה מהירה של קלף סוף שבוע",
+    "numbers": "{{text}}",
     "crammingBonus": "+1 שיעור 🎓, -1 💪, -2 🧠",
     "overtimeBonus": "+1 ניסיון 💼, +1 אמינות 🤝, +0.2 מיומנות ⚡, -1 💪, -2 🧠",
     "tickets": "({{amount}} כרטיסים)",

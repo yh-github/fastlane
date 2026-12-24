@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export interface CenterWalkAnimationProps {
   characterIndex?: number;
@@ -119,6 +120,7 @@ export const CenterWalkAnimation: React.FC<CenterWalkAnimationProps> = ({
   removeBg = true,
   onClick,
 }) => {
+  const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [frameIndex, setFrameIndex] = useState(0);
   const [loadedImage, setLoadedImage] = useState<HTMLImageElement | null>(null);
@@ -224,8 +226,8 @@ export const CenterWalkAnimation: React.FC<CenterWalkAnimationProps> = ({
             onClick();
           }
         } : undefined}
-        title={onClick ? 'Click to view Status' : undefined}
-        aria-label={onClick ? 'Player Character - View Status' : undefined}
+        title={onClick ? t('dashboard.characterTooltip', { defaultValue: 'Click to view Status' }) : undefined}
+        aria-label={onClick ? t('dashboard.characterLabel', { defaultValue: 'Player Character - View Status' }) : undefined}
         data-testid="center-character-avatar"
       />
     </div>

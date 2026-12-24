@@ -2869,10 +2869,11 @@ button:disabled {
 }
 
 /* Animation Layer */
+/* Popups are placed by screen coordinates, which start on the left in every language */
 .animation-layer {
   position: fixed;
   top: 0;
-  inset-inline-start: 0;
+  left: 0;
   width: 100vw;
   height: 100vh;
   pointer-events: none;
@@ -2882,7 +2883,7 @@ button:disabled {
 .animated-element {
   position: absolute;
   top: 0;
-  inset-inline-start: 0;
+  left: 0;
   font-size: 2rem;
   will-change: transform, opacity;
   text-shadow: 0 2px 4px rgba(0,0,0,0.5);

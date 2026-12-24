@@ -1,9 +1,9 @@
-import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ControllerAction } from '../../engine/gameController';
 import type { GameRules, PlayerState } from '../../engine/gameState';
 import { getArcadeBaseline } from '../../engine/actions/parkActions';
 import { formatHours } from '../../engine/statMath';
+import { scopedTranslate } from '../scopedTranslate';
 
 interface ArcadeCornerProps {
   player: PlayerState;
@@ -28,30 +28,24 @@ export function ArcadeCorner({ player, rules, compact, onAction }: ArcadeCornerP
     happyDelta: happyGain
   } = baseline;
   const physPenalty = Math.abs(physDelta);
-  const hoursLabel = `${formatHours(actualHours)}h`;
+  const say = scopedTranslate(t, 'arcade');
+  const hours = formatHours(actualHours);
 
-  let benefitDisplay: React.ReactNode;
-  if (isPhysMental) {
-    if (plays === 0) {
-      benefitDisplay = (
-        <span>⏳ -{hoursLabel} • 💰 -${costDisplay} • +{mentalGain} 🧠 • +{socialGain} 👥 • 🕹️ Bonus Card</span>
-      );
-    } else if (plays === 1) {
-      benefitDisplay = (
-        <span style={{ color: '#f59e0b' }}>⏳ -{hoursLabel} • 💰 -${costDisplay} • +{mentalGain} 🧠 • -{physPenalty} 💪 • 🕹️ Bonus Card (Repeat fatigue)</span>
-      );
-    } else {
-      benefitDisplay = (
-        <span style={{ color: '#f59e0b' }}>⏳ -{hoursLabel} • 💰 -${costDisplay} • 0 🧠 • -{physPenalty} 💪 • 🕹️ Bonus Card (Fatigued)</span>
-      );
-    }
-  } else {
-    if (plays === 0) {
-      benefitDisplay = <span>⏳ -{hoursLabel} • 💰 -${costDisplay} • +{happyGain} 😊 • 🕹️ Bonus Card</span>;
-    } else {
-      benefitDisplay = <span style={{ color: '#f59e0b' }}>⏳ -{hoursLabel} • 💰 -${costDisplay} • 0 😊 • 🕹️ Bonus Card (Repeat)</span>;
-    }
-  }
+  const cost = say('cost', `⏳ -${hours}h • 💰 -$${costDisplay}`, { hours, cost: costDisplay });
+  const repeatNote = !isPhysMental
+    ? say('repeat', '(Repeat)')
+    : plays === 1 ? say('repeatFatigue', '(Repeat fatigue)') : say('fatigued', '(Fatigued)');
+  const changes = !isPhysMental
+    ? (plays === 0 ? `+${happyGain} 😊` : '0 😊')
+    : plays === 0
+      ? `+${mentalGain} 🧠 • +${socialGain} 👥`
+      : `${plays === 1 ? `+${mentalGain}` : 0} 🧠 • -${physPenalty} 💪`;
+  const note = plays > 0 ? ` ${repeatNote}` : '';
+  const benefitDisplay = (
+    <span style={plays > 0 ? { color: '#f59e0b' } : undefined}>
+      {say('summary', `${cost} • ${changes} • 🕹️ Bonus Card${note}`, { cost, changes, note })}
+    </span>
+  );
 
   const notEnoughHours = allowPartial ? player.hoursRemaining <= 0 : player.hoursRemaining < baseHours;
   const notEnoughMoney = player.money < costDisplay;
@@ -81,11 +75,15 @@ export function ArcadeCorner({ player, rules, compact, onAction }: ArcadeCornerP
         type="button"
         className="game-button btn-secondary"
         disabled={notEnoughHours || notEnoughMoney}
-        title={notEnoughHours ? 'Not enough hours remaining' : notEnoughMoney ? `Needs $${costDisplay}` : '80% Pick 1 of 2 Arcade Cards • 20% Mild Glitch'}
+        title={notEnoughHours
+          ? say('noTime', 'Not enough hours remaining')
+          : notEnoughMoney
+            ? say('noMoney', `Needs $${costDisplay}`, { cost: costDisplay })
+            : say('odds', '80% Pick 1 of 2 Arcade Cards • 20% Mild Glitch')}
         onClick={() => onAction({ type: 'play_arcade' })}
         style={{ whiteSpace: 'nowrap', padding: '6px 12px', flexShrink: 0 }}
       >
-        Play Arcade (💰 ${costDisplay})
+        {say('play', `Play Arcade (💰 $${costDisplay})`, { cost: costDisplay })}
       </button>
     </div>
   );

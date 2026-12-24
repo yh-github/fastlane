@@ -303,7 +303,7 @@ export function Dashboard({
               title={t('dashboard.nakedWarningTooltip', { defaultValue: 'Click to view clothes in Status' })}
               data-testid="naked-warning-badge"
             >
-              ⚠️ NAKED
+              ⚠️ {t('dashboard.naked', { defaultValue: 'NAKED' })}
             </span>
           )}
           {gameState.rules.helpfulUI && (
@@ -438,7 +438,7 @@ export function Dashboard({
               title={t('dashboard.nakedWarningTooltip', { defaultValue: 'Click to view clothes in Status' })}
               data-testid="naked-warning-badge"
             >
-              ⚠️ NAKED
+              ⚠️ {t('dashboard.naked', { defaultValue: 'NAKED' })}
             </span>
           )}
           {gameState.rules.helpfulUI && (
@@ -475,7 +475,7 @@ export function Dashboard({
             marginInlineEnd: '10px'
           }} />
           <div style={{ fontSize: '1.5em', fontWeight: 'bold', color: '#00e5ff', textShadow: '0 0 5px #00e5ff', whiteSpace: 'nowrap' }}>
-            ⏳ {formatHours(player.hoursRemaining)} / {hoursPerTurn}{t('dashboard.hrs', { defaultValue: ' hrs' })} {t('dashboard.left', { defaultValue: 'left' })}
+            ⏳ {formatHours(player.hoursRemaining)} / {hoursPerTurn} {t('dashboard.hrs', { defaultValue: 'hrs' })} {t('dashboard.left', { defaultValue: 'left' })}
           </div>
         </div>
         <button 

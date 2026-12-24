@@ -20,11 +20,18 @@ const languageLoader: BackendModule = {
   },
 };
 
-const LEFT_TO_RIGHT_MARK = '\u200E';
+const LEFT_TO_RIGHT = '\u2066';
+const END_OF_DIRECTION = '\u2069';
 
-/** In a right-to-left text "-1" and "+2" would show with the sign on the wrong side; the mark keeps it before the number. */
+/**
+ * In a right-to-left text "-1" and "+2..+4" would show with the sign on the wrong side.
+ * Each of them is set apart, so its own order is kept and a list of them still runs from right to left.
+ */
 export function keepSignsBeforeNumbers(text: string): string {
-  return text.replace(/(?<=^|[\s(:,|•→/]|-(?=\+))[+-](?=[\d$])/gm, `${LEFT_TO_RIGHT_MARK}$&`);
+  return text.replace(
+    /(?<=^|[\s(:,|•→/]|-(?=\+))[+-]\$?\d+(?:[.,]\d+)*[%$]?(?:\.\.[+-]?\d+(?:\.\d+)?)?/gm,
+    `${LEFT_TO_RIGHT}$&${END_OF_DIRECTION}`
+  );
 }
 
 const signFixer: PostProcessorModule = {

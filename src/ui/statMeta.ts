@@ -31,8 +31,8 @@ export function getStatMeta(
     case 'mental_max':
     case 'mentalConditionMax':
       return {
-        icon: 'Max 🧠',
-        textIcon: 'Max 🧠',
+        icon: translate('stats.mentalMaxShort', { defaultValue: 'Max 🧠' }),
+        textIcon: translate('stats.mentalMaxShort', { defaultValue: 'Max 🧠' }),
         label: translate('stats.mentalMax', { defaultValue: 'Max Mental' })
       };
     case 'physical':
@@ -46,8 +46,8 @@ export function getStatMeta(
     case 'physical_max':
     case 'physicalConditionMax':
       return {
-        icon: 'Max 💪',
-        textIcon: 'Max 💪',
+        icon: translate('stats.physicalMaxShort', { defaultValue: 'Max 💪' }),
+        textIcon: translate('stats.physicalMaxShort', { defaultValue: 'Max 💪' }),
         label: translate('stats.physicalMax', { defaultValue: 'Max Physical' })
       };
     case 'dependability':

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StatModification } from '../engine/gameState';
+import { translateEngineText } from '../locales/engineText';
 import { getStatMeta } from './statMeta';
 
 export interface StatModifierPillsProps {
@@ -82,10 +83,11 @@ export const StatModifierPills: React.FC<StatModifierPillsProps> = ({
         let text: React.ReactNode;
 
         if (mod.isCapped) {
-          textSummary = `MAX ${info.label}`;
+          const max = t('stats.capped', { defaultValue: 'MAX' });
+          textSummary = `${max} ${info.label}`;
           text = (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              MAX {info.icon}
+              {max} {info.icon}
             </span>
           );
         } else if (isMoney) {
@@ -147,15 +149,17 @@ export const StatModifierPills: React.FC<StatModifierPillsProps> = ({
 
         let tooltip = info.label;
         if (mod.isCapped) {
-          tooltip = mod.label || `${info.label}: Capped at maximum`;
+          tooltip = mod.label
+            ? translateEngineText(t, mod.label)
+            : `${info.label}: ${t('stats.cappedLong', { defaultValue: 'Capped at maximum' })}`;
         } else if (mod.breakdown && mod.breakdown.length > 0) {
           const breakdownParts = mod.breakdown.map(b => {
             const bSign = b.diff > 0 ? '+' : '';
-            return `${b.source}: ${bSign}${b.diff}`;
+            return `${translateEngineText(t, b.source)}: ${bSign}${b.diff}`;
           });
           tooltip = `${info.label}: ${textSummary} (${breakdownParts.join(', ')})`;
         } else if (mod.label) {
-          tooltip = `${info.label}: ${textSummary} (${mod.label})`;
+          tooltip = `${info.label}: ${textSummary} (${translateEngineText(t, mod.label)})`;
         } else {
           tooltip = `${info.label}: ${textSummary}`;
         }

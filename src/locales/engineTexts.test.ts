@@ -11,6 +11,7 @@ import { createTestPlayer } from '../engine/testFactories';
 import { EVENT_SOUVENIRS, FREE_WEEKEND_CARDS, SPRINT_WEEKEND_CARDS } from '../engine/weekendCards';
 import { translateBadge } from '../ui/buildings/work/workShift';
 import { translateWeekendText } from '../ui/weekendText';
+import { getItemDisplayName } from '../utils/itemUtils';
 import { Random } from '../utils/rng';
 import { translateEngineText, type TranslateText } from './engineText';
 
@@ -98,6 +99,8 @@ describe('Hebrew versions of the texts the engine writes', () => {
     const names = campaigns.flatMap(({ jobs, items, education, buildings }) =>
       [...jobs.map(job => job.title), ...[...items, ...education, ...buildings].map(({ name }) => name)]);
     expect([...new Set(names)].filter(name => i18n.t('{{thing}}', { thing: name }) === name)).toEqual([]);
+    const shopNames = campaigns.flatMap(({ items }) => items.map(item => getItemDisplayName(item.id, item, i18n.t)));
+    expect([...new Set(shopNames)].filter(name => !/[\u0590-\u05FF]/.test(name))).toEqual([]);
     expect(i18n.t('{{thing}}', { thing: 'Vintage Tin Robot' })).toMatch(/[\u0590-\u05FF]/);
     expect(i18n.t('{{thing}}', { thing: 'Refrigerator' })).toBe(i18n.t('item.refrigerator'));
     expect(i18n.t('{{name}}', { name: 'Art' })).toBe('Art');

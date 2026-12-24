@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { translateEngineText } from '../locales/engineText';
 
 export function getItemDisplayName(
   itemId: string,
@@ -25,7 +26,9 @@ export function getItemDisplayName(
     const slug = itemDef.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_');
     if (slug !== itemId) {
       if (t) {
-        return t(`item.${slug}`, { defaultValue: itemDef.name });
+        // The text of this id only fits when the campaign uses the usual name for it
+        if (t(`item.${itemId}`, { lng: 'en', defaultValue: '' }) === itemDef.name) return t(`item.${itemId}`);
+        return t(`item.${slug}`,{ defaultValue: translateEngineText(t, itemDef.name) });
       }
       return itemDef.name;
     }
