@@ -51,7 +51,7 @@ export function BankInterface({
 
   const handleDepositClick = () => {
     if (!canDeposit) {
-      setReasonMsg("You don't have any cash to deposit.");
+      setReasonMsg(t('bank.noCash', { defaultValue: "You don't have any cash to deposit." }));
     } else {
       setBankDialogMode('deposit');
     }
@@ -59,7 +59,7 @@ export function BankInterface({
 
   const handleWithdrawClick = () => {
     if (!canWithdraw) {
-      setReasonMsg("You don't have any bank savings to withdraw.");
+      setReasonMsg(t('bank.noSavings', { defaultValue: "You don't have any bank savings to withdraw." }));
     } else {
       setBankDialogMode('withdraw');
     }
@@ -104,9 +104,9 @@ export function BankInterface({
             </div>
             {player.loanDebt > 0 && player.loanPaymentDeadline > 0 && (
               <div>
-                <strong>Due:</strong> Week {player.loanPaymentDeadline}
+                <strong>{t('bank.due', { defaultValue: 'Due:' })}</strong> {t('dashboard.turn', { turn: player.loanPaymentDeadline, defaultValue: `Week ${player.loanPaymentDeadline}` })}
                 {player.loanPaymentDeadline < turn && (
-                  <span style={{ color: '#ef4444', fontWeight: 'bold', marginInlineStart: '6px' }}>(OVERDUE)</span>
+                  <span style={{ color: '#ef4444', fontWeight: 'bold', marginInlineStart: '6px' }}>({t('bank.overdue', { defaultValue: 'OVERDUE' })})</span>
                 )}
               </div>
             )}
@@ -177,7 +177,7 @@ export function BankInterface({
 
       {reasonMsg && (
         <ActionReasonModal 
-          title="Bank Action Unavailable" 
+          title={t('bank.unavailable', { defaultValue: 'Bank Action Unavailable' })}
           reason={reasonMsg} 
           onClose={() => setReasonMsg(null)} 
         />
@@ -225,29 +225,39 @@ export function BankInterface({
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: compact ? '4px' : '8px' }}>
                 <span style={{ fontWeight: 'bold', fontSize: compact ? '13px' : '14px', color: assessment.eligible ? '#4ade80' : '#f87171' }}>
-                  📊 Approval Chance: {assessment.approvalChance}% ({assessment.eligible ? 'Approved' : 'Refused'})
+                  📊 {t('bank.approvalChance', { defaultValue: 'Approval Chance:' })} {assessment.approvalChance}% ({assessment.eligible ? t('bank.approved', { defaultValue: 'Approved' }) : t('bank.refused', { defaultValue: 'Refused' })})
                 </span>
                 <span style={{ fontWeight: 'bold', fontSize: compact ? '13px' : '15px', color: assessment.eligible ? '#38bdf8' : '#9ca3af' }}>
-                  Likely Loan: ${assessment.estimatedAmount}
+                  {t('bank.likelyLoan', { defaultValue: 'Likely Loan:' })} ${assessment.estimatedAmount}
                 </span>
               </div>
               <div style={{ color: '#e5e7eb', marginBottom: compact ? '4px' : '8px' }}>
-                {assessment.reasonText}
+                {t(`bank.loan_${assessment.reason ?? 'approved'}`, {
+                  amount: assessment.estimatedAmount,
+                  liquidity: assessment.liquidity,
+                  risk: assessment.risk,
+                  defaultValue: assessment.reasonText
+                })}
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: compact ? '8px' : '14px', fontSize: compact ? '11px' : '12px', color: '#9ca3af', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: compact ? '4px' : '8px' }}>
-                <span>💼 Wage: {player.currentJobId ? `$${player.currentWage}/hr` : 'Unemployed'}</span>
-                <span>💧 Liquidity Score: {assessment.liquidity.toFixed(2)}</span>
-                <span>⚠️ Risk Factor: {assessment.risk.toFixed(2)}</span>
+                <span>💼 {t('bank.wage', { defaultValue: 'Wage:' })} {player.currentJobId
+                  ? t('jobBoard.perHour', { wage: player.currentWage, defaultValue: `$${player.currentWage}/hr` })
+                  : t('jobBoard.unemployed', { defaultValue: 'Unemployed' })}</span>
+                <span>💧 {t('bank.liquidity', { defaultValue: 'Liquidity Score:' })} {assessment.liquidity.toFixed(2)}</span>
+                <span>⚠️ {t('bank.risk', { defaultValue: 'Risk Factor:' })} {assessment.risk.toFixed(2)}</span>
                 {player.timesDefaulted > 0 && (
-                  <span style={{ color: '#f87171' }}>🚨 Past Defaults: {player.timesDefaulted}</span>
+                  <span style={{ color: '#f87171' }}>🚨 {t('bank.defaults', { defaultValue: 'Past Defaults:' })} {player.timesDefaulted}</span>
                 )}
                 <span>
                   📅 {player.loanDebt > 0
-                    ? `Min Due to Count: $${loanDetails.minRequiredPayment}/cycle${rules?.versionClass === 'advanced' ? ' (20% of debt, $50 min)' : ''}`
-                    : `Terms: ${rules?.versionClass === 'advanced' ? 'Min 20% ($50 floor)' : `$${loanPaymentAmount}/mo`} on Week 4`}
+                    ? t('bank.minDue', { amount: loanDetails.minRequiredPayment, defaultValue: `Min Due to Count: $${loanDetails.minRequiredPayment}/cycle` })
+                      + (rules?.versionClass === 'advanced' ? ` ${t('bank.minDueRule', { defaultValue: '(20% of debt, $50 min)' })}` : '')
+                    : rules?.versionClass === 'advanced'
+                      ? t('bank.termsAdvanced', { defaultValue: 'Terms: Min 20% ($50 floor) on Week 4' })
+                      : t('bank.terms', { amount: loanPaymentAmount, defaultValue: `Terms: $${loanPaymentAmount}/mo on Week 4` })}
                 </span>
                 {player.loanDebt > 0 && player.turnFlags?.loanPaidThisTurn && (
-                  <span style={{ color: '#4ade80', fontWeight: 'bold' }}>✓ Cycle Payment Met</span>
+                  <span style={{ color: '#4ade80', fontWeight: 'bold' }}>✓ {t('bank.cycleMet', { defaultValue: 'Cycle Payment Met' })}</span>
                 )}
               </div>
             </div>
@@ -265,8 +275,8 @@ export function BankInterface({
             >
               📝 {rules?.helpfulUI 
                 ? (assessment.eligible 
-                    ? `Apply for Loan (+$${assessment.estimatedAmount}) (⏳ ${formatHours(campaign?.config?.timeRules?.loanCost ?? 2)})` 
-                    : `Apply for Loan (Refused) (⏳ ${formatHours(campaign?.config?.timeRules?.loanCost ?? 2)})`)
+                    ? `${t('bank.applyLoanBasic', { defaultValue: 'Apply for Loan' })} (+$${assessment.estimatedAmount}) (⏳ ${formatHours(campaign?.config?.timeRules?.loanCost ?? 2)})`
+                    : `${t('bank.applyLoanBasic', { defaultValue: 'Apply for Loan' })} (${t('bank.refused', { defaultValue: 'Refused' })}) (⏳ ${formatHours(campaign?.config?.timeRules?.loanCost ?? 2)})`)
                 : t('bank.applyLoanBasic', { defaultValue: 'Apply for Loan' })
               }
             </button>

@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MessIcon } from '../../icons/MessIcon';
-import type { SpaceStatus } from './homeStatus';
+import { translateMessLevel, type SpaceStatus } from './homeStatus';
 
 function Row({ label, labelColor = '#94a3b8', valueColor, style, children }: {
   label: string;
@@ -29,6 +29,7 @@ interface MessDetailsPopupProps {
 export function MessDetailsPopup({ housingName, space, showTotalUsed, onClose }: MessDetailsPopupProps) {
   const { t } = useTranslation();
   const { messLevel } = space;
+  const spaceUnits = (units: number) => t('common.spaceUnits', { space: units, defaultValue: `${units} space` });
   const closeLabel = t('buildingModal.close', { defaultValue: 'Close' });
   return (
     <div
@@ -104,21 +105,23 @@ export function MessDetailsPopup({ housingName, space, showTotalUsed, onClose }:
           flexDirection: 'column',
           gap: '6px'
         }}>
-          <Row label="Apartment:" style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.1)', paddingBottom: '4px' }}>
+          <Row label={t('homeSpace.apartment', { defaultValue: 'Apartment:' })} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.1)', paddingBottom: '4px' }}>
             {housingName}
           </Row>
-          <Row label="Capacity:">{space.capacity} space</Row>
-          {showTotalUsed && <Row label="Total Used:">{space.used} / {space.capacity}</Row>}
-          <Row label="Durables Space:" labelColor="#00e5ff" valueColor="#00e5ff">{space.durables} space</Row>
-          <Row label="Current Mess:" labelColor={messLevel.color} valueColor={messLevel.color}>
-            {space.mess} space ({messLevel.label})
+          <Row label={t('homeSpace.capacity', { defaultValue: 'Capacity:' })}>{spaceUnits(space.capacity)}</Row>
+          {showTotalUsed && <Row label={t('homeSpace.used', { defaultValue: 'Total Used:' })}>{space.used} / {space.capacity}</Row>}
+          <Row label={t('homeSpace.durables', { defaultValue: 'Durables Space:' })} labelColor="#00e5ff" valueColor="#00e5ff">{spaceUnits(space.durables)}</Row>
+          <Row label={t('homeSpace.currentMess', { defaultValue: 'Current Mess:' })} labelColor={messLevel.color} valueColor={messLevel.color}>
+            {spaceUnits(space.mess)} ({translateMessLevel(messLevel, t)})
           </Row>
-          <Row label="Free Space:" valueColor={space.isOvercrowded ? '#e74c3c' : '#2ecc71'}>
-            {space.isOvercrowded ? `⚠️ Overcrowded (+${space.overflow})` : `${space.free} space`}
+          <Row label={t('homeSpace.freeSpace', { defaultValue: 'Free Space:' })} valueColor={space.isOvercrowded ? '#e74c3c' : '#2ecc71'}>
+            {space.isOvercrowded
+              ? `⚠️ ${t('homeSpace.overcrowded', { defaultValue: 'OVERCROWDED' })} (+${space.overflow})`
+              : spaceUnits(space.free)}
           </Row>
-          <Row label="Max Mess Allowed:">{space.maxMess}</Row>
+          <Row label={t('homeSpace.maxMess', { defaultValue: 'Max Mess Allowed:' })}>{space.maxMess}</Row>
           <div style={{ color: '#cbd5e1', fontSize: '0.78rem', fontStyle: 'italic', marginTop: '4px', borderTop: '1px solid rgba(255, 255, 255, 0.1)', paddingTop: '4px' }}>
-            Mess reduces your relaxation rate and penalizes social visits if it exceeds 25. Clean DIY or hire a cleaning service.
+            {t('homeSpace.messNote', { defaultValue: 'Mess reduces your relaxation rate and penalizes social visits if it exceeds 25. Clean DIY or hire a cleaning service.' })}
           </div>
         </div>
         <button

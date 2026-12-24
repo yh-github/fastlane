@@ -14,10 +14,16 @@ export function StockTradeRow({ stock, quote, owned, playerMoney, onAction }: { 
 
   const canBuy = price > 0 && playerMoney >= price;
   const canSell = owned > 0;
+  const stockName = t(`stock.${stock.id}`, { defaultValue: stock.name });
 
   const handleBuyClick = () => {
     if (!canBuy) {
-      setReasonMsg(`You need at least $${price} in cash to buy 1 share of ${stock.name}. You currently have $${playerMoney}.`);
+      setReasonMsg(t('stocks.cannotBuy', {
+        price,
+        stock: stockName,
+        cash: playerMoney,
+        defaultValue: `You need at least $${price} in cash to buy 1 share of ${stockName}. You currently have $${playerMoney}.`
+      }));
     } else {
       setTradeMode('buy');
     }
@@ -25,7 +31,7 @@ export function StockTradeRow({ stock, quote, owned, playerMoney, onAction }: { 
 
   const handleSellClick = () => {
     if (!canSell) {
-      setReasonMsg(`You do not own any shares of ${stock.name} to sell.`);
+      setReasonMsg(t('stocks.cannotSell', { stock: stockName, defaultValue: `You do not own any shares of ${stockName} to sell.` }));
     } else {
       setTradeMode('sell');
     }
@@ -34,7 +40,7 @@ export function StockTradeRow({ stock, quote, owned, playerMoney, onAction }: { 
   return (
     <div style={{ padding: '12px', border: '1px solid #4aa', borderRadius: '6px', background: 'rgba(255,255,255,0.02)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-        <strong>{t(`stock.${stock.id}`, { defaultValue: stock.name })}</strong>
+        <strong>{stockName}</strong>
         <span style={{ color: '#00e5ff', fontWeight: 'bold' }}>
           {t('stocks.price', { price, defaultValue: `$${price}/share` })}
         </span>
@@ -80,7 +86,7 @@ export function StockTradeRow({ stock, quote, owned, playerMoney, onAction }: { 
 
       {reasonMsg && (
         <ActionReasonModal 
-          title="Stock Trade Unavailable" 
+          title={t('stocks.unavailable', { defaultValue: 'Stock Trade Unavailable' })}
           reason={reasonMsg} 
           onClose={() => setReasonMsg(null)} 
         />

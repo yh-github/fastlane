@@ -8,17 +8,11 @@ import { MessIcon } from '../../icons/MessIcon';
 import { ApartmentFurnishings } from './ApartmentFurnishings';
 import { DurableCardModal } from './DurableCardModal';
 import { ActionFeedbackBanner, dockBottom, InModal, type HomePanelProps, type InspectedDurable } from './homePanel';
-import { describeMealOptions, type FreshMealType, type HomeStatus } from './homeStatus';
+import { describeMealOptions, labelCannedMeal, labelFreshMeal, type HomeStatus } from './homeStatus';
 import { MessDetailsPopup } from './MessDetailsPopup';
 import { SpaceMessBar } from './SpaceMessBar';
 import { useHomeModalLayout } from './useHomeModalLayout';
 import type { HomeActions } from './wings/HomeWing';
-
-const FRESH_MEAL_LABELS: Record<FreshMealType, (hours: number) => string> = {
-  home_cooked: hours => `🍳 Cook Fresh (${hours}h)`,
-  microwave: hours => `⚡ Microwave Fresh (${hours}h)`,
-  cold_meal: hours => `🥗 Eat Cold (${hours}h)`,
-};
 
 const SECTION: CSSProperties = { background: 'rgba(255,255,255,0.03)', padding: '8px 10px', borderRadius: '6px' };
 
@@ -59,16 +53,18 @@ function CleaningButton({ actionTarget, color, isUnavailable, title, subtext, on
 function CleaningSection({ home, rules, actions }: { home: HomeStatus; rules: GameRules; actions: HomeActions }) {
   const { t } = useTranslation();
   const { clean, service } = home;
+  const cleanHours = formatHours(clean.hours);
+  const serviceHours = formatHours(service.hours);
   return (
     <div style={{ ...SECTION, border: '1px solid rgba(255,255,255,0.08)' }}>
-      <h4 style={{ margin: '0 0 6px 0', color: '#3498db', fontSize: '0.85em' }}>🧹 Cleaning & Maintenance</h4>
+      <h4 style={{ margin: '0 0 6px 0', color: '#3498db', fontSize: '0.85em' }}>🧹 {t('homeBasic.cleaning', { defaultValue: 'Cleaning & Maintenance' })}</h4>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         <CleaningButton
           actionTarget="clean"
           color="#2980b9"
           isUnavailable={clean.isDisabled}
-          title={`🧹 ${rules.helpfulUI ? `Clean Apartment (⏳ ${formatHours(clean.hours)}h)` : t('homeRelax.cleanBasic', { defaultValue: 'Clean Apartment' })}`}
-          subtext={<>Cleans <MessIcon /> {rules.usePhysicalMentalConditions ? `(-${clean.physicalCost} 💪)` : ''}</>}
+          title={`🧹 ${rules.helpfulUI ? t('homeBasic.cleanHours', { hours: cleanHours, defaultValue: `Clean Apartment (⏳ ${cleanHours}h)` }) : t('homeRelax.cleanBasic', { defaultValue: 'Clean Apartment' })}`}
+          subtext={<>{t('homeBasic.cleans', { defaultValue: 'Cleans' })} <MessIcon /> {rules.usePhysicalMentalConditions ? `(-${clean.physicalCost} 💪)` : ''}</>}
           onClick={actions.onClean}
         />
         <CleaningButton
@@ -76,9 +72,9 @@ function CleaningSection({ home, rules, actions }: { home: HomeStatus; rules: Ga
           color="#8e44ad"
           isUnavailable={service.isDisabled}
           title={`🧼 ${rules.helpfulUI
-            ? `Call Cleaning Service (⏳ ${formatHours(service.hours)}h, $${service.price})`
+            ? t('homeBasic.serviceHours', { hours: serviceHours, cost: service.price, defaultValue: `Call Cleaning Service (⏳ ${serviceHours}h, $${service.price})` })
             : t('homeRelax.cleaningServiceBasic', { cost: service.price, defaultValue: `Call Cleaning Service ($${service.price})` })}`}
-          subtext={<>Professional cleaning (-10 <MessIcon />)</>}
+          subtext={<>{t('homeBasic.proCleaning', { defaultValue: 'Professional cleaning' })} (-10 <MessIcon />)</>}
           onClick={actions.onHireService}
         />
       </div>
@@ -148,23 +144,24 @@ function MealButton({ label, color, canPrepare, onClick }: { label: string; colo
 }
 
 function MealPrepSection({ player, campaign, actions }: { player: PlayerState; campaign?: CampaignBundle; actions: HomeActions }) {
+  const { t } = useTranslation();
   const { fresh, canned } = describeMealOptions(player, campaign);
   return (
     <div style={{ ...SECTION, border: '1px solid rgba(245, 158, 11, 0.35)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-        <h4 style={{ margin: 0, color: '#f59e0b', fontSize: '0.85em' }}>🍳 Kitchen & Pantry (🥗 {fresh.units} • 🥫 {canned.units})</h4>
+        <h4 style={{ margin: 0, color: '#f59e0b', fontSize: '0.85em' }}>🍳 {t('homeBasic.kitchen', { defaultValue: 'Kitchen & Pantry' })} (🥗 {fresh.units} • 🥫 {canned.units})</h4>
         <button
           type="button"
           onClick={actions.onOpenPantry}
           style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', color: '#cbd5e1', borderRadius: '4px', padding: '2px 6px', fontSize: '0.72em', cursor: 'pointer' }}
         >
-          Details
+          {t('homeBasic.details', { defaultValue: 'Details' })}
         </button>
       </div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         {fresh.units > 0 && (
           <MealButton
-            label={FRESH_MEAL_LABELS[fresh.method](fresh.hours)}
+            label={labelFreshMeal(fresh, t)}
             color="#059669"
             canPrepare={fresh.canPrepare}
             onClick={() => actions.onAction?.({ type: 'prep_meal', mealType: fresh.method })}
@@ -172,7 +169,7 @@ function MealPrepSection({ player, campaign, actions }: { player: PlayerState; c
         )}
         {canned.units > 0 && (
           <MealButton
-            label={`🥫 Eat Canned (${canned.hours}h • -1 Max 💪, -1 🧠)`}
+            label={labelCannedMeal(canned.hours, t)}
             color="#d97706"
             canPrepare={canned.canPrepare}
             onClick={() => actions.onAction?.({ type: 'prep_meal', mealType: 'canned' })}
@@ -187,13 +184,18 @@ function RelaxButton({ home, rules, onRelax }: { home: HomeStatus; rules?: GameR
   const { t } = useTranslation();
   const { hours, isDisabled, relaxation, firstRelaxHappiness } = home.relax;
   const firstBonus = firstRelaxHappiness > 0 ? ` (+${firstRelaxHappiness} 😊)` : '';
+  const tooltip = t('homeBasic.relaxTooltip', {
+    hours: formatHours(hours),
+    gain: `+${relaxation} 🛌${firstBonus}`,
+    defaultValue: `Relax (${formatHours(hours)}h) +${relaxation} 🛌${firstBonus}`
+  });
   return (
     <button
       data-action-target="relax"
       data-testid="btn-relax"
       onClick={onRelax}
       disabled={isDisabled}
-      title={rules?.helpfulUI ? `Relax (${formatHours(hours)}h) +${relaxation} 🛌${firstBonus}` : undefined}
+      title={rules?.helpfulUI ? tooltip : undefined}
       style={{
         background: isDisabled ? '#333' : 'linear-gradient(180deg, #2ecc71 0%, #27ae60 100%)',
         color: isDisabled ? '#777' : '#fff',

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { CampaignBundle } from '../../../../engine/dataLoader';
 import { type GameRules, type PlayerState, calcCurioScaledLifestyle } from '../../../../engine/gameState';
 import type { GameAction } from '../../../../engine/actions/types';
+import { scopedTranslate } from '../../../scopedTranslate';
 
 export function SparePartsSection({
   player,
@@ -15,6 +16,7 @@ export function SparePartsSection({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const say = scopedTranslate(t, 'homeDurable');
 
   if ((player?.inventory.spareParts || 0) <= 0) {
     return (
@@ -28,14 +30,14 @@ export function SparePartsSection({
         textAlign: 'center',
         fontStyle: 'italic'
       }}>
-        No spare parts in inventory. Find them rummaging at the Pawn Shop.
+        {say('noParts', 'No spare parts in inventory. Find them rummaging at the Pawn Shop.')}
       </div>
     );
   }
 
   const hasTinkerHours = (player?.hoursRemaining ?? 0) >= 3;
   const isTinkerDisabled = !player || !hasTinkerHours || !onAction;
-  const skillPart = rules?.useSkills ? '+0.1 Tech Skill • ' : '';
+  const skillPart = rules?.useSkills ? `${say('techSkill', '+0.1 Tech Skill')} • ` : '';
   const moodPart = rules?.usePhysicalMentalConditions ? '+1 🧠' : '+1 😊';
 
   return (
@@ -56,7 +58,7 @@ export function SparePartsSection({
           <span style={{ fontSize: '0.74rem', color: '#cbd5e1' }}>⏳ 3h</span>
         </div>
         <div style={{ fontSize: '0.72rem', color: '#85ffb5' }}>
-          {skillPart}{moodPart} • +1 Gizmo (Curio)
+          {skillPart}{moodPart} • {say('gizmo', '+1 Gizmo (Curio)')}
         </div>
         <div style={{ fontSize: '0.68rem', color: '#94a3b8', fontStyle: 'italic' }}>
           {t('homeDurable.tinkerDesc', { defaultValue: 'Consumes 1 Box of Spare Parts to assemble a handmade gizmo curio.' })}
@@ -115,7 +117,7 @@ export function SparePartsSection({
           boxShadow: '0 2px 8px rgba(220, 38, 38, 0.4)'
         }}
       >
-        🗑️ Throw Away 1 Box of Parts (Frees 2 Space)
+        🗑️ {say('discardParts', 'Throw Away 1 Box of Parts (Frees 2 Space)')}
       </button>
     </div>
   );
@@ -134,6 +136,9 @@ export function CurioSection({
   onAction?: (action: GameAction) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
+  const say = scopedTranslate(t, 'homeDurable');
+  const lifestyle = calcCurioScaledLifestyle(knickKnacks, campaign);
   const totalCurios = knickKnacks + uninspectedKnickKnacks;
   if (totalCurios <= 0) {
     return (
@@ -147,7 +152,7 @@ export function CurioSection({
         textAlign: 'center',
         fontStyle: 'italic'
       }}>
-        No curios in inventory. Find them rummaging at the Pawn Shop.
+        {say('noCurios', 'No curios in inventory. Find them rummaging at the Pawn Shop.')}
       </div>
     );
   }
@@ -177,11 +182,11 @@ export function CurioSection({
           boxShadow: '0 2px 8px rgba(220, 38, 38, 0.4)'
         }}
       >
-        🗑️ Throw Away 1 Curio (Frees 2 Space)
+        🗑️ {say('discardCurio', 'Throw Away 1 Curio (Frees 2 Space)')}
       </button>
       <div style={{ fontSize: '0.70rem', color: '#94a3b8', textAlign: 'center', lineHeight: '1.3' }}>
-        {knickKnacks > 0 && <span>• {knickKnacks} on display shelf (+{calcCurioScaledLifestyle(knickKnacks, campaign)} Lifestyle) </span>}
-        {uninspectedKnickKnacks > 0 && <span style={{ color: '#38bdf8' }}>• {uninspectedKnickKnacks} pending weekend appraisal</span>}
+        {knickKnacks > 0 && <span>• {say('curiosShown', `${knickKnacks} on display shelf (+${lifestyle} Lifestyle)`, { count: knickKnacks, lifestyle })} </span>}
+        {uninspectedKnickKnacks > 0 && <span style={{ color: '#38bdf8' }}>• {say('curiosPending', `${uninspectedKnickKnacks} pending weekend appraisal`, { count: uninspectedKnickKnacks })}</span>}
       </div>
     </div>
   );
@@ -199,7 +204,7 @@ export function WardrobeSection({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
       <div style={{ fontSize: '0.72rem', color: '#94a3b8', textAlign: 'center', marginBottom: '2px' }}>
-        Select outfit to wear:
+        {t('homeDurable.selectOutfit', { defaultValue: 'Select outfit to wear:' })}
       </div>
       {([
         { id: 'none', label: t('inventoryModal.none', { defaultValue: 'None (Street Casual)' }), weeks: Infinity, icon: '👕' },
@@ -235,10 +240,12 @@ export function WardrobeSection({
             <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span>{outfit.icon}</span>
               <span>{outfit.label}</span>
-              {isSelected && <span style={{ color: '#3b82f6', fontSize: '0.75rem', fontWeight: 'bold' }}>✓ Wearing</span>}
+              {isSelected && <span style={{ color: '#3b82f6', fontSize: '0.75rem', fontWeight: 'bold' }}>{t('homeDurable.wearing', { defaultValue: '✓ Wearing' })}</span>}
             </span>
             <span style={{ fontSize: '0.75rem', color: isAvailable ? '#94a3b8' : '#64748b' }}>
-              {outfit.id === 'none' ? 'Always' : `${outfit.weeks} wks`}
+              {outfit.id === 'none'
+                ? t('homeDurable.always', { defaultValue: 'Always' })
+                : t('homeDurable.weeks', { weeks: outfit.weeks, defaultValue: `${outfit.weeks} wks` })}
             </span>
           </button>
         );

@@ -4,6 +4,8 @@ import { type CampaignBundle, getCampaignShopItemIds } from '../../../engine/dat
 import type { PlayerState, GameRules, OwnedAppliance } from '../../../engine/gameState';
 import { getClothesSwitchingRule } from '../../../engine/rules';
 import { getRobotVacuumStatus } from '../../../engine/statMath';
+import { scopedTranslate } from '../../scopedTranslate';
+import { getOutfitName } from './durableCard/cardMeta';
 
 export interface ApplianceSlotDef {
   slotId: string;
@@ -52,6 +54,8 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
   style
 }) => {
   const { t } = useTranslation();
+  const say = scopedTranslate(t, 'furnishings');
+  const spareParts = player.inventory?.spareParts || 0;
 
   // Group appliances so each unique ID has an entry, prioritizing broken copy if any is broken
   const uniqueApplianceIds = useMemo(() => Array.from(new Set(player.inventory?.appliances?.map(a => a.id) || [])), [player.inventory?.appliances]);
@@ -161,11 +165,20 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
           const isVacuumBlocked = Boolean(vacuumStatus?.isBlocked);
           const vacuumBlockedReason = vacuumStatus
             ? (vacuumStatus.isMessBlocked && vacuumStatus.isSpaceBlocked
-                ? 'Mess > 20 & < 5 free space'
+                ? say('vacuumBoth', 'Mess > 20 & < 5 free space')
                 : vacuumStatus.isMessBlocked
-                  ? 'Mess > 20'
-                  : 'Needs ≥ 5 free space')
+                  ? say('vacuumMess', 'Mess > 20')
+                  : say('vacuumSpace', 'Needs ≥ 5 free space'))
             : '';
+          const describeItem = (): string => {
+            const item = itemName;
+            if (!isOwned) return say('unowned', `${item} (Unowned — Available at Socket City/Z-Mart)`, { item });
+            if (isBroken) return say('brokenItem', `${item} (BROKEN — Needs Repair) — Click to maintain`, { item });
+            if (isVacuumBlocked) return say('blockedItem', `${item} (BLOCKED — ${vacuumBlockedReason}) — Click to inspect`, { item, reason: vacuumBlockedReason });
+            return isNew
+              ? say('newItem', `${item} (New) — Click to inspect`, { item })
+              : say('usedItem', `${item} (Used) — Click to inspect`, { item });
+          };
           const testId = isOwned ? `durable-card-${activeItemId}` : (slot.slotId === 'tv' ? 'durable-card-tv' : `durable-card-${slot.slotId}`);
 
           return (
@@ -179,13 +192,7 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
                 applianceData: ownedApp,
                 isOwned
               })}
-              title={isOwned 
-                ? (isBroken
-                    ? `${itemName} (BROKEN — Needs Repair) — Click to maintain`
-                    : (isVacuumBlocked
-                        ? `${itemName} (BLOCKED — ${vacuumBlockedReason}) — Click to inspect`
-                        : `${itemName} (${isNew ? 'New' : 'Used'}) — Click to inspect`))
-                : `${itemName} (Unowned — Available at Socket City/Z-Mart)`}
+              title={describeItem()}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -295,7 +302,7 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
                     zIndex: 2,
                     border: '1px solid #f87171'
                   }}>
-                    BROKEN
+                    {say('broken', 'BROKEN')}
                   </span>
                 ) : isVacuumBlocked ? (
                   <span
@@ -316,7 +323,7 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
                       border: '1px solid #fde68a'
                     }}
                   >
-                    ⚠️ CLUTTER
+                    ⚠️ {say('clutter', 'CLUTTER')}
                   </span>
                 ) : (
                   <span style={{
@@ -350,8 +357,8 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
                 isOwned
               })}
               title={isOwned 
-                ? `${bookName} (Book) — Click to inspect`
-                : `${bookName} (Book, Unowned — Available at Socket City/Z-Mart)`}
+                ? say('ownedBook', `${bookName} (Book) — Click to inspect`, { book: bookName })
+                : say('unownedBook', `${bookName} (Book, Unowned — Available at Socket City/Z-Mart)`, { book: bookName })}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -441,7 +448,7 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
           const dressWks = player.inventory?.dressClothesWeeks || 0;
           const businessWks = player.inventory?.businessClothesWeeks || 0;
           const totalClothes = casualWks + dressWks + businessWks;
-          const currentClothes = player.inventory?.selectedClothes || 'none';
+          const outfit = getOutfitName(player, t);
 
           return (
             <div
@@ -455,7 +462,7 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
                   isOwned: totalClothes > 0
                 });
               }}
-              title={`Wardrobe Closet\nCurrently wearing: ${currentClothes}\nClick to manage wardrobe.`}
+              title={say('wardrobeTooltip', `Wardrobe Closet\nCurrently wearing: ${outfit}\nClick to manage wardrobe.`, { outfit })}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -491,7 +498,7 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
                   marginTop: '2px'
                 }}
               >
-                Wardrobe
+                {say('wardrobe', 'Wardrobe')}
               </span>
               <span style={{
                 position: 'absolute',
@@ -507,7 +514,7 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
                 border: '1px solid #c084fc',
                 textTransform: 'capitalize'
               }}>
-                {currentClothes}
+                {outfit}
               </span>
             </div>
           );
@@ -600,7 +607,7 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
                   marginTop: '2px'
                 }}
               >
-                Curios
+                {say('curios', 'Curios')}
               </span>
               {isOwned && (
                 <span style={{
@@ -633,7 +640,11 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
               isBook: false,
               isOwned: (player.inventory?.spareParts || 0) > 0
             })}
-            title={`Box of Spare Parts\nYou have ${(player.inventory?.spareParts || 0)} boxes (${(player.inventory?.spareParts || 0) * 2} space).\nClick to tinker, inspect, or discard.`}
+            title={say(
+              'partsTooltip',
+              `Box of Spare Parts\nYou have ${spareParts} boxes (${spareParts * 2} space).\nClick to tinker, inspect, or discard.`,
+              { boxes: spareParts, space: spareParts * 2 }
+            )}
             style={{
               display: 'flex',
               flexDirection: 'column',
@@ -669,7 +680,7 @@ export const ApartmentFurnishings: React.FC<ApartmentFurnishingsProps> = ({
                 marginTop: '2px'
               }}
             >
-              Parts
+              {say('parts', 'Parts')}
             </span>
             {(player.inventory?.spareParts || 0) > 0 && (
               <span style={{

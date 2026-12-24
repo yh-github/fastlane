@@ -5,7 +5,16 @@ import { type PlayerState, type GameRules, isPlayerFed } from '../../../engine/g
 import { calcKitchenMealParameters } from '../../../engine/actions/homeActions';
 import type { CampaignBundle } from '../../../engine/dataLoader';
 import type { GameAction } from '../../../engine/actions/types';
+import { scopedTranslate } from '../../scopedTranslate';
 import { describeColdStorage } from './homeStatus';
+
+const NUTRITION_NAMES: Record<string, string> = {
+  home_cooked: 'Home Cooked',
+  microwave: 'Microwave',
+  cold_meal: 'Cold Meal',
+  fast_food: 'Fast Food',
+  canned: 'Canned',
+};
 
 interface PantryDetailsModalProps {
   player: PlayerState;
@@ -23,6 +32,8 @@ export const PantryDetailsModal: React.FC<PantryDetailsModalProps> = ({
   onClose
 }) => {
   const { t } = useTranslation();
+  const say = scopedTranslate(t, 'pantry');
+  const mealEaten = say(`tier_${player.nutritionTier ?? 'fed'}`, NUTRITION_NAMES[player.nutritionTier ?? ''] ?? 'Fed');
   const [actionFeedback, setActionFeedback] = useState<{ message: string; isError?: boolean } | null>(null);
 
   useEffect(() => {
@@ -62,51 +73,54 @@ export const PantryDetailsModal: React.FC<PantryDetailsModalProps> = ({
   // Dynamically select best fresh food prep method
   type FreshMealType = 'home_cooked' | 'microwave' | 'cold_meal';
   let bestFreshMethod: FreshMealType = 'cold_meal';
-  let freshMethodTitle = isStandaloneFreezer && !hasMicrowave
-    ? 'Cold Meal (Counter Thaw)'
-    : 'Cold Meal (Sandwich & Salad)';
+  let freshMethodTitle: string;
   let freshMethodIcon = '🥗';
-  let freshMethodDesc = `⏳ ${coldTime}h${isStandaloneFreezer ? (hasMicrowave ? ' (Micro thaw)' : ' (Slow thaw)') : ''} • 0 💪 • 0 🧹 → +0.5 🧠`;
+  let freshMethodDesc: string;
   let freshTimeNeeded = coldTime;
   let canCookFresh = false;
   let freshDisabledReason = '';
+  const sayHours = (hours: number) => say('hours', `⏳ ${hours}h`, { hours });
+  const sayNeedHours = (hours: number) => say('needHours', `Need ${hours}h`, { hours });
+  const microwaveName = t('item.microwave', { defaultValue: 'Microwave' });
+  const dishwasherPart = hasDishwasher ? ` + ${t('item.dishwasher', { defaultValue: 'Dishwasher' })}` : '';
 
   if (hasStove && currentPhys >= 1.5 && player.hoursRemaining >= cookTime) {
     bestFreshMethod = 'home_cooked';
-    freshMethodTitle = 'Home Cooked Meal';
+    freshMethodTitle = say('homeCooked', 'Home Cooked Meal');
     freshMethodIcon = '🍳';
-    freshMethodDesc = `Stove${hasMicrowave ? ' + Microwave' : ''}${hasDishwasher ? ' + Dishwasher' : ''} • ⏳ ${cookTime}h • -1.0 💪 • +${cookMess} 🧹 → Net +1.5 💪, +2.0 🧠`;
+    freshMethodDesc = `${t('item.stove', { defaultValue: 'Stove' })}${hasMicrowave ? ` + ${microwaveName}` : ''}${dishwasherPart} • ${sayHours(cookTime)} • -1.0 💪 • +${cookMess} 🧹 → ${say('net', 'Net')} +1.5 💪, +2.0 🧠`;
     freshTimeNeeded = cookTime;
     canCookFresh = freshUnits >= 1;
   } else if (hasMicrowave && player.hoursRemaining >= microwaveTime) {
     bestFreshMethod = 'microwave';
-    freshMethodTitle = 'Microwave Meal';
+    freshMethodTitle = say('microwaved', 'Microwave Meal');
     freshMethodIcon = '⚡';
-    freshMethodDesc = `Microwave${hasDishwasher ? ' + Dishwasher' : ''}${isStandaloneFreezer ? ' (defrost)' : ''} • ⏳ ${microwaveTime}h • 0 💪 • +${microwaveMess} 🧹 → +0.5 💪, +1.0 🧠`;
+    freshMethodDesc = `${microwaveName}${dishwasherPart}${isStandaloneFreezer ? ` ${say('defrost', '(defrost)')}` : ''} • ${sayHours(microwaveTime)} • 0 💪 • +${microwaveMess} 🧹 → +0.5 💪, +1.0 🧠`;
     freshTimeNeeded = microwaveTime;
     canCookFresh = freshUnits >= 1;
   } else {
     bestFreshMethod = 'cold_meal';
     freshMethodTitle = (hasStove && currentPhys < 1.5)
-      ? 'Cold Meal (Too exhausted for stove)'
-      : (isStandaloneFreezer && !hasMicrowave ? 'Cold Meal (Counter Thaw)' : 'Cold Meal (Sandwich & Salad)');
+      ? say('coldExhausted', 'Cold Meal (Too exhausted for stove)')
+      : (isStandaloneFreezer && !hasMicrowave ? say('coldThawed', 'Cold Meal (Counter Thaw)') : say('coldMeal', 'Cold Meal (Sandwich & Salad)'));
     freshMethodIcon = '🥗';
-    freshMethodDesc = `⏳ ${coldTime}h${isStandaloneFreezer ? (hasMicrowave ? ' (Micro thaw)' : ' (Slow thaw)') : ''} • 0 💪 • 0 🧹 → +0.5 🧠`;
+    const thaw = hasMicrowave ? say('microwaveThaw', '(Micro thaw)') : say('slowThaw', '(Slow thaw)');
+    freshMethodDesc = `${sayHours(coldTime)}${isStandaloneFreezer ? ` ${thaw}` : ''} • 0 💪 • 0 🧹 → +0.5 🧠`;
     freshTimeNeeded = coldTime;
     canCookFresh = freshUnits >= 1 && player.hoursRemaining >= coldTime;
   }
 
   if (freshUnits < 1) {
-    freshDisabledReason = 'No Fresh Food';
+    freshDisabledReason = say('noFresh', 'No Fresh Food');
   } else if (player.hoursRemaining < freshTimeNeeded) {
-    freshDisabledReason = `Need ${freshTimeNeeded}h`;
+    freshDisabledReason = sayNeedHours(freshTimeNeeded);
   }
 
   const canPrepCanned = cannedUnits >= 1 && player.hoursRemaining >= cannedTime;
   const cannedDisabledReason = cannedUnits < 1
-    ? 'No Cans'
+    ? say('noCans', 'No Cans')
     : player.hoursRemaining < cannedTime
-    ? `Need ${cannedTime}h`
+    ? sayNeedHours(cannedTime)
     : '';
 
   const handlePrep = async (mealType: 'home_cooked' | 'microwave' | 'cold_meal' | 'canned' | 'fast_food') => {
@@ -122,18 +136,18 @@ export const PantryDetailsModal: React.FC<PantryDetailsModalProps> = ({
         }
       }
       if (mealType === 'home_cooked') {
-        setActionFeedback({ message: '🍳 Cooked and ate home meal! Net +1.5 💪, +2.0 🧠', isError: false });
+        setActionFeedback({ message: say('ateHomeCooked', '🍳 Cooked and ate home meal! Net +1.5 💪, +2.0 🧠'), isError: false });
       } else if (mealType === 'microwave') {
-        setActionFeedback({ message: '⚡ Heated fresh meal in microwave! +0.5 💪, +1.0 🧠', isError: false });
+        setActionFeedback({ message: say('ateMicrowaved', '⚡ Heated fresh meal in microwave! +0.5 💪, +1.0 🧠'), isError: false });
       } else if (mealType === 'cold_meal') {
-        setActionFeedback({ message: '🥗 Prepared cold groceries (sandwich/salad)! +0.5 🧠 (Fed)', isError: false });
+        setActionFeedback({ message: say('ateCold', '🥗 Prepared cold groceries (sandwich/salad)! +0.5 🧠 (Fed)'), isError: false });
       } else if (mealType === 'canned') {
-        setActionFeedback({ message: '🥫 Ate canned rations. Staved off hunger (-1 Max 💪, -1 🧠).', isError: false });
+        setActionFeedback({ message: say('ateCanned', '🥫 Ate canned rations. Staved off hunger (-1 Max 💪, -1 🧠).'), isError: false });
       } else if (mealType === 'fast_food') {
-        setActionFeedback({ message: '🍔 Ate fast food takeout! Quick fuel (+1.0 🧠, +1 👥).', isError: false });
+        setActionFeedback({ message: say('ateFastFood', '🍔 Ate fast food takeout! Quick fuel (+1.0 🧠, +1 👥).'), isError: false });
       }
     } catch (err: any) {
-      setActionFeedback({ message: err?.message || 'Action failed', isError: true });
+      setActionFeedback({ message: err?.message || say('failed', 'Action failed'), isError: true });
     }
   };
 
@@ -224,9 +238,15 @@ export const PantryDetailsModal: React.FC<PantryDetailsModalProps> = ({
               paddingBottom: '6px'
             }}
           >
-            <span style={{ color: '#94a3b8' }}>Appliance Status:</span>
+            <span style={{ color: '#94a3b8' }}>{say('appliances', 'Appliance Status:')}</span>
             <span style={{ fontWeight: 'bold', color: hasFridge ? '#2ecc71' : (capacity > 0 ? '#38bdf8' : '#e67e22'), fontSize: '0.8rem' }}>
-              {hasFridge && hasFreezer ? '🧊 Fridge + Freezer' : hasFridge ? '🧊 Refrigerator Active' : capacity > 0 ? '❄️ Frozen storage (6 wks, +thaw time)' : '⚠️ No Cold Storage'}
+              {hasFridge && hasFreezer
+                ? t('homeRelax.fridgeFreezer', { defaultValue: '🧊 Fridge + Freezer' })
+                : hasFridge
+                  ? t('homeRelax.fridgeActive', { defaultValue: '🧊 Refrigerator Active' })
+                  : capacity > 0
+                    ? t('homeRelax.freezerOnly', { defaultValue: '❄️ Frozen storage (6 wks, +thaw time)' })
+                    : say('noColdStorage', '⚠️ No Cold Storage')}
             </span>
           </div>
 
@@ -250,7 +270,7 @@ export const PantryDetailsModal: React.FC<PantryDetailsModalProps> = ({
 
           {fastFoodItems.length > 0 && (
             <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.1)', paddingTop: '6px' }}>
-              <div style={{ color: '#94a3b8', marginBottom: '4px', fontSize: '0.8rem' }}>Fast Food Takeout:</div>
+              <div style={{ color: '#94a3b8', marginBottom: '4px', fontSize: '0.8rem' }}>{say('takeout', 'Fast Food Takeout:')}</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
                 {fastFoodItems.map((ff, idx) => {
                   const itemDef = campaign?.items?.find(i => i.id === ff.itemId);
@@ -311,7 +331,7 @@ export const PantryDetailsModal: React.FC<PantryDetailsModalProps> = ({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontWeight: 'bold', color: '#fff', fontSize: '0.88rem' }}>
-                🍳 Weekly Meal Prep
+                🍳 {say('mealPrep', 'Weekly Meal Prep')}
               </span>
               <span style={{
                 background: hasEaten ? '#064e3b' : '#78350f',
@@ -322,7 +342,7 @@ export const PantryDetailsModal: React.FC<PantryDetailsModalProps> = ({
                 borderRadius: '4px',
                 border: `1px solid ${hasEaten ? '#059669' : '#d97706'}`
               }}>
-                {hasEaten ? '✓ Fed & Fuelled' : '⚠️ Unfed'}
+                {hasEaten ? say('fed', '✓ Fed & Fuelled') : say('unfed', '⚠️ Unfed')}
               </span>
             </div>
 
@@ -359,10 +379,10 @@ export const PantryDetailsModal: React.FC<PantryDetailsModalProps> = ({
               >
                 <div style={{ fontSize: '1.5rem' }}>🥗</div>
                 <div style={{ fontWeight: 'bold', color: '#6ee7b7', fontSize: '0.92rem' }}>
-                  Weekly Nutrition Secured!
+                  {say('secured', 'Weekly Nutrition Secured!')}
                 </div>
                 <div style={{ color: '#a7f3d0', fontSize: '0.78rem', lineHeight: 1.4 }}>
-                  You are fed and fuel-ready for the week ({player.nutritionTier === 'home_cooked' ? 'Home Cooked' : player.nutritionTier === 'microwave' ? 'Microwave' : player.nutritionTier === 'cold_meal' ? 'Cold Meal' : player.nutritionTier === 'fast_food' ? 'Fast Food' : player.nutritionTier === 'canned' ? 'Canned' : 'Fed'}). Relaxing will provide full physical & mental recovery.
+                  {say('securedDesc', `You are fed and fuel-ready for the week (${mealEaten}). Relaxing will provide full physical & mental recovery.`, { meal: mealEaten })}
                 </div>
                 <button
                   type="button"
@@ -387,7 +407,7 @@ export const PantryDetailsModal: React.FC<PantryDetailsModalProps> = ({
             ) : (
               <>
                 <div style={{ color: '#fed7aa', fontSize: '0.75rem', lineHeight: 1.35 }}>
-                  Prepare food for the week. Relaxing without eating causes permanent exhaustion penalties (-1 Max 💪 & 🧠).
+                  {say('prepHint', 'Prepare food for the week. Relaxing without eating causes permanent exhaustion penalties (-1 Max 💪 & 🧠).')}
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
@@ -413,7 +433,7 @@ export const PantryDetailsModal: React.FC<PantryDetailsModalProps> = ({
                   >
                     <div>
                       <div style={{ fontWeight: 'bold', fontSize: '0.84rem' }}>
-                        {freshMethodIcon} Prepare Fresh Food ({freshMethodTitle})
+                        {freshMethodIcon} {say('prepFresh', 'Prepare Fresh Food')} ({freshMethodTitle})
                       </div>
                       <div style={{ fontSize: '0.68rem', opacity: 0.85, marginTop: '2px' }}>
                         {freshMethodDesc}
@@ -446,9 +466,9 @@ export const PantryDetailsModal: React.FC<PantryDetailsModalProps> = ({
                     }}
                   >
                     <div>
-                      <div style={{ fontWeight: 'bold', fontSize: '0.84rem' }}>🥫 Prepare Canned Food (Heated Rations)</div>
+                      <div style={{ fontWeight: 'bold', fontSize: '0.84rem' }}>🥫 {say('prepCanned', 'Prepare Canned Food (Heated Rations)')}</div>
                       <div style={{ fontSize: '0.68rem', opacity: 0.85, marginTop: '2px' }}>
-                        ⏳ {cannedTime}h {hasMicrowave ? '(Microwave)' : ''} • +{cannedMess} 🧹 • -1 Max 💪, -1 🧠 (Emergency rations)
+                        {sayHours(cannedTime)} {hasMicrowave ? `(${microwaveName})` : ''} • +{cannedMess} 🧹 • {say('cannedCost', '-1 Max 💪, -1 🧠 (Emergency rations)')}
                       </div>
                     </div>
                     {!canPrepCanned && (

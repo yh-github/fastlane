@@ -4,6 +4,7 @@ import type { GameRules, PlayerState } from '../../../../engine/gameState';
 import type { GameAction } from '../../../../engine/actions/types';
 import { calcDiySuccessChance, calcRepairmanCost, calcThrowOutMess } from '../../../../engine/actions/maintenanceActions';
 import { MessIcon } from '../../../icons/MessIcon';
+import { scopedTranslate } from '../../../scopedTranslate';
 
 interface MaintenanceSectionProps {
   itemId: string;
@@ -25,6 +26,7 @@ export function MaintenanceSection({
   onClose,
 }: MaintenanceSectionProps) {
   const { t } = useTranslation();
+  const say = scopedTranslate(t, 'repair');
 
   const diyBreakdown = player
     ? calcDiySuccessChance(player, campaign, rules, undefined, itemId)
@@ -34,13 +36,15 @@ export function MaintenanceSection({
   const curMental = player?.mentalCondition ?? 50;
   const hasDiyStamina = !rules?.usePhysicalMentalConditions || (curPhys - 2 >= 1.0 && curMental - 1 >= 1.0);
   const isDiyDisabled = !player || !hasDiyHours || !hasDiyStamina || !onAction;
-  const diyDisabledReason = !hasDiyHours ? 'Need 6h' : (!hasDiyStamina ? 'Exhausted' : '');
+  const diyDisabledReason = !hasDiyHours ? say('needHours', 'Need 6h', { hours: 6 }) : (!hasDiyStamina ? say('exhausted', 'Exhausted') : '');
 
   const repairCost = calcRepairmanCost(itemId, economicIndex, campaign);
   const hasRepairHours = (player?.hoursRemaining ?? 0) >= 1;
   const hasRepairMoney = (player?.money ?? 0) >= repairCost;
   const isRepairDisabled = !player || !hasRepairHours || !hasRepairMoney || !onAction;
-  const repairDisabledReason = !hasRepairHours ? 'Need 1h' : (!hasRepairMoney ? `Need $${repairCost}` : '');
+  const repairDisabledReason = !hasRepairHours
+    ? say('needHours', 'Need 1h', { hours: 1 })
+    : (!hasRepairMoney ? say('needMoney', `Need $${repairCost}`, { cost: repairCost }) : '');
 
   const throwMess = calcThrowOutMess(itemId, campaign);
 
@@ -63,7 +67,7 @@ export function MaintenanceSection({
         justifyContent: 'space-between'
       }}>
         <span>🛠️ {t('homeDurable.maintenanceTitle', { defaultValue: 'Appliance Maintenance' })}</span>
-        <span style={{ fontSize: '0.70rem', color: '#fca5a5' }}>Choose option:</span>
+        <span style={{ fontSize: '0.70rem', color: '#fca5a5' }}>{say('choose', 'Choose option:')}</span>
       </div>
       <div style={{ fontSize: '0.72rem', color: '#fca5a5', lineHeight: '1.3' }}>
         {t('homeDurable.brokenDesc', { defaultValue: 'This appliance has broken down and does not function until repaired.' })}
@@ -77,14 +81,14 @@ export function MaintenanceSection({
         border: '1px solid rgba(255,255,255,0.08)'
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-          <strong style={{ fontSize: '0.82rem', color: '#38bdf8' }}>🔧 DIY Fix</strong>
+          <strong style={{ fontSize: '0.82rem', color: '#38bdf8' }}>🔧 {say('diy', 'DIY Fix')}</strong>
           <span style={{ fontSize: '0.74rem', color: '#cbd5e1' }}>{rules?.helpfulUI ? '⏳ 6h | -2 💪 | -1 🧠' : '-2 💪 | -1 🧠'}</span>
         </div>
         <div style={{ fontSize: '0.72rem', color: '#85ffb5', marginBottom: '2px' }}>
-          Success: <strong>{diyBreakdown.totalChance}%</strong> ({diyBreakdown.baseChance}% Base + {diyBreakdown.techBonus}% Tech + {diyBreakdown.electronicsBonus}% Electronics{diyBreakdown.partsBonus ? ` + ${diyBreakdown.partsBonus}% Parts` : ''} - {diyBreakdown.complexityPenalty} Complexity)
+          {say('success', 'Success:')} <strong>{diyBreakdown.totalChance}%</strong> ({diyBreakdown.baseChance}% {say('base', 'Base')} + {diyBreakdown.techBonus}% {say('tech', 'Tech')} + {diyBreakdown.electronicsBonus}% {say('electronics', 'Electronics')}{diyBreakdown.partsBonus ? ` + ${diyBreakdown.partsBonus}% ${say('parts', 'Parts')}` : ''} - {diyBreakdown.complexityPenalty} {say('complexity', 'Complexity')})
         </div>
         <div style={{ fontSize: '0.68rem', color: '#94a3b8', fontStyle: 'italic', marginBottom: '6px' }}>
-          Success: Restores to Used, +3 🧠, +0.5 Tech Skill • Fail: Remains broken, +0.1 Tech Skill
+          {say('diyOutcomes', 'Success: Restores to Used, +3 🧠, +0.5 Tech Skill • Fail: Remains broken, +0.1 Tech Skill')}
         </div>
         <button
           data-action-target="diy-fix"
@@ -105,7 +109,7 @@ export function MaintenanceSection({
             boxShadow: isDiyDisabled ? 'none' : '0 2px 8px rgba(2, 132, 199, 0.4)'
           }}
         >
-          🔧 Attempt DIY Fix {diyDisabledReason ? `(${diyDisabledReason})` : ''}
+          🔧 {say('attemptDiy', 'Attempt DIY Fix')} {diyDisabledReason ? `(${diyDisabledReason})` : ''}
         </button>
       </div>
 
@@ -117,11 +121,11 @@ export function MaintenanceSection({
         border: '1px solid rgba(255,255,255,0.08)'
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-          <strong style={{ fontSize: '0.82rem', color: '#c084fc' }}>📞 Call Repairman</strong>
+          <strong style={{ fontSize: '0.82rem', color: '#c084fc' }}>📞 {say('repairman', 'Call Repairman')}</strong>
           <span style={{ fontSize: '0.74rem', color: '#cbd5e1' }}>{rules?.helpfulUI ? `⏳ 1h | $${repairCost}` : `$${repairCost}`}</span>
         </div>
         <div style={{ fontSize: '0.68rem', color: '#94a3b8', fontStyle: 'italic', marginBottom: '6px' }}>
-          Professional repair. Guaranteed fix, restores to ✨ Brand New condition.
+          {say('repairmanDesc', 'Professional repair. Guaranteed fix, restores to ✨ Brand New condition.')}
         </div>
         <button
           data-action-target="call-repairman"
@@ -142,7 +146,7 @@ export function MaintenanceSection({
             boxShadow: isRepairDisabled ? 'none' : '0 2px 8px rgba(147, 51, 234, 0.4)'
           }}
         >
-          📞 Hire Repairman (${repairCost}) {repairDisabledReason ? `(${repairDisabledReason})` : ''}
+          📞 {say('hire', `Hire Repairman ($${repairCost})`, { cost: repairCost })} {repairDisabledReason ? `(${repairDisabledReason})` : ''}
         </button>
       </div>
 
@@ -154,13 +158,13 @@ export function MaintenanceSection({
         border: '1px solid rgba(255,255,255,0.08)'
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-          <strong style={{ fontSize: '0.82rem', color: '#f87171' }}>🗑️ Throw Out</strong>
-          <span style={{ fontSize: '0.74rem', color: '#cbd5e1' }}>{rules?.helpfulUI ? '⏳ 0h | Free' : 'Free'}</span>
+          <strong style={{ fontSize: '0.82rem', color: '#f87171' }}>🗑️ {say('throwOut', 'Throw Out')}</strong>
+          <span style={{ fontSize: '0.74rem', color: '#cbd5e1' }}>{rules?.helpfulUI ? '⏳ 0h | ' : ''}{say('free', 'Free')}</span>
         </div>
         <div style={{ fontSize: '0.68rem', color: '#94a3b8', fontStyle: 'italic', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '3px', flexWrap: 'wrap' }}>
-          <span>Discards appliance permanently. Leaves +{throwMess}</span>
+          <span>{say('discards', `Discards appliance permanently. Leaves +${throwMess}`, { amount: throwMess })}</span>
           <MessIcon />
-          <span>in apartment.</span>
+          <span>{say('inApartment', 'in apartment.')}</span>
         </div>
         <button
           data-action-target="throw-out-appliance"
@@ -182,7 +186,7 @@ export function MaintenanceSection({
             boxShadow: '0 2px 8px rgba(220, 38, 38, 0.4)'
           }}
         >
-          🗑️ Throw Out (+{throwMess} Mess)
+          🗑️ {say('throwOutMess', `Throw Out (+${throwMess} Mess)`, { amount: throwMess })}
         </button>
       </div>
     </div>

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { GameRules, PlayerState } from '../../../../engine/gameState';
 import type { FastFoodEatMode, GameAction } from '../../../../engine/actions/types';
 import { calcEconomyPrice } from '../../../../engine/economyEngine';
+import { scopedTranslate } from '../../../scopedTranslate';
 
 interface ShopPurchaseSectionProps {
   itemId: string;
@@ -47,6 +48,10 @@ export function ShopPurchaseSection({
   onClose,
 }: ShopPurchaseSectionProps) {
   const { t } = useTranslation();
+  const say = scopedTranslate(t, 'shop');
+  const plural = buyQuantity > 1 ? 's' : '';
+  const weeklyPrice = Math.round(adjustedPrice / buyQuantity);
+  const bulkSavings = calcEconomyPrice(55, economicIndex ?? 0) * buyQuantity - adjustedPrice;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -62,10 +67,12 @@ export function ShopPurchaseSection({
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '0.76rem', fontWeight: 'bold', color: '#00e5ff' }}>
-              {isBulkGrocery ? '🥗 Weeks of Groceries:' : '🎟️ Ticket Packs (10/pack):'}
+              {isBulkGrocery ? say('groceryWeeks', '🥗 Weeks of Groceries:') : say('ticketPacks', '🎟️ Ticket Packs (10/pack):')}
             </span>
             <span style={{ fontSize: '0.80rem', fontWeight: 'bold', color: '#fff' }}>
-              {isBulkGrocery ? `${buyQuantity} wk${buyQuantity > 1 ? 's' : ''}` : `${buyQuantity * 10} tickets (${buyQuantity} pack${buyQuantity > 1 ? 's' : ''})`}
+              {isBulkGrocery
+                ? say('weeks', `${buyQuantity} wk${plural}`, { weeks: buyQuantity })
+                : say('tickets', `${buyQuantity * 10} tickets (${buyQuantity} pack${plural})`, { tickets: buyQuantity * 10, packs: buyQuantity })}
             </span>
           </div>
 
@@ -137,14 +144,16 @@ export function ShopPurchaseSection({
                   fontWeight: buyQuantity === preset ? 'bold' : 'normal'
                 }}
               >
-                {isBulkGrocery ? `${preset}w` : `${preset * 10}`}
+                {isBulkGrocery ? say('weeksShort', `${preset}w`, { weeks: preset }) : `${preset * 10}`}
               </button>
             ))}
           </div>
 
           {isBulkGrocery && (
             <div style={{ fontSize: '0.68rem', color: '#94a3b8', textAlign: 'center' }}>
-              ${Math.round(adjustedPrice / buyQuantity)}/wk • {(calcEconomyPrice(55, economicIndex ?? 0) * buyQuantity) - adjustedPrice > 0 ? `Bulk savings: $${(calcEconomyPrice(55, economicIndex ?? 0) * buyQuantity) - adjustedPrice}` : 'Standard rate'}
+              {say('perWeek', `$${weeklyPrice}/wk`, { cost: weeklyPrice })} • {bulkSavings > 0
+                ? say('savings', `Bulk savings: $${bulkSavings}`, { amount: bulkSavings })
+                : say('standardRate', 'Standard rate')}
             </div>
           )}
         </div>
@@ -194,8 +203,8 @@ export function ShopPurchaseSection({
                 style={{ accentColor: '#00e5ff', margin: 0, flexShrink: 0 }}
               />
               <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-                <strong style={{ fontSize: '0.74rem', color: '#fff' }}>🏃 Grab &amp; Go (0h)</strong>
-                <span style={{ fontSize: '0.64rem', color: '#cbd5e1' }}>Food only • No bonuses</span>
+                <strong style={{ fontSize: '0.74rem', color: '#fff' }}>{say('grabAndGo', '🏃 Grab & Go (0h)')}</strong>
+                <span style={{ fontSize: '0.64rem', color: '#cbd5e1' }}>{say('foodOnly', 'Food only • No bonuses')}</span>
               </span>
             </label>
             <label
@@ -224,9 +233,9 @@ export function ShopPurchaseSection({
                 style={{ accentColor: '#00e5ff', margin: 0, flexShrink: 0 }}
               />
               <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-                <strong style={{ fontSize: '0.74rem', color: '#fff' }}>🍽️ Sit-Down (1h)</strong>
+                <strong style={{ fontSize: '0.74rem', color: '#fff' }}>{say('sitDown', '🍽️ Sit-Down (1h)')}</strong>
                 <span style={{ fontSize: '0.64rem', color: (player?.hoursRemaining ?? 0) < 1 ? '#f87171' : '#cbd5e1' }}>
-                  {(player?.hoursRemaining ?? 0) < 1 ? 'Need 1h remaining' : 'Full Phys/Mental/Social'}
+                  {(player?.hoursRemaining ?? 0) < 1 ? say('needHour', 'Need 1h remaining') : say('allBonuses', 'Full Phys/Mental/Social')}
                 </span>
               </span>
             </label>

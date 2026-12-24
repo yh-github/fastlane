@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GameRules } from '../../../engine/gameState';
 import { MessIcon } from '../../icons/MessIcon';
-import type { SpaceStatus } from './homeStatus';
+import { type SpaceStatus, translateMessLevel } from './homeStatus';
 
 interface SpaceMessBarProps {
   space: SpaceStatus;
@@ -56,10 +56,15 @@ function Label({ style, children }: { style?: CSSProperties; children: ReactNode
 }
 
 function FreeSpace({ space, variant }: Pick<SpaceMessBarProps, 'space' | 'variant'>) {
+  const { t } = useTranslation();
+  const full = t('homeSpace.full', { defaultValue: 'FULL' });
+  const free = t('homeSpace.free', { space: space.free, defaultValue: `${space.free} free` });
   if (variant === 'basic') {
     return (
       <Label style={{ color: space.isOvercrowded ? '#ff6b6b' : '#fff' }}>
-        {space.isOvercrowded ? `⚠️ OVERCROWDED (+${space.overflow})` : space.free === 0 ? 'FULL' : `${space.free} free`}
+        {space.isOvercrowded
+          ? `⚠️ ${t('homeSpace.overcrowded', { defaultValue: 'OVERCROWDED' })} (+${space.overflow})`
+          : space.free === 0 ? full : free}
       </Label>
     );
   }
@@ -70,9 +75,9 @@ function FreeSpace({ space, variant }: Pick<SpaceMessBarProps, 'space' | 'varian
           ⚠️ +{space.overflow}
         </span>
       ) : space.free === 0 ? (
-        <span style={{ color: '#f39c12' }}>FULL</span>
+        <span style={{ color: '#f39c12' }}>{full}</span>
       ) : (
-        <span style={{ color: '#2ecc71' }}>{space.free} free</span>
+        <span style={{ color: '#2ecc71' }}>{free}</span>
       )}
     </Label>
   );
@@ -98,7 +103,8 @@ export function SpaceMessBar({ space, rules, onShowDetails, variant }: SpaceMess
 
   const { mess, messLevel, isOvercrowded } = space;
   const frame = FRAME[variant];
-  const messWithLabel = `${mess} (${messLevel.label})`;
+  const messLabel = translateMessLevel(messLevel, t);
+  const messWithLabel = `${mess} (${messLabel})`;
   return (
     <div
       id="home-mess-bar"
@@ -134,7 +140,7 @@ export function SpaceMessBar({ space, rules, onShowDetails, variant }: SpaceMess
               zIndex: 2
             }}
           />
-          <Label>🛋️ {space.durables} space</Label>
+          <Label>🛋️ {t('common.spaceUnits', { space: space.durables, defaultValue: `${space.durables} space` })}</Label>
           <FreeSpace space={space} variant={variant} />
           <MessAmount space={space} variant={variant} basicText={messWithLabel} text={messWithLabel} />
         </Track>
@@ -145,8 +151,8 @@ export function SpaceMessBar({ space, rules, onShowDetails, variant }: SpaceMess
             percent={space.messPercent}
             style={{ backgroundColor: messLevel.color, transition: 'width 0.5s ease-in-out, background-color 0.5s ease', zIndex: 1 }}
           />
-          <MessAmount space={space} variant={variant} basicText={`Mess: ${mess}`} text={`${mess}`} />
-          <Label>{messLevel.label}</Label>
+          <MessAmount space={space} variant={variant} basicText={`${t('homeSpace.mess', { defaultValue: 'Mess:' })} ${mess}`} text={`${mess}`} />
+          <Label>{messLabel}</Label>
         </Track>
       )}
     </div>

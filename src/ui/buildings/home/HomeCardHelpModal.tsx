@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { GameRules } from '../../../engine/gameState';
 import { formatHours } from '../../../engine/statMath';
 import { MessIcon } from '../../icons/MessIcon';
+import { scopedTranslate } from '../../scopedTranslate';
 import type { HomeStatus } from './homeStatus';
 
 export type HomeActionType = 'relax' | 'host' | 'clean' | 'service' | 'pantry';
@@ -30,9 +31,11 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
   const { t } = useTranslation();
   const { relax, host, clean, service, coldStorage: { hasFridge, hasFreezer, capacity } } = home;
 
+  const h = scopedTranslate(t, 'homeHelp');
+
   let title = '';
   let icon = '🛋️';
-  let badge = 'HOME STRATEGY GUIDE';
+  let badge = '';
   let themeColor = '#10b981';
   let glowColor = 'rgba(16, 185, 129, 0.4)';
   let fluff = '';
@@ -45,186 +48,188 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
     case 'relax':
       title = t('homeRelax.relaxTitle', { defaultValue: 'Relax & Recharge' });
       icon = '🛌';
-      badge = 'LEISURE';
+      badge = h('leisure', 'LEISURE');
       themeColor = '#34d399';
       glowColor = 'rgba(52, 211, 153, 0.4)';
-      fluff = '"Sink into your favorite armchair, kick off your shoes, and let the city\'s grind melt away. A quiet evening restores your vitality."';
-      rationale = 'Spending dedicated downtime at home replenishes essential physical energy and mental clarity needed to avoid exhaustion and career burnout.';
+      fluff = h('relaxFluff', '"Sink into your favorite armchair, kick off your shoes, and let the city\'s grind melt away. A quiet evening restores your vitality."');
+      rationale = h('relaxWhy', 'Spending dedicated downtime at home replenishes essential physical energy and mental clarity needed to avoid exhaustion and career burnout.');
       inputs.push({
         icon: '⏳',
-        title: 'Time Investment',
-        desc: `${formatHours(relax.hours)} hours of your week`
+        title: h('time', 'Time Investment'),
+        desc: h('relaxHours', `${formatHours(relax.hours)} hours of your week`, { hours: formatHours(relax.hours) })
       });
       if (rules?.usePhysicalMentalConditions) {
         inputs.push({
           icon: relax.isFed ? '🥗' : '⚠️',
-          title: relax.isFed ? 'Pantry Sustenance' : 'Pantry Depleted (Starving)',
+          title: relax.isFed ? h('fed', 'Pantry Sustenance') : h('starving', 'Pantry Depleted (Starving)'),
           desc: relax.isFed
-            ? 'Food available in your pantry provides full recovery nutrients.'
-            : `Without food, you still recover condition (+${relax.physical} Physical, +${relax.mental} Mental), but suffer -1 to maximum permanent stats!`
+            ? h('fedDesc', 'Food available in your pantry provides full recovery nutrients.')
+            : h('starvingDesc', `Without food, you still recover condition (+${relax.physical} Physical, +${relax.mental} Mental), but suffer -1 to maximum permanent stats!`, { physical: relax.physical, mental: relax.mental })
         });
         outputs.push({
           icon: '💪',
-          title: 'Physical Vitality',
+          title: h('physical', 'Physical Vitality'),
           desc: relax.maxPhysical > 0
-            ? `+${relax.maxPhysical} Max Physical (at full Physical, Relax expands your Max Physical cap instead of current Physical; relax again to fill it)`
+            ? h('maxPhysicalDesc', `+${relax.maxPhysical} Max Physical (at full Physical, Relax expands your Max Physical cap instead of current Physical; relax again to fill it)`, { amount: relax.maxPhysical })
             : relax.isAtFullPhysical
-              ? 'Physical Condition is already at the global maximum cap.'
-              : `+${relax.physical} Physical Condition recovered`
+              ? h('physicalFull', 'Physical Condition is already at the global maximum cap.')
+              : h('physicalDesc', `+${relax.physical} Physical Condition recovered`, { amount: relax.physical })
         });
         outputs.push({
           icon: '🧠',
-          title: 'Mental Clarity',
-          desc: `+${relax.mental} Mental Condition restored`
+          title: h('mental', 'Mental Clarity'),
+          desc: h('mentalDesc', `+${relax.mental} Mental Condition restored`, { amount: relax.mental })
         });
         if (rules?.trackMess && relax.mess > 0) {
           outputs.push({
             icon: <MessIcon />,
-            title: 'Apartment Mess',
-            desc: `+${relax.mess} Mess generated from spending time living at home`
+            title: h('mess', 'Apartment Mess'),
+            desc: h('messDesc', `+${relax.mess} Mess generated from spending time living at home`, { amount: relax.mess })
           });
         }
       } else {
         outputs.push({
           icon: '😊',
-          title: 'Happiness Boost',
-          desc: 'Increases personal happiness and relaxation score.'
+          title: h('happiness', 'Happiness Boost'),
+          desc: h('happinessDesc', 'Increases personal happiness and relaxation score.')
         });
       }
-      tips.push('Ensure your pantry is stocked before relaxing so you do not suffer starvation penalties.');
+      tips.push(h('relaxTip1', 'Ensure your pantry is stocked before relaxing so you do not suffer starvation penalties.'));
       if (rules?.usePhysicalMentalConditions) {
-        tips.push('Relaxing while fed at full Physical raises Max Physical (by half normal Physical recovery, up to the global cap) instead of current Physical; relax a second time to fill the new capacity.');
+        tips.push(h('relaxTip2', 'Relaxing while fed at full Physical raises Max Physical (by half normal Physical recovery, up to the global cap) instead of current Physical; relax a second time to fill the new capacity.'));
       }
-      tips.push('Appliances like TV, Stereo, Microwave, and Hot Tub improve relaxation gains.');
+      tips.push(h('relaxTip3', 'Appliances like TV, Stereo, Microwave, and Hot Tub improve relaxation gains.'));
       break;
 
     case 'host': {
       title = t('homeRelax.socializeTitle', { defaultValue: 'Host a Gathering' });
       icon = '🎉';
-      badge = 'HOSPITALITY';
+      badge = h('hospitality', 'HOSPITALITY');
       themeColor = '#38bdf8';
       glowColor = 'rgba(56, 189, 248, 0.4)';
-      fluff = '"Invite friends and colleagues over for lively banter, drinks, and good times. Genuine hospitality elevates your social standing, but leaves dishes and clutter in its wake!"';
-      rationale = 'Hosting gatherings is the fastest route to boosting your social score and professional networking, though it demands cash for refreshments and cleanup effort afterwards.';
+      fluff = h('hostFluff', '"Invite friends and colleagues over for lively banter, drinks, and good times. Genuine hospitality elevates your social standing, but leaves dishes and clutter in its wake!"');
+      rationale = h('hostWhy', 'Hosting gatherings is the fastest route to boosting your social score and professional networking, though it demands cash for refreshments and cleanup effort afterwards.');
       if (!host) break;
       const { timeCost, minCashNeeded: minCash, maxCashNeeded: maxCash, minReward, maxReward } = host;
       inputs.push({
         icon: '⏳',
-        title: 'Time Investment',
-        desc: `${timeCost} hours hosting guests`
+        title: h('time', 'Time Investment'),
+        desc: h('hostHours', `${timeCost} hours hosting guests`, { hours: timeCost })
       });
       inputs.push({
         icon: '💵',
-        title: 'Hospitality Expenses',
-        desc: minCash === maxCash ? `$${minCash} for food and drinks` : `$${minCash}–$${maxCash} depending on guest count and furnishings`
+        title: h('hostCost', 'Hospitality Expenses'),
+        desc: minCash === maxCash
+          ? h('hostCostFixed', `$${minCash} for food and drinks`, { cost: minCash })
+          : h('hostCostRange', `$${minCash}–$${maxCash} depending on guest count and furnishings`, { min: minCash, max: maxCash })
       });
       outputs.push({
         icon: '👥',
-        title: 'Social Standing',
-        desc: `+${minReward}..+${maxReward} Social bonus points`
+        title: h('social', 'Social Standing'),
+        desc: h('socialDesc', `+${minReward}..+${maxReward} Social bonus points`, { min: minReward, max: maxReward })
       });
       outputs.push({
         icon: '💪',
-        title: 'Hosting Fatigue',
-        desc: '-1 Physical Condition from entertaining and running the gathering'
+        title: h('hostFatigue', 'Hosting Fatigue'),
+        desc: h('hostFatigueDesc', '-1 Physical Condition from entertaining and running the gathering')
       });
       outputs.push({
         icon: <MessIcon />,
-        title: 'Post-Party Mess',
-        desc: 'Generates significant clutter and dishes that will need cleaning'
+        title: h('hostMess', 'Post-Party Mess'),
+        desc: h('hostMessDesc', 'Generates significant clutter and dishes that will need cleaning')
       });
-      tips.push('Higher apartment space allows more guests, yielding larger social gains.');
-      tips.push('Ensure you have enough cash to cover refreshments before hosting.');
+      tips.push(h('hostTip1', 'Higher apartment space allows more guests, yielding larger social gains.'));
+      tips.push(h('hostTip2', 'Ensure you have enough cash to cover refreshments before hosting.'));
       break;
     }
 
     case 'clean':
       title = t('homeRelax.cleanTitle', { defaultValue: 'Clean Apartment' });
       icon = '🧹';
-      badge = 'CHORE';
+      badge = h('chore', 'CHORE');
       themeColor = '#0284c7';
       glowColor = 'rgba(2, 132, 199, 0.4)';
-      fluff = '"Roll up your sleeves, grab the broom, and sweep away dust and clutter. Hard work, but nothing beats a spotless home."';
-      rationale = 'Manually cleaning reduces your apartment mess score without costing money, preventing negative lifestyle decay and pests.';
+      fluff = h('cleanFluff', '"Roll up your sleeves, grab the broom, and sweep away dust and clutter. Hard work, but nothing beats a spotless home."');
+      rationale = h('cleanWhy', 'Manually cleaning reduces your apartment mess score without costing money, preventing negative lifestyle decay and pests.');
       inputs.push({
         icon: '⏳',
-        title: 'Time Required',
-        desc: `${formatHours(clean.hours)} hours of manual sweeping and scrubbing`
+        title: h('time', 'Time Investment'),
+        desc: h('cleanHours', `${formatHours(clean.hours)} hours of manual sweeping and scrubbing`, { hours: formatHours(clean.hours) })
       });
       if (clean.physicalCost > 0) {
         inputs.push({
           icon: '💪',
-          title: 'Physical Effort',
-          desc: `-${clean.physicalCost} Physical Condition from labor`
+          title: h('effort', 'Physical Effort'),
+          desc: h('effortDesc', `-${clean.physicalCost} Physical Condition from labor`, { amount: clean.physicalCost })
         });
       }
       outputs.push({
         icon: <MessIcon />,
-        title: 'Mess Reduction (2 to 6)',
-        desc: 'Cleans 2 to 6 units of accumulated apartment clutter and dirty dishes.'
+        title: h('cleanMess', 'Mess Reduction (2 to 6)'),
+        desc: h('cleanMessDesc', 'Cleans 2 to 6 units of accumulated apartment clutter and dirty dishes.')
       });
-      tips.push('Clean regularly to avoid pest infestations and moving penalty fees.');
-      tips.push('If low on stamina, consider hiring a cleaning service instead.');
+      tips.push(h('cleanTip1', 'Clean regularly to avoid pest infestations and moving penalty fees.'));
+      tips.push(h('cleanTip2', 'If low on stamina, consider hiring a cleaning service instead.'));
       break;
 
     case 'service':
       title = t('homeRelax.cleaningServiceBasic', { cost: service.price, defaultValue: `Cleaning Service ($${service.price})` });
       icon = '✨';
-      badge = 'PROFESSIONAL SERVICE';
+      badge = h('service', 'PROFESSIONAL SERVICE');
       themeColor = '#c084fc';
       glowColor = 'rgba(192, 132, 252, 0.4)';
-      fluff = '"Hire professional cleaners to take care of the heavy lifting. They\'ll leave your apartment sparkling clean without you breaking a sweat."';
-      rationale = 'Hiring a service removes 10 units of accumulated apartment mess with minimal time cost (1 hour) and zero physical exertion.';
+      fluff = h('serviceFluff', '"Hire professional cleaners to take care of the heavy lifting. They\'ll leave your apartment sparkling clean without you breaking a sweat."');
+      rationale = h('serviceWhy', 'Hiring a service removes 10 units of accumulated apartment mess with minimal time cost (1 hour) and zero physical exertion.');
       inputs.push({
         icon: '💵',
-        title: 'Service Fee',
-        desc: `$${service.price} cash paid to the cleaning crew`
+        title: h('serviceFee', 'Service Fee'),
+        desc: h('serviceFeeDesc', `$${service.price} cash paid to the cleaning crew`, { cost: service.price })
       });
       inputs.push({
         icon: '⏳',
-        title: 'Quick Coordination',
-        desc: `${service.hours} hour to let them in and inspect`
+        title: h('serviceTime', 'Quick Coordination'),
+        desc: h('serviceTimeDesc', `${service.hours} hour to let them in and inspect`, { hours: service.hours })
       });
       outputs.push({
         icon: <MessIcon />,
-        title: '10 Mess Reduction',
-        desc: 'Removes 10 units of accumulated apartment mess.'
+        title: h('serviceMess', '10 Mess Reduction'),
+        desc: h('serviceMessDesc', 'Removes 10 units of accumulated apartment mess.')
       });
-      tips.push('Best utilized when mess has accumulated or when you are too tired for manual cleaning.');
-      tips.push('Saves physical stamina when you are too tired for manual cleaning.');
+      tips.push(h('serviceTip1', 'Best utilized when mess has accumulated or when you are too tired for manual cleaning.'));
+      tips.push(h('serviceTip2', 'Saves physical stamina when you are too tired for manual cleaning.'));
       break;
 
     case 'pantry':
       title = t('homeRelax.pantryCardTitle', { defaultValue: 'Pantry & Food Supplies' });
       icon = '🥫';
-      badge = 'FOOD & COLD STORAGE';
+      badge = h('food', 'FOOD & COLD STORAGE');
       themeColor = '#f59e0b';
       glowColor = 'rgba(245, 158, 11, 0.4)';
-      fluff = '"A well-stocked pantry is essential. Proper cold storage shields fresh ingredients from spoiling between turns."';
-      rationale = 'Maintaining food reserves prevents starvation damage when turns end or when resting at home.';
+      fluff = h('pantryFluff', '"A well-stocked pantry is essential. Proper cold storage shields fresh ingredients from spoiling between turns."');
+      rationale = h('pantryWhy', 'Maintaining food reserves prevents starvation damage when turns end or when resting at home.');
       inputs.push({
         icon: '🧊',
-        title: 'Cold Storage Equipment',
+        title: h('coldStorage', 'Cold Storage Equipment'),
         desc: hasFridge && hasFreezer
-          ? `Refrigerator + Freezer (Keeps up to ${capacity} fresh food)`
+          ? h('fridgeAndFreezer', `Refrigerator + Freezer (Keeps up to ${capacity} fresh food)`, { count: capacity })
           : hasFridge
-            ? `Refrigerator active (Keeps up to ${capacity} fresh food)`
+            ? h('fridgeOnly', `Refrigerator active (Keeps up to ${capacity} fresh food)`, { count: capacity })
             : capacity > 0
-              ? `Standalone Freezer (Stores ${capacity} frozen food, +thaw time)`
-              : 'No working cold storage (Fresh food spoils at turn end!)'
+              ? h('freezerOnly', `Standalone Freezer (Stores ${capacity} frozen food, +thaw time)`, { count: capacity })
+              : h('noColdStorage', 'No working cold storage (Fresh food spoils at turn end!)')
       });
       outputs.push({
         icon: '🥗',
-        title: 'Fresh Food',
-        desc: 'Purchased at Black\'s Market. Best nutrition, but requires refrigeration.'
+        title: h('freshFood', 'Fresh Food'),
+        desc: h('freshFoodDesc', 'Purchased at Black\'s Market. Best nutrition, but requires refrigeration.')
       });
       outputs.push({
         icon: '🥫',
-        title: 'Canned Food',
-        desc: 'Purchased at Z-Mart / Black\'s. Shelf-stable emergency reserves.'
+        title: h('cannedFood', 'Canned Food'),
+        desc: h('cannedFoodDesc', 'Purchased at Z-Mart / Black\'s. Shelf-stable emergency reserves.')
       });
-      tips.push('Buy a refrigerator at Socket City or Z-Mart to keep fresh groceries fresh.');
-      tips.push('Keep a few cans of emergency food in case you run out of time to shop.');
+      tips.push(h('pantryTip1', 'Buy a refrigerator at Socket City or Z-Mart to keep fresh groceries fresh.'));
+      tips.push(h('pantryTip2', 'Keep a few cans of emergency food in case you run out of time to shop.'));
       break;
   }
 
@@ -289,7 +294,7 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('common.close', { defaultValue: 'Close' })}
             style={{
               background: 'rgba(255, 255, 255, 0.08)',
               border: '1px solid rgba(255, 255, 255, 0.15)',
@@ -335,7 +340,7 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
 
           {/* Mechanic Rationale */}
           <div style={{ fontSize: '0.82rem', color: '#94a3b8', lineHeight: 1.4 }}>
-            <strong style={{ color: '#e2e8f0' }}>Why this action matters: </strong>
+            <strong style={{ color: '#e2e8f0' }}>{h('why', 'Why this action matters:')} </strong>
             {rationale}
           </div>
 
@@ -352,7 +357,7 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
               gap: '6px'
             }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#f87171', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                Requirements & Costs
+                {h('costs', 'Requirements & Costs')}
               </div>
               {inputs.map((inp, idx) => (
                 <div key={idx} style={{ display: 'flex', gap: '6px', fontSize: '0.78rem' }}>
@@ -376,7 +381,7 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
               gap: '6px'
             }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#34d399', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                Outcomes & Rewards
+                {h('rewards', 'Outcomes & Rewards')}
               </div>
               {outputs.map((out, idx) => (
                 <div key={idx} style={{ display: 'flex', gap: '6px', fontSize: '0.78rem' }}>
@@ -402,7 +407,7 @@ export const HomeCardHelpModal: React.FC<HomeCardHelpModalProps> = ({
               gap: '6px'
             }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#38bdf8', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                💡 Strategy Tips
+                💡 {h('tips', 'Strategy Tips')}
               </div>
               {tips.map((tip, idx) => (
                 <div key={idx} style={{ fontSize: '0.78rem', color: '#cbd5e1', display: 'flex', gap: '6px' }}>

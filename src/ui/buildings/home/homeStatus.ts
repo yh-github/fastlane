@@ -2,6 +2,7 @@
  * What the home screens show: the state of the apartment, and what each home
  * action would cost and give right now. Pure functions, no React.
  */
+import type { TFunction } from 'i18next';
 import type { CampaignBundle } from '../../../engine/dataLoader';
 import { type GameRules, type PlayerState, collectItemEffects, isPlayerFed } from '../../../engine/gameState';
 import { calcKitchenMealParameters, type KitchenMealParameters } from '../../../engine/actions/homeActions';
@@ -25,7 +26,8 @@ interface HomeContext {
 
 // ── Space and mess ──────────────────────────────────────────────────────────
 
-export interface MessLevel { icon: string; label: string; color: string }
+/** `above` is the threshold of the level; the cleanest one has none. */
+export interface MessLevel { icon: string; label: string; color: string; above?: number }
 
 /** From worst to best: the first level whose threshold is exceeded applies. */
 const MESS_LEVELS: Array<MessLevel & { above: number }> = [
@@ -41,6 +43,27 @@ const SPOTLESS: MessLevel = { icon: '🗑️', label: 'Spotless', color: '#2ecc7
 
 export function getMessLevel(mess: number): MessLevel {
   return MESS_LEVELS.find(level => mess > level.above) ?? SPOTLESS;
+}
+
+const FRESH_MEALS: Record<FreshMealType, { english: string; gains: string }> = {
+  home_cooked: { english: '🍳 Cook Fresh', gains: '+1.5 💪, +2 🧠' },
+  microwave: { english: '⚡ Microwave Fresh', gains: '+0.5 💪, +1 🧠' },
+  cold_meal: { english: '🥗 Eat Cold', gains: '+0.5 🧠' },
+};
+
+/** What the button that prepares a fresh meal says. */
+export function labelFreshMeal({ method, hours }: MealOptions['fresh'], t: TFunction, showsGains = false): string {
+  const { english, gains } = FRESH_MEALS[method];
+  const details = showsGains ? ` • ${gains}` : '';
+  return t(`meal.cook_${method}`, { hours, details, defaultValue: `${english} (${hours}h${details})` });
+}
+
+export function labelCannedMeal(hours: number, t: TFunction): string {
+  return t('meal.eatCanned', { hours, defaultValue: `🥫 Eat Canned (${hours}h • -1 Max 💪, -1 🧠)` });
+}
+
+export function translateMessLevel({ above, label }: MessLevel, t: TFunction): string {
+  return t(`messLevel.above${above ?? 0}`, { defaultValue: label });
 }
 
 export interface SpaceStatus {

@@ -82,10 +82,10 @@ function GeneratedStreetRobberyModal({
       }}>
         <div className="notice-card__icon" style={{ fontSize: '3em', marginBottom: '10px' }}>🏃💨 👤</div>
         <h2 style={{ marginTop: 0, color: '#e74c3c', textTransform: 'uppercase', letterSpacing: '1px' }}>
-          ⚠️ Street Robbery!
+          ⚠️ {t('robbery.title', { defaultValue: 'Street Robbery!' })}
         </h2>
         <p style={{ fontSize: '1.1em', lineHeight: '1.5', margin: '20px 0' }}>
-          As you walked out of the <strong>{locationName}</strong>, a thief jumped out of the shadows, cornered you, and stole all your cash!
+          {t('robbery.before', { defaultValue: 'As you walked out of the' })} <strong>{locationName}</strong>{t('robbery.after', { defaultValue: ', a thief jumped out of the shadows, cornered you, and stole all your cash!' })}
         </p>
         <div style={{
           background: 'rgba(231, 76, 60, 0.15)',
@@ -99,7 +99,7 @@ function GeneratedStreetRobberyModal({
           direction: 'ltr',
           unicodeBidi: 'isolate'
         }}>
-          Loss: -${lostAmount}
+          {t('robbery.loss', { defaultValue: 'Loss:' })} -${lostAmount}
         </div>
         <div style={{ marginBottom: '20px' }}>
           <StatModifierPills modifications={effectiveModifications} isHelpfulUI={isHelpfulUI} />
@@ -132,7 +132,7 @@ function GeneratedStreetRobberyModal({
             if (isArmed) e.currentTarget.style.backgroundColor = '#e74c3c';
           }}
         >
-          OK
+          {t('common.ok', { defaultValue: 'OK' })}
         </button>
       </div>
     </div>

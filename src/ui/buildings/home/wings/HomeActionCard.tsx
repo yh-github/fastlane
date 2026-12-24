@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 /** Colours of the small badge in a card's corner. */
 export interface BadgeTone { background: string; color: string; border: string }
@@ -24,6 +25,8 @@ interface HomeActionCardProps {
 export function HomeActionCard({
   testId, icon, title, badge, badgeTone, badgeFontSize = '0.66rem', borderColor, shade, onHelp, children
 }: HomeActionCardProps) {
+  const { t } = useTranslation();
+  const helpLabel = t('common.help', { defaultValue: 'Help & Details' });
   return (
     <div
       data-testid={testId}
@@ -58,8 +61,8 @@ export function HomeActionCard({
           <button
             type="button"
             onClick={onHelp}
-            title="Help & Details"
-            aria-label="Help & Details"
+            title={helpLabel}
+            aria-label={helpLabel}
             style={{
               background: 'rgba(255, 255, 255, 0.1)',
               border: '1px solid rgba(255, 255, 255, 0.2)',

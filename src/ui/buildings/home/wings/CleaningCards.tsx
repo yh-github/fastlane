@@ -3,20 +3,24 @@ import {
   formatHours, getRobotVacuumStatus, ROBOT_VACUUM_CLEAN_AMOUNT, ROBOT_VACUUM_CLUTTER_THRESHOLD, ROBOT_VACUUM_MIN_FREE_SPACE
 } from '../../../../engine/statMath';
 import { MessIcon } from '../../../icons/MessIcon';
+import { scopedTranslate } from '../../../scopedTranslate';
 import { BLUE_BADGE, CardButton, CardStats, HomeActionCard, INLINE_ICON, StatsRow } from './HomeActionCard';
 import type { WingCardProps } from './HomeWing';
 
 function RobotVacuumNote({ player, campaign, rules }: Pick<WingCardProps, 'player' | 'campaign' | 'rules'>) {
+  const { t } = useTranslation();
   const vacuum = getRobotVacuumStatus(player, campaign, rules);
   if (!vacuum.isWorking) return null;
 
-  let note = `⚠️ Robot Vacuum: Too cramped (< ${ROBOT_VACUUM_MIN_FREE_SPACE} free space!)`;
+  const say = scopedTranslate(t, 'robotVacuum');
+  const limits = { mess: ROBOT_VACUUM_CLUTTER_THRESHOLD, space: ROBOT_VACUUM_MIN_FREE_SPACE };
+  let note = say('cramped', `⚠️ Robot Vacuum: Too cramped (< ${limits.space} free space!)`, limits);
   if (vacuum.canOperate) {
-    note = `🤖 Robot Vacuum: Active (-${ROBOT_VACUUM_CLEAN_AMOUNT} 🧹 at turn start)`;
+    note = say('active', `🤖 Robot Vacuum: Active (-${ROBOT_VACUUM_CLEAN_AMOUNT} 🧹 at turn start)`, { amount: ROBOT_VACUUM_CLEAN_AMOUNT });
   } else if (vacuum.isMessBlocked && vacuum.isSpaceBlocked) {
-    note = `⚠️ Robot Vacuum: Blocked (Mess > ${ROBOT_VACUUM_CLUTTER_THRESHOLD} & < ${ROBOT_VACUUM_MIN_FREE_SPACE} space!)`;
+    note = say('blocked', `⚠️ Robot Vacuum: Blocked (Mess > ${limits.mess} & < ${limits.space} space!)`, limits);
   } else if (vacuum.isMessBlocked) {
-    note = `⚠️ Robot Vacuum: Stuck on clutter (Mess > ${ROBOT_VACUUM_CLUTTER_THRESHOLD}!)`;
+    note = say('cluttered', `⚠️ Robot Vacuum: Stuck on clutter (Mess > ${limits.mess}!)`, limits);
   }
   return (
     <div style={{ fontSize: '0.62rem', fontWeight: 600, marginTop: '2px', color: vacuum.canOperate ? '#86efac' : '#fbbf24' }}>
@@ -52,7 +56,7 @@ export function CleanCard({ player, rules, campaign, home, actions, onHelp }: Wi
           <span style={{ color: '#86efac', ...INLINE_ICON }}>
             {removed} <MessIcon />
           </span>
-          <span style={{ color: '#38bdf8' }}>$0 Free</span>
+          <span style={{ color: '#38bdf8' }}>{t('homeWing.free', { defaultValue: '$0 Free' })}</span>
         </StatsRow>
         <StatsRow style={{ alignItems: 'center', fontSize: '0.66rem' }}>
           {rules?.usePhysicalMentalConditions ? (

@@ -13,6 +13,7 @@ import type { ActionPreview } from '../../../../engine/actionPreview';
 import { calcCaffeineBuffer, hasHighCoffeeIntake, getRobotVacuumStatus } from '../../../../engine/statMath';
 import { calcDurableHappiness, isDurable } from '../../../../engine/shoppingEngine';
 import { MessIcon } from '../../../icons/MessIcon';
+import { scopedTranslate } from '../../../scopedTranslate';
 import { DEFAULT_APPLIANCE_SPACE } from '../durableDescriptions';
 
 export interface EffectBadge {
@@ -26,6 +27,12 @@ export interface OnBuyModifier {
 }
 
 export const formatDelta = (val: number) => (val > 0 ? `+${val}` : `${val}`);
+
+/** The name of the outfit a player wears, in lower case in English. */
+export function getOutfitName(player: PlayerState | undefined, t: TFunction): string {
+  const outfit = player?.inventory.selectedClothes || 'none';
+  return t(`inventoryModal.${outfit}`, { defaultValue: outfit });
+}
 
 /** Happiness an item gives when bought; with a player, only if they don't own one already. */
 function calcBuyHappiness(itemDef?: ItemDef, rules?: GameRules, player?: PlayerState): number {
@@ -47,29 +54,34 @@ export function computeOwnershipSummary(params: {
   t: TFunction;
 }): { ownedCount: number; isOwned: boolean; ownershipDetailText: string } {
   const { itemId, itemDef, durable, player, isWardrobe, isCoffee, isSpareParts, isCurio, totalCurios, rules, t } = params;
+  const say = scopedTranslate(t, 'itemCard');
+  const notOwned = t('storeFront.notOwned', { defaultValue: 'Not Owned' });
+  const owned = `✓ ${t('storeFront.owned', { defaultValue: 'Owned' })}`;
+  const sayOwned = (count: number) => say('ownedCount', `Owned: ${count}`, { count });
 
   if (isWardrobe) {
-    return { isOwned: true, ownedCount: 1, ownershipDetailText: `Wearing: ${player?.inventory.selectedClothes || 'none'}` };
+    const outfit = getOutfitName(player, t);
+    return { isOwned: true, ownedCount: 1, ownershipDetailText: say('wearing', `Wearing: ${outfit}`, { outfit }) };
   }
   if (itemDef?.category === 'book' || durable?.isBook) {
     const isOwned = Boolean(player?.inventory.books.includes(itemId));
     return {
       isOwned,
       ownedCount: isOwned ? 1 : 0,
-      ownershipDetailText: isOwned ? `✓ ${t('storeFront.owned', { defaultValue: 'Owned' })}` : t('storeFront.notOwned', { defaultValue: 'Not Owned' }),
+      ownershipDetailText: isOwned ? owned : notOwned,
     };
   }
   if (itemDef?.category === 'appliance' || (!itemDef && !durable?.isBook && DEFAULT_APPLIANCE_SPACE[itemId] && !isSpareParts && !isCurio && !isWardrobe)) {
     const ownedList = player?.inventory.appliances.filter(a => a.id === itemId) || [];
     const ownedCount = ownedList.length;
     const isOwned = ownedCount > 0;
-    const brokenCount = ownedList.filter(a => a.isBroken).length;
+    const broken = ownedList.filter(a => a.isBroken).length;
     return {
       isOwned,
       ownedCount,
       ownershipDetailText: isOwned
-        ? (brokenCount > 0 ? `Owned: ${ownedCount} (${brokenCount} broken)` : `Owned: ${ownedCount}`)
-        : t('storeFront.notOwned', { defaultValue: 'Not Owned' }),
+        ? (broken > 0 ? say('ownedBroken', `Owned: ${ownedCount} (${broken} broken)`, { count: ownedCount, broken }) : sayOwned(ownedCount))
+        : notOwned,
     };
   }
   if (itemDef?.category === 'clothes') {
@@ -81,16 +93,18 @@ export function computeOwnershipSummary(params: {
     return {
       isOwned,
       ownedCount: weeks,
-      ownershipDetailText: isOwned ? `✓ Owned (${weeks} wks left)` : t('storeFront.notOwned', { defaultValue: 'Not Owned' }),
+      ownershipDetailText: isOwned ? say('ownedWeeks', `✓ Owned (${weeks} wks left)`, { weeks }) : notOwned,
     };
   }
   if (isCoffee) {
     const cups = player?.turnFlags?.coffeeCupsThisTurn ?? Math.floor((player?.turnFlags?.caffeineIntake || 0) / 5);
-    const buf = calcCaffeineBuffer(player, rules);
+    const buffer = calcCaffeineBuffer(player, rules);
     return {
       isOwned: false,
       ownedCount: cups,
-      ownershipDetailText: cups > 0 ? `☕ Cups this week: ${cups} (Buffer +${buf}/10)` : '☕ Consumed immediately',
+      ownershipDetailText: cups > 0
+        ? say('cups', `☕ Cups this week: ${cups} (Buffer +${buffer}/10)`, { cups, buffer })
+        : say('consumedAtOnce', '☕ Consumed immediately'),
     };
   }
   if (itemDef?.category === 'food') {
@@ -99,7 +113,9 @@ export function computeOwnershipSummary(params: {
       return {
         isOwned: ownedCount > 0,
         ownedCount,
-        ownershipDetailText: ownedCount > 0 ? `In Inventory: ${ownedCount}` : 'None Owned',
+        ownershipDetailText: ownedCount > 0
+          ? say('inInventory', `In Inventory: ${ownedCount}`, { count: ownedCount })
+          : say('noneOwned', 'None Owned'),
       };
     }
     if (itemDef.subcategory === 'canned') {
@@ -107,14 +123,14 @@ export function computeOwnershipSummary(params: {
       return {
         isOwned: ownedCount > 0,
         ownedCount,
-        ownershipDetailText: `In Pantry: ${ownedCount} units`,
+        ownershipDetailText: say('inPantry', `In Pantry: ${ownedCount} units`, { count: ownedCount }),
       };
     }
     const ownedCount = player?.inventory.freshFoodUnits || 0;
     return {
       isOwned: ownedCount > 0,
       ownedCount,
-      ownershipDetailText: `In Storage: ${ownedCount} units`,
+      ownershipDetailText: say('inStorage', `In Storage: ${ownedCount} units`, { count: ownedCount }),
     };
   }
   if (isSpareParts) {
@@ -122,14 +138,14 @@ export function computeOwnershipSummary(params: {
     return {
       isOwned: durable?.isOwned !== false && ownedCount > 0,
       ownedCount,
-      ownershipDetailText: `Owned: ${ownedCount} box(es)`,
+      ownershipDetailText: say('ownedBoxes', `Owned: ${ownedCount} box(es)`, { count: ownedCount }),
     };
   }
   if (isCurio) {
     return {
       isOwned: durable?.isOwned !== false && totalCurios > 0,
       ownedCount: totalCurios,
-      ownershipDetailText: `Owned: ${totalCurios} curio(s)`,
+      ownershipDetailText: say('ownedCurios', `Owned: ${totalCurios} curio(s)`, { count: totalCurios }),
     };
   }
   if (itemDef?.category === 'ticket') {
@@ -139,14 +155,14 @@ export function computeOwnershipSummary(params: {
     return {
       isOwned: ownedCount > 0,
       ownedCount,
-      ownershipDetailText: `Owned: ${ownedCount} ticket(s)`,
+      ownershipDetailText: say('ownedTickets', `Owned: ${ownedCount} ticket(s)`, { count: ownedCount }),
     };
   }
   const isOwned = durable ? durable.isOwned !== false : false;
   return {
     isOwned,
     ownedCount: isOwned ? 1 : 0,
-    ownershipDetailText: isOwned ? `✓ ${t('storeFront.owned', { defaultValue: 'Owned' })}` : t('storeFront.notOwned', { defaultValue: 'Not Owned' }),
+    ownershipDetailText: isOwned ? owned : notOwned,
   };
 }
 
@@ -165,112 +181,113 @@ export function buildEffectBadges(params: {
   hasAllBooks: boolean;
   totalCurios: number;
   isVcrWithoutTv: boolean;
+  t: TFunction;
 }): EffectBadge[] {
   const {
     itemId, itemDef, player, campaign, rules, isBook, isCoffee, isSpareParts,
-    isCurio, isOwned, isBroken, hasAllBooks, totalCurios, isVcrWithoutTv,
+    isCurio, isOwned, isBroken, hasAllBooks, totalCurios, isVcrWithoutTv, t,
   } = params;
+  const say = scopedTranslate(t, 'itemEffect');
 
   const effectBadges: EffectBadge[] = [];
+  const add = (label: React.ReactNode) => effectBadges.push({ label });
   const buyHappiness = calcBuyHappiness(itemDef, rules);
+  const addBuyHappiness = () => {
+    if (!buyHappiness) return;
+    const amount = formatDelta(buyHappiness);
+    effectBadges.push({ label: say('oneTime', `🎁 One-time: ${amount} 😊 on buy`, { amount }), isOneTime: true });
+  };
+  const sayOnRelax = (amount: string) => say('onRelax', `${amount} On Relax`, { amount });
+  const sayOnSocialize = (amount: string) => say('onSocialize', `${amount} On Socialize`, { amount });
 
   if (itemId === 'refrigerator') {
-    effectBadges.push({ label: '🧊 Preserves up to 6 Fresh Food/turn' });
+    add(say('fridge', '🧊 Preserves up to 6 Fresh Food/turn'));
   } else if (itemId === 'freezer') {
     if (rules?.enableCookingSystem) {
-      effectBadges.push({ label: '🧊 Stores 6 Food Standalone (12 with Refrigerator)' });
-      effectBadges.push({ label: '⏳ Standalone Thaw: +0.5h w/ Micro, +1h Stove, 3h Cold' });
+      add(say('freezerAlone', '🧊 Stores 6 Food Standalone (12 with Refrigerator)'));
+      add(say('freezerThaw', '⏳ Standalone Thaw: +0.5h w/ Micro, +1h Stove, 3h Cold'));
     } else {
-      effectBadges.push({ label: '🧊 Stores up to 12 Food (Needs Refrigerator)' });
+      add(say('freezerWithFridge', '🧊 Stores up to 12 Food (Needs Refrigerator)'));
     }
-    if (buyHappiness) {
-      effectBadges.push({ label: `🎁 One-time: ${formatDelta(buyHappiness)} 😊 on buy`, isOneTime: true });
-    }
+    addBuyHappiness();
   } else if (itemId === 'stove') {
     if (rules?.enableCookingSystem) {
-      effectBadges.push({ label: '🍳 Cook Fresh: +1.5 💪, +2 🧠 (2.5h, +2 Mess)' });
-      effectBadges.push({ label: '⚡ With Microwave: 1.5h prep, +1 Mess' });
+      add(say('stoveCook', '🍳 Cook Fresh: +1.5 💪, +2 🧠 (2.5h, +2 Mess)'));
+      add(say('stoveMicrowave', '⚡ With Microwave: 1.5h prep, +1 Mess'));
     } else if (!rules?.usePhysicalMentalConditions) {
-      effectBadges.push({ label: '🍳 +1 😊/turn' });
+      add(say('stoveHappiness', '🍳 +1 😊/turn'));
     } else if (!itemDef?.effects || itemDef.effects.length === 0) {
-      effectBadges.push({ label: '+1 💪 On Relax' });
+      add(sayOnRelax('+1 💪'));
     }
   } else if (itemId === 'microwave') {
     if (rules?.enableCookingSystem) {
-      effectBadges.push({ label: '⚡ Microwave Fresh: +0.5 💪, +1 🧠 (1h, 0 💪 cost)' });
-      effectBadges.push({ label: '⏱️ Cuts Stove & Canned Prep Time & -1 Mess' });
-      effectBadges.push({ label: '🧊 Speeds Freezer Thaw (1.5h Micro, 2h Stove)' });
+      add(say('microwaveFresh', '⚡ Microwave Fresh: +0.5 💪, +1 🧠 (1h, 0 💪 cost)'));
+      add(say('microwavePrep', '⏱️ Cuts Stove & Canned Prep Time & -1 Mess'));
+      add(say('microwaveThaw', '🧊 Speeds Freezer Thaw (1.5h Micro, 2h Stove)'));
     } else if (!rules?.usePhysicalMentalConditions) {
-      effectBadges.push({ label: '⚡ +1 😊/turn' });
+      add(say('microwaveHappiness', '⚡ +1 😊/turn'));
     } else if (!itemDef?.effects || itemDef.effects.length === 0) {
-      effectBadges.push({ label: '+1 💪 On Relax' });
-      effectBadges.push({ label: '+1 👥 On Socialize' });
+      add(sayOnRelax('+1 💪'));
+      add(sayOnSocialize('+1 👥'));
     }
   } else if (itemId === 'dishwasher') {
-    effectBadges.push({ label: '🍽️ Zero Mess from Cooking & Canned Meals' });
-    effectBadges.push({ label: '🎉 -33% Party Mess When Hosting Guests' });
+    add(say('dishwasherMess', '🍽️ Zero Mess from Cooking & Canned Meals'));
+    add(say('dishwasherParty', '🎉 -33% Party Mess When Hosting Guests'));
   } else if (itemId === 'robot_vacuum') {
-    effectBadges.push({ label: '🤖 Auto-Cleans up to 4 Mess/turn (0h, 0 💪)' });
-    effectBadges.push({ label: '⚠️ Needs Mess ≤ 20 & ≥ 5 Free Space' });
+    add(say('vacuumCleans', '🤖 Auto-Cleans up to 4 Mess/turn (0h, 0 💪)'));
+    add(say('vacuumNeeds', '⚠️ Needs Mess ≤ 20 & ≥ 5 Free Space'));
     if (isOwned && !isBroken && player) {
       const vacStatus = getRobotVacuumStatus(player, campaign, rules);
       if (vacStatus.isBlocked) {
-        const blockReasons = [
-          vacStatus.isMessBlocked ? 'Mess > 20' : null,
-          vacStatus.isSpaceBlocked ? '< 5 Free Space' : null,
+        const reasons = [
+          vacStatus.isMessBlocked ? say('vacuumMess', 'Mess > 20') : null,
+          vacStatus.isSpaceBlocked ? say('vacuumSpace', '< 5 Free Space') : null,
         ].filter(Boolean).join(' & ');
-        effectBadges.push({ label: `🚨 Currently Blocked (${blockReasons})` });
+        add(say('vacuumBlocked', `🚨 Currently Blocked (${reasons})`, { reasons }));
       }
     }
   } else if (itemId === 'computer') {
-    effectBadges.push({ label: '🎓 Bonus Study Credit (-1 Lesson)' });
-    effectBadges.push({ label: '💻 Freelance Income ($10–$150/turn chance)' });
-    if (buyHappiness) {
-      effectBadges.push({ label: `🎁 One-time: ${formatDelta(buyHappiness)} 😊 on buy`, isOneTime: true });
-    }
+    add(say('computerStudy', '🎓 Bonus Study Credit (-1 Lesson)'));
+    add(say('computerIncome', '💻 Freelance Income ($10–$150/turn chance)'));
+    addBuyHappiness();
   } else if (itemId === 'hot_tub') {
-    effectBadges.push({ label: '🛁 Prevents relaxation collapse' });
-    if (buyHappiness) {
-      effectBadges.push({ label: `🎁 One-time: ${formatDelta(buyHappiness)} 😊 on buy`, isOneTime: true });
-    }
+    add(say('hotTub', '🛁 Prevents relaxation collapse'));
+    addBuyHappiness();
   }
 
   if (isBook && (itemId === 'dictionary' || itemId === 'encyclopedia' || itemId === 'atlas')) {
-    effectBadges.push({
-      label: hasAllBooks
-        ? '📚 3-Book Synergy: -1 Lesson (Active)'
-        : '📚 3-Book Synergy: -1 Lesson (Needs All 3)'
-    });
+    add(hasAllBooks
+      ? say('booksActive', '📚 3-Book Synergy: -1 Lesson (Active)')
+      : say('booksInactive', '📚 3-Book Synergy: -1 Lesson (Needs All 3)'));
   }
 
   if (itemDef?.effects && !((rules?.enableCookingSystem || !rules?.usePhysicalMentalConditions) && (itemId === 'stove' || itemId === 'microwave'))) {
     for (const eff of itemDef.effects) {
+      const amount = formatDelta(eff.value);
       if (eff.trigger === 'on_relax') {
-        if (eff.stat === 'physical') effectBadges.push({ label: `${formatDelta(eff.value)} 💪 On Relax` });
-        else if (eff.stat === 'mental') effectBadges.push({ label: `${formatDelta(eff.value)} 🧠 On Relax` });
+        if (eff.stat === 'physical') add(sayOnRelax(`${amount} 💪`));
+        else if (eff.stat === 'mental') add(sayOnRelax(`${amount} 🧠`));
         else if (eff.stat === 'mess') {
-          effectBadges.push({
-            label: React.createElement(
-              'span',
-              { style: { display: 'inline-flex', alignItems: 'center', gap: '3px' } },
-              `${formatDelta(eff.value)} `,
-              React.createElement(MessIcon),
-              ' On Relax'
-            )
-          });
+          add(React.createElement(
+            'span',
+            { style: { display: 'inline-flex', alignItems: 'center', gap: '3px' } },
+            `${amount} `,
+            React.createElement(MessIcon),
+            ` ${say('relaxSuffix', 'On Relax')}`
+          ));
         }
       } else if (eff.trigger === 'on_socialize') {
-        if (eff.stat === 'social') effectBadges.push({ label: `${formatDelta(eff.value)} 👥 On Socialize` });
+        if (eff.stat === 'social') add(sayOnSocialize(`${amount} 👥`));
       } else if (eff.trigger === 'continuous' && eff.stat === 'mental_max') {
-        effectBadges.push({ label: `${formatDelta(eff.value)} Max 🧠 (Continuous)` });
+        add(say('maxMental', `${amount} Max 🧠 (Continuous)`, { amount }));
       } else if (eff.trigger === 'turn_start') {
-        effectBadges.push({ label: `${formatDelta(eff.value)} ${eff.stat === 'physical' ? '💪' : '🧠'} Every Turn` });
+        const gain = `${amount} ${eff.stat === 'physical' ? '💪' : '🧠'}`;
+        add(say('everyTurn', `${gain} Every Turn`, { amount: gain }));
       }
     }
   }
 
   if (
-    buyHappiness &&
     itemId !== 'freezer' &&
     itemId !== 'stove' &&
     itemId !== 'microwave' &&
@@ -278,19 +295,19 @@ export function buildEffectBadges(params: {
     itemId !== 'hot_tub' &&
     !effectBadges.some(b => b.isOneTime)
   ) {
-    effectBadges.push({ label: `🎁 One-time: ${formatDelta(buyHappiness)} 😊 on buy`, isOneTime: true });
+    addBuyHappiness();
   }
 
   if (isCoffee) {
     const itemCaffeine = itemDef?.caffeineUnits ?? 5;
-    effectBadges.push({ label: `☕ +${itemCaffeine} Mistake Buffer per cup (max +10)` });
+    add(say('coffeeBuffer', `☕ +${itemCaffeine} Mistake Buffer per cup (max +10)`, { amount: itemCaffeine }));
 
     const intake = player?.turnFlags?.caffeineIntake ?? 0;
     const cups = player?.turnFlags?.coffeeCupsThisTurn ?? Math.floor(intake / 5);
     if (intake === 0) {
-      effectBadges.push({ label: '🎁 1st Cup: +1 💪, +2 🧠 Comfort Boost', isOneTime: true });
+      effectBadges.push({ label: say('coffeeFirst', '🎁 1st Cup: +1 💪, +2 🧠 Comfort Boost'), isOneTime: true });
     } else {
-      effectBadges.push({ label: '☕ 1st-cup boost already claimed this week' });
+      add(say('coffeeClaimed', '☕ 1st-cup boost already claimed this week'));
     }
 
     if (rules?.enableCaffeineSystem) {
@@ -302,45 +319,45 @@ export function buildEffectBadges(params: {
 
       if (rules?.helpfulUI) {
         if (curBuf >= 10) {
-          effectBadges.push({ label: '🛡️ Mistake Buffer already at max (+10)' });
+          add(say('bufferFull', '🛡️ Mistake Buffer already at max (+10)'));
         } else {
-          effectBadges.push({ label: `🛡️ Mistake Buffer: +${curBuf} → +${newBuf}` });
+          add(say('bufferChange', `🛡️ Mistake Buffer: +${curBuf} → +${newBuf}`, { from: curBuf, to: newBuf }));
         }
 
         if (alreadyHigh) {
-          effectBadges.push({ label: '🔥 Weekend Sprint already unlocked (-1 💪, -2 🧠)' });
+          add(say('sprintUnlocked', '🔥 Weekend Sprint already unlocked (-1 💪, -2 🧠)'));
         } else if (newCups >= 2 || newIntake >= 10) {
-          effectBadges.push({ label: '🔥 Unlocks Weekend Sprint (-1 💪, -2 🧠)' });
+          add(say('sprintUnlocks', '🔥 Unlocks Weekend Sprint (-1 💪, -2 🧠)'));
         } else {
-          effectBadges.push({ label: '🔥 Drink 2 cups this week to unlock Weekend Sprint' });
+          add(say('sprintHint', '🔥 Drink 2 cups this week to unlock Weekend Sprint'));
         }
       }
     }
   }
 
   if (isSpareParts) {
-    effectBadges.push({ label: '+20% to +30% DIY Repair' });
+    add(say('partsRepair', '+20% to +30% DIY Repair'));
   }
   if (isCurio) {
     if (rules?.usePhysicalMentalConditions) {
       const curioLifestyle = calcCurioScaledLifestyle(totalCurios || 1, campaign);
       const maxCurioLifestyle = calcCurioScaledLifestyle(LIFESTYLE_CURIO_MAX_COUNT, campaign);
-      effectBadges.push({ label: `🏺 Lifestyle Synergy (+${curioLifestyle})` });
-      effectBadges.push({ label: `📈 Diminishing up to ${LIFESTYLE_CURIO_MAX_COUNT} Curios (Max +${maxCurioLifestyle})` });
-      effectBadges.push({ label: '+1 🧠 Turn Novelty (First Curio)' });
-      effectBadges.push({ label: '🎲 Weekend Appraisal (Decor/Mental/Cash)' });
+      add(say('curioLifestyle', `🏺 Lifestyle Synergy (+${curioLifestyle})`, { amount: curioLifestyle }));
+      add(say('curioDiminishing', `📈 Diminishing up to ${LIFESTYLE_CURIO_MAX_COUNT} Curios (Max +${maxCurioLifestyle})`, { count: LIFESTYLE_CURIO_MAX_COUNT, max: maxCurioLifestyle }));
+      add(say('curioNovelty', '+1 🧠 Turn Novelty (First Curio)'));
+      add(say('curioAppraisal', '🎲 Weekend Appraisal (Decor/Mental/Cash)'));
     } else {
-      effectBadges.push({ label: '+1 😊 Happiness' });
-      effectBadges.push({ label: '🏺 Curio Collection' });
+      add(say('curioHappiness', '+1 😊 Happiness'));
+      add(say('curioCollection', '🏺 Curio Collection'));
     }
   }
 
   if (itemId === 'vcr' && isVcrWithoutTv && rules?.usePhysicalMentalConditions) {
-    effectBadges.push({ label: '⚠️ Requires TV (Inactive)' });
+    add(say('vcrNeedsTv', '⚠️ Requires TV (Inactive)'));
   }
 
   if (itemDef?.category === 'food' && itemDef.subcategory === 'canned') {
-    effectBadges.push({ label: '🥫 On Eat: -1 Max 💪, -1 🧠' });
+    add(say('cannedEat', '🥫 On Eat: -1 Max 💪, -1 🧠'));
   }
 
   return effectBadges;
@@ -361,13 +378,17 @@ export function buildOnBuyModifiers(params: {
   eatMode: FastFoodEatMode;
   givesSocial: boolean;
   isSecondFastFood: boolean;
+  t: TFunction;
 }): OnBuyModifier[] {
   const {
     itemId, itemDef, player, rules, actionPreview, isLottery, isCoffee, isCurio,
-    isBulkGrocery, buyQuantity, isFastFoodCardOptionEnabled, eatMode, givesSocial, isSecondFastFood,
+    isBulkGrocery, buyQuantity, isFastFoodCardOptionEnabled, eatMode, givesSocial, isSecondFastFood, t,
   } = params;
+  const say = scopedTranslate(t, 'itemBuy');
 
   const onBuyModifiers: OnBuyModifier[] = [];
+  const add = (icon: string, label: string) => onBuyModifiers.push({ label, icon });
+  const sayOnBuy = (value: number) => say('onBuy', `${formatDelta(value)} on buy`, { amount: formatDelta(value) });
   const hasPreviewStatMods = Boolean(
     actionPreview && actionPreview.modifications.some(m => m.stat !== 'money' && m.diff !== 0)
   );
@@ -376,19 +397,19 @@ export function buildOnBuyModifiers(params: {
   if (!hasPreviewStatMods) {
     const buyHappiness = calcBuyHappiness(itemDef, rules, player);
     if (buyHappiness) {
-      onBuyModifiers.push({ label: `${formatDelta(buyHappiness)} on buy`, icon: '😊' });
+      add('😊', sayOnBuy(buyHappiness));
     }
 
     if (isLottery && rules?.usePhysicalMentalConditions) {
       const mentalPerPack = itemDef?.mentalBonus ?? 1;
       const totalMental = rules?.advancedStores ? mentalPerPack * buyQuantity : mentalPerPack;
-      onBuyModifiers.push({ label: `${formatDelta(totalMental)} on buy`, icon: '🧠' });
+      add('🧠', sayOnBuy(totalMental));
     } else if (itemDef?.mentalBonus && rules?.usePhysicalMentalConditions && itemDef.category !== 'ticket' && !(suppressPositiveFastFood && itemDef.mentalBonus > 0)) {
       const hasExplicitMentalEffect = itemDef?.effects?.some(
         e => (e.trigger === 'on_purchase' || (e.trigger as string) === 'on_buy') && e.stat === 'mental'
       );
       if (!hasExplicitMentalEffect) {
-        onBuyModifiers.push({ label: `${formatDelta(itemDef.mentalBonus)} on buy`, icon: '🧠' });
+        add('🧠', sayOnBuy(itemDef.mentalBonus));
       }
     }
 
@@ -398,13 +419,14 @@ export function buildOnBuyModifiers(params: {
           if (suppressPositiveFastFood && (eff.value ?? 0) > 0 && ['physical', 'mental', 'social', 'happiness'].includes(eff.stat)) {
             continue;
           }
-          if (eff.stat === 'physical_max') onBuyModifiers.push({ label: `${formatDelta(eff.value)} Max 💪`, icon: '💪' });
-          else if (eff.stat === 'physical') onBuyModifiers.push({ label: `${formatDelta(eff.value)} on buy`, icon: '💪' });
-          else if (eff.stat === 'mental_max') onBuyModifiers.push({ label: `${formatDelta(eff.value)} Max 🧠`, icon: '🧠' });
-          else if (eff.stat === 'mental') onBuyModifiers.push({ label: `${formatDelta(eff.value)} on buy`, icon: '🧠' });
-          else if (eff.stat === 'happiness') onBuyModifiers.push({ label: `${formatDelta(eff.value)} on buy`, icon: '😊' });
-          else if (eff.stat === 'social') onBuyModifiers.push({ label: `${formatDelta(eff.value)} on buy`, icon: '👥' });
-          else if (eff.stat === 'mess') onBuyModifiers.push({ label: `${formatDelta(eff.value)} mess`, icon: '🧹' });
+          const amount = formatDelta(eff.value);
+          if (eff.stat === 'physical_max') add('💪', say('maxStat', `${amount} Max 💪`, { amount, icon: '💪' }));
+          else if (eff.stat === 'physical') add('💪', sayOnBuy(eff.value));
+          else if (eff.stat === 'mental_max') add('🧠', say('maxStat', `${amount} Max 🧠`, { amount, icon: '🧠' }));
+          else if (eff.stat === 'mental') add('🧠', sayOnBuy(eff.value));
+          else if (eff.stat === 'happiness') add('😊', sayOnBuy(eff.value));
+          else if (eff.stat === 'social') add('👥', sayOnBuy(eff.value));
+          else if (eff.stat === 'mess') add('🧹', say('mess', `${amount} mess`, { amount }));
         }
       }
     }
@@ -412,47 +434,47 @@ export function buildOnBuyModifiers(params: {
 
   if (itemDef?.category === 'clothes') {
     const weeks = itemDef.weeks ?? (itemId === 'business_suit' ? 12 : 8);
-    onBuyModifiers.push({ label: `+${weeks} Weeks of wear`, icon: '👔' });
+    add('👔', say('weeksOfWear', `+${weeks} Weeks of wear`, { weeks }));
     if (rules?.usePhysicalMentalConditions) {
-      onBuyModifiers.push({ label: '+1 Lifestyle prestige', icon: '✨' });
+      add('✨', say('lifestyle', '+1 Lifestyle prestige'));
     }
   } else if (isCoffee) {
-    onBuyModifiers.push({ label: 'Drinks immediately (Not food)', icon: '☕' });
+    add('☕', say('coffee', 'Drinks immediately (Not food)'));
   } else if (itemDef?.category === 'food') {
     if (itemDef.subcategory === 'fast_food') {
       if (isFastFoodCardOptionEnabled) {
-        onBuyModifiers.push({ label: 'Fast meal (+1 meal turn count)', icon: '🍔' });
+        add('🍔', say('countsAsMeal', 'Fast meal (+1 meal turn count)'));
         if (eatMode === 'quick') {
-          onBuyModifiers.push({ label: '0h Time (Food only; skips bonuses)', icon: '🏃' });
+          add('🏃', say('grabAndGo', '0h Time (Food only; skips bonuses)'));
         } else {
-          onBuyModifiers.push({ label: '-1 Hour (Relax & socialize bonuses)', icon: '🍽️' });
+          add('🍽️', say('sitDown', '-1 Hour (Relax & socialize bonuses)'));
         }
       } else if (givesSocial) {
-        onBuyModifiers.push({ label: 'Fast meal (+1 meal turn count)', icon: '🍔' });
+        add('🍔', say('countsAsMeal', 'Fast meal (+1 meal turn count)'));
         if (isSecondFastFood) {
-          onBuyModifiers.push({ label: '-1 Hour (2nd+ meal this turn)', icon: '⏳' });
+          add('⏳', say('secondMeal', '-1 Hour (2nd+ meal this turn)'));
         } else {
-          onBuyModifiers.push({ label: '0h Time (1st meal free; 2nd+ costs 1h)', icon: '⏳' });
+          add('⏳', say('firstMeal', '0h Time (1st meal free; 2nd+ costs 1h)'));
         }
       } else {
-        onBuyModifiers.push({ label: 'Fast meal', icon: '🍔' });
+        add('🍔', say('fastMeal', 'Fast meal'));
       }
     } else if (itemDef.subcategory === 'canned') {
-      onBuyModifiers.push({ label: '+1 Pantry unit (Never spoils)', icon: '🥫' });
+      add('🥫', say('canned', '+1 Pantry unit (Never spoils)'));
     } else {
       const foodUnits = isBulkGrocery ? buyQuantity : (itemDef?.units || 1);
-      onBuyModifiers.push({ label: `+${foodUnits} Fresh food (Preserves with Fridge)`, icon: '🥗' });
+      add('🥗', say('freshFood', `+${foodUnits} Fresh food (Preserves with Fridge)`, { units: foodUnits }));
     }
   } else if (itemDef?.category === 'ticket' && !isLottery) {
     if (rules?.usePhysicalMentalConditions) {
-      onBuyModifiers.push({ label: '+1 (up to 4/turn)', icon: '🧠' });
+      add('🧠', say('ticket', '+1 (up to 4/turn)'));
     }
   } else if (isCurio) {
     if (rules?.usePhysicalMentalConditions && !player?.turnFlags?.curioNoveltyGranted) {
-      onBuyModifiers.push({ label: '+1 Mental novelty on buy', icon: '🧠' });
+      add('🧠', say('curioNovelty', '+1 Mental novelty on buy'));
     }
   } else if (itemDef?.category === 'appliance' && rules?.usePhysicalMentalConditions) {
-    onBuyModifiers.push({ label: '+1 Lifestyle prestige', icon: '✨' });
+    add('✨', say('lifestyle', '+1 Lifestyle prestige'));
   }
 
   return onBuyModifiers;
@@ -465,36 +487,22 @@ export function getCardCategoryAndEmoji(params: {
   isSpareParts: boolean;
   isCurio: boolean;
   itemDef?: ItemDef;
+  t: TFunction;
 }): { categoryLabel: string; fallbackEmoji: string } {
-  const { isBook, isWardrobe, isCoffee, isSpareParts, isCurio, itemDef } = params;
+  const { isBook, isWardrobe, isCoffee, isSpareParts, isCurio, itemDef, t } = params;
+  const category = itemDef?.category;
+  const describe = (emoji: string, key: string, english: string, fallbackEmoji: string) => ({
+    categoryLabel: `${emoji} ${t(`itemCategory.${key}`, { defaultValue: english })}`,
+    fallbackEmoji,
+  });
 
-  const categoryLabel = isBook
-    ? '📚 BOOK'
-    : (isWardrobe
-        ? '👔 WARDROBE'
-        : (itemDef?.category === 'clothes'
-            ? '👔 CLOTHING'
-            : (isCoffee
-                ? '☕ COFFEE'
-                : (itemDef?.category === 'food'
-                    ? '🥗 FOOD'
-                    : (itemDef?.category === 'ticket'
-                        ? '🎟️ TICKET'
-                        : (isSpareParts
-                            ? '⚙️ SPARE PARTS'
-                            : (isCurio ? '🏺 CURIO' : '🛋️ APPLIANCE')))))));
-
-  const fallbackEmoji = isCoffee
-    ? '☕'
-    : (itemDef?.category === 'food'
-        ? (itemDef.subcategory === 'fast_food' ? '🍔' : '🥗')
-        : (itemDef?.category === 'clothes'
-            ? '👔'
-            : (itemDef?.category === 'book'
-                ? '📚'
-                : (itemDef?.category === 'ticket'
-                    ? '🎟️'
-                    : (isSpareParts ? '⚙️' : (isCurio ? '🏺' : '🛋️'))))));
-
-  return { categoryLabel, fallbackEmoji };
+  if (isBook) return describe('📚', 'book', 'BOOK', category === 'book' ? '📚' : '🛋️');
+  if (isWardrobe) return describe('👔', 'wardrobe', 'WARDROBE', '🛋️');
+  if (category === 'clothes') return describe('👔', 'clothing', 'CLOTHING', '👔');
+  if (isCoffee) return describe('☕', 'coffee', 'COFFEE', '☕');
+  if (category === 'food') return describe('🥗', 'food', 'FOOD', itemDef?.subcategory === 'fast_food' ? '🍔' : '🥗');
+  if (category === 'ticket') return describe('🎟️', 'ticket', 'TICKET', '🎟️');
+  if (isSpareParts) return describe('⚙️', 'spareParts', 'SPARE PARTS', '⚙️');
+  if (isCurio) return describe('🏺', 'curio', 'CURIO', '🏺');
+  return describe('🛋️', 'appliance', 'APPLIANCE', '🛋️');
 }

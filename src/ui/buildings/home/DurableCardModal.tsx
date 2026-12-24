@@ -11,12 +11,14 @@ import { getItemDisplayName, getItemImagePath } from '../../../utils/itemUtils';
 import { previewAction } from '../../../engine/actionPreview';
 import { givesFastFoodSocial, supportsFastFoodCards } from '../../../engine/shoppingEngine';
 import { StatModifierPills } from '../../StatModifierPills';
+import { scopedTranslate } from '../../scopedTranslate';
 import { DEFAULT_APPLIANCE_SPACE, getGameplayDescription } from './durableDescriptions';
 import {
   buildEffectBadges,
   buildOnBuyModifiers,
   computeOwnershipSummary,
   getCardCategoryAndEmoji,
+  getOutfitName,
 } from './durableCard/cardMeta';
 import { ShopPurchaseSection } from './durableCard/ShopPurchaseSection';
 import { MaintenanceSection } from './durableCard/MaintenanceSection';
@@ -57,6 +59,7 @@ export const ItemCardModal: React.FC<ItemCardModalProps> = ({
   onClose
 }) => {
   const { t } = useTranslation();
+  const say = scopedTranslate(t, 'itemCard');
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -165,24 +168,30 @@ export const ItemCardModal: React.FC<ItemCardModalProps> = ({
     player?.inventory?.books?.includes('atlas')
   );
 
-  const conditionLabel = isWardrobe
-    ? `👔 Wardrobe (${player?.inventory.selectedClothes || 'none'})`
-    : (isCoffee
-        ? '☕ Freshly Brewed'
-        : (!isOwned
-            ? '🏬 Not Owned'
-            : (isSpareParts
-                ? `⚙️ Spare Parts (${player?.inventory.spareParts || 0})`
-                : (isCurio
-                    ? `🏺 Curio Collection (${totalCurios})`
-                    : (isBroken ? '⚠️ BROKEN' : (isNew ? '✨ Brand New' : (durable?.isBook || itemDef?.category === 'book' ? '📚 Book' : '📦 Used')))))));
+  const describeCondition = (): string => {
+    if (isWardrobe) {
+      const outfit = getOutfitName(player, t);
+      return say('wardrobe', `👔 Wardrobe (${outfit})`, { outfit });
+    }
+    if (isCoffee) return say('freshlyBrewed', '☕ Freshly Brewed');
+    if (!isOwned) return `🏬 ${t('storeFront.notOwned', { defaultValue: 'Not Owned' })}`;
+    if (isSpareParts) {
+      const count = player?.inventory.spareParts || 0;
+      return say('spareParts', `⚙️ Spare Parts (${count})`, { count });
+    }
+    if (isCurio) return say('curios', `🏺 Curio Collection (${totalCurios})`, { count: totalCurios });
+    if (isBroken) return `⚠️ ${say('broken', 'BROKEN')}`;
+    if (isNew) return say('brandNew', '✨ Brand New');
+    return durable?.isBook || itemDef?.category === 'book' ? say('book', '📚 Book') : say('used', '📦 Used');
+  };
+  const conditionLabel = describeCondition();
 
   const hasTv = player?.inventory.appliances.some(a => (a.id === 'color_tv' || a.id === 'bw_tv' || a.id === 'crt_tv' || a.id === 'plasma_tv') && !a.isBroken);
   const isVcrWithoutTv = itemId === 'vcr' && isOwned && !hasTv;
 
   const effectBadges = buildEffectBadges({
     itemId, itemDef, player, campaign, rules, isBook, isCoffee, isSpareParts,
-    isCurio, isOwned, isBroken, hasAllBooks, totalCurios, isVcrWithoutTv,
+    isCurio, isOwned, isBroken, hasAllBooks, totalCurios, isVcrWithoutTv, t,
   });
 
   const spaceCost = isSpareParts || isCurio
@@ -198,19 +207,19 @@ export const ItemCardModal: React.FC<ItemCardModalProps> = ({
 
   const onBuyModifiers = buildOnBuyModifiers({
     itemId, itemDef, player, rules, actionPreview, isLottery, isCoffee, isCurio,
-    isBulkGrocery, buyQuantity, isFastFoodCardOptionEnabled, eatMode, givesSocial, isSecondFastFood,
+    isBulkGrocery, buyQuantity, isFastFoodCardOptionEnabled, eatMode, givesSocial, isSecondFastFood, t,
   });
 
   if (typeof document === 'undefined') return null;
 
   const { categoryLabel, fallbackEmoji } = getCardCategoryAndEmoji({
-    isBook, isWardrobe, isCoffee, isSpareParts, isCurio, itemDef,
+    isBook, isWardrobe, isCoffee, isSpareParts, isCurio, itemDef, t,
   });
 
   const isRuleDrivenKitchenAppliance = itemId === 'stove' || itemId === 'microwave' || itemId === 'freezer' || itemId === 'refrigerator' || itemId === 'dishwasher' || itemId === 'robot_vacuum';
-  const desc = isRuleDrivenKitchenAppliance
-    ? (getGameplayDescription(itemId, rules, isBook) || itemDef?.description)
-    : (itemDef?.description || getGameplayDescription(itemId, rules, isBook));
+  const desc = itemDef?.description && !isRuleDrivenKitchenAppliance
+    ? t(`itemDescription.${itemId}`, { defaultValue: itemDef.description })
+    : getGameplayDescription(itemId, t, rules, isBook);
 
   return createPortal(
     <div
@@ -263,7 +272,7 @@ export const ItemCardModal: React.FC<ItemCardModalProps> = ({
           type="button"
           data-testid="btn-close-durable-card"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={t('common.close', { defaultValue: 'Close' })}
           style={{
             position: 'absolute',
             top: '6px',
@@ -315,7 +324,7 @@ export const ItemCardModal: React.FC<ItemCardModalProps> = ({
                   : (isNew ? '#2ecc71' : '#5dade2')),
             border: `1px solid ${isShop ? (isOwned ? '#2ecc71' : '#3498db') : (isBroken ? '#ef4444' : (isNew ? '#2ecc71' : '#3498db'))}`
           }}>
-            {isShop ? (isOwned ? `✓ OWNED (${ownedCount})` : '🏬 FOR SALE') : conditionLabel}
+            {isShop ? (isOwned ? say('ownedBadge', `✓ OWNED (${ownedCount})`, { count: ownedCount }) : say('forSale', '🏬 FOR SALE')) : conditionLabel}
           </span>
         </div>
 
@@ -367,17 +376,17 @@ export const ItemCardModal: React.FC<ItemCardModalProps> = ({
           </h3>
           {!isOwned && !isShop && (
             <div style={{ fontSize: '0.68rem', color: '#94a3b8', marginTop: '1px' }}>
-              Available at Socket City / Z-Mart
+              {say('availableAt', 'Available at Socket City / Z-Mart')}
             </div>
           )}
           {!isShop && isBroken && (
             <div style={{ fontSize: '0.68rem', color: '#ef4444', fontWeight: 'bold', marginTop: '1px' }}>
-              ⚠️ Broken (Needs Repair)
+              {say('needsRepair', '⚠️ Broken (Needs Repair)')}
             </div>
           )}
           {!isShop && isNew && (
             <div style={{ fontSize: '0.68rem', color: '#2ecc71', fontWeight: 'bold', marginTop: '1px' }}>
-              ✨ Brand New
+              {say('brandNew', '✨ Brand New')}
             </div>
           )}
         </div>
@@ -407,7 +416,7 @@ export const ItemCardModal: React.FC<ItemCardModalProps> = ({
               borderBottom: '1px solid rgba(255,255,255,0.08)',
               paddingBottom: '4px'
             }}>
-              <span>Price: <strong style={{ color: canAfford ? '#34d399' : '#f87171' }}>${adjustedPrice}</strong></span>
+              <span>{say('price', 'Price:')} <strong style={{ color: canAfford ? '#34d399' : '#f87171' }}>${adjustedPrice}</strong></span>
               <span style={{ fontSize: '0.72rem', color: isOwned ? '#34d399' : '#94a3b8' }}>{ownershipDetailText}</span>
             </div>
           )}
@@ -422,10 +431,10 @@ export const ItemCardModal: React.FC<ItemCardModalProps> = ({
               paddingBottom: '3px'
             }}>
               {rules?.spaceCapping && spaceCost > 0 ? (
-                <span>Space: <strong style={{ color: hasSpace ? '#00e5ff' : '#f87171' }}>{spaceCost} space</strong></span>
+                <span>{say('space', 'Space:')} <strong style={{ color: hasSpace ? '#00e5ff' : '#f87171' }}>{t('common.spaceUnits', { space: spaceCost, defaultValue: `${spaceCost} space` })}</strong></span>
               ) : <span />}
               {lifestyleVal > 0 && rules?.usePhysicalMentalConditions && (
-                <span>Lifestyle: <strong style={{ color: '#f1c40f' }}>+{lifestyleVal}</strong></span>
+                <span>{say('lifestyle', 'Lifestyle:')} <strong style={{ color: '#f1c40f' }}>+{lifestyleVal}</strong></span>
               )}
             </div>
           )}
@@ -453,7 +462,7 @@ export const ItemCardModal: React.FC<ItemCardModalProps> = ({
               ))}
               {isBroken && (
                 <div style={{ fontSize: '0.68rem', color: '#f87171', fontStyle: 'italic', width: '100%', marginTop: '2px' }}>
-                  ⚠️ Inactive while broken
+                  {say('inactive', '⚠️ Inactive while broken')}
                 </div>
               )}
             </div>
@@ -498,7 +507,7 @@ export const ItemCardModal: React.FC<ItemCardModalProps> = ({
               </div>
             ) : (!actionPreview || actionPreview.modifications.filter(m => m.stat !== 'money').length === 0) ? (
               <div style={{ fontSize: '0.70rem', color: '#94a3b8', fontStyle: 'italic' }}>
-                None (standard item / furnishing)
+                {say('noModifiers', 'None (standard item / furnishing)')}
               </div>
             ) : null}
           </div>

@@ -125,14 +125,14 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
               borderRadius: '4px',
               fontWeight: 700
             }}>
-              ⏳ {formatHours(6)} • From ${urgentCareCost}
+              ⏳ {formatHours(6)} • {t('hospital.from', { defaultValue: 'From' })} ${urgentCareCost}
             </span>
             <button
               type="button"
               data-testid="btn-hospital-help-doctor"
               onClick={() => setHelpTopic('doctor')}
-              aria-label="Help & Details"
-              title="Help & Details"
+              aria-label={t('common.help', { defaultValue: 'Help & Details' })}
+              title={t('common.help', { defaultValue: 'Help & Details' })}
               style={{
                 background: 'rgba(255, 255, 255, 0.1)',
                 border: '1px solid rgba(255, 255, 255, 0.2)',
@@ -156,7 +156,9 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
         </div>
         {curPhys < 35 && (
           <div style={{ fontSize: '0.74rem', color: curPhys < 20 ? '#f87171' : '#fbbf24', fontWeight: 600 }}>
-            ⚠️ {curPhys < 20 ? 'Critical condition: Urgent Care recommended' : 'Injured / Fatigued: Restorative Care available'}
+            ⚠️ {curPhys < 20
+                ? t('hospital.criticalNote', { defaultValue: 'Critical condition: Urgent Care recommended' })
+                : t('hospital.injuredNote', { defaultValue: 'Injured / Fatigued: Restorative Care available' })}
           </div>
         )}
         <button
@@ -202,8 +204,8 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
               type="button"
               data-testid="btn-hospital-help-blood"
               onClick={() => setHelpTopic('blood')}
-              aria-label="Help & Details"
-              title="Help & Details"
+              aria-label={t('common.help', { defaultValue: 'Help & Details' })}
+              title={t('common.help', { defaultValue: 'Help & Details' })}
               style={{
                 background: 'rgba(255, 255, 255, 0.1)',
                 border: '1px solid rgba(255, 255, 255, 0.2)',
@@ -278,14 +280,14 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
               borderRadius: '4px',
               fontWeight: 700
             }}>
-              {isStaff ? `⏳ ${formatHours(1)} • $${cafeteriaCost} • +1 💪 -2 🧠` : `🔒 Staff Only`}
+              {isStaff ? `⏳ ${formatHours(1)} • $${cafeteriaCost} • +1 💪 -2 🧠` : `🔒 ${t('hospital.staffOnly', { defaultValue: 'Staff Only' })}`}
             </span>
             <button
               type="button"
               data-testid="btn-hospital-help-cafeteria"
               onClick={() => setHelpTopic('cafeteria')}
-              aria-label="Help & Details"
-              title="Help & Details"
+              aria-label={t('common.help', { defaultValue: 'Help & Details' })}
+              title={t('common.help', { defaultValue: 'Help & Details' })}
               style={{
                 background: 'rgba(255, 255, 255, 0.1)',
                 border: '1px solid rgba(255, 255, 255, 0.2)',
@@ -316,7 +318,7 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
           style={{ width: '100%', padding: '8px 12px', fontSize: '0.84rem' }}
         >
           {!isStaff
-            ? 'Staff Only'
+            ? t('hospital.staffOnly', { defaultValue: 'Staff Only' })
             : `${t('hospital.cafeteriaBtn', { defaultValue: 'Buy Meal Tray' })} ($${cafeteriaCost})`}
         </button>
       </div>
@@ -365,7 +367,7 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
                 type="button"
                 data-testid="btn-close-hospital-help"
                 onClick={() => setHelpTopic(null)}
-                aria-label="Close"
+                aria-label={t('common.close', { defaultValue: 'Close' })}
                 style={{
                   background: 'transparent',
                   border: 'none',
@@ -462,7 +464,7 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
                 </p>
                 {isStaff && (
                   <span style={{ display: 'inline-block', marginTop: '6px', fontSize: '0.74rem', color: '#38bdf8', background: 'rgba(56, 189, 248, 0.15)', border: '1px solid rgba(56, 189, 248, 0.4)', borderRadius: '4px', padding: '2px 8px', fontWeight: 'bold' }}>
-                    🩺 Staff Rate: 50% discount applied
+                    🩺 {t('hospital.staffDiscount', { defaultValue: 'Staff Rate: 50% discount applied' })}
                   </span>
                 )}
               </div>
@@ -470,7 +472,7 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
                 type="button"
                 data-testid="btn-close-treatments-modal"
                 onClick={() => setIsTreatmentsModalOpen(false)}
-                aria-label="Close"
+                aria-label={t('common.close', { defaultValue: 'Close' })}
                 style={{
                   background: 'transparent',
                   border: 'none',
@@ -511,7 +513,7 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '0.72rem', color: '#6ee7b7', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 'bold' }}>
-                      🏥 Physical Treatment
+                      🏥 {t('hospital.physicalTreatment', { defaultValue: 'Physical Treatment' })}
                     </span>
                     <span style={{ fontSize: '1.4rem' }}>🩺</span>
                   </div>
@@ -525,7 +527,7 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
                       ⏳ {formatHours(6)}
                     </span>
                     <span style={{ fontSize: '0.75rem', fontWeight: 'bold', background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(16, 185, 129, 0.4)', borderRadius: '4px', padding: '3px 8px', color: player.money >= urgentCareCost ? '#34d399' : '#f87171' }}>
-                      💰 ${urgentCareCost} {isStaff ? '(Staff Rate)' : ''}
+                      💰 ${urgentCareCost} {isStaff ? `(${t('hospital.staffRate', { defaultValue: 'Staff Rate' })})` : ''}
                     </span>
                   </div>
 
@@ -546,10 +548,10 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
                   {/* Benefit chips */}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '10px' }}>
                     <span style={{ fontSize: '0.70rem', background: 'rgba(16, 185, 129, 0.2)', border: '1px solid rgba(16, 185, 129, 0.5)', color: '#a7f3d0', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
-                      + Physical Condition
+                      {t('hospital.chipPhysical', { defaultValue: '+ Physical Condition' })}
                     </span>
                     <span style={{ fontSize: '0.70rem', background: 'rgba(16, 185, 129, 0.2)', border: '1px solid rgba(16, 185, 129, 0.5)', color: '#a7f3d0', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
-                      Repairs Max Physical
+                      {t('hospital.chipRepairsMax', { defaultValue: 'Repairs Max Physical' })}
                     </span>
                   </div>
                 </div>
@@ -602,7 +604,7 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '0.72rem', color: '#d8b4fe', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 'bold' }}>
-                      🧠 Mental Treatment
+                      🧠 {t('hospital.mentalTreatment', { defaultValue: 'Mental Treatment' })}
                     </span>
                     <span style={{ fontSize: '1.4rem' }}>🧠</span>
                   </div>
@@ -616,7 +618,7 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
                       ⏳ {formatHours(6)}
                     </span>
                     <span style={{ fontSize: '0.75rem', fontWeight: 'bold', background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(168, 85, 247, 0.4)', borderRadius: '4px', padding: '3px 8px', color: player.money >= therapyCost ? '#c084fc' : '#f87171' }}>
-                      💰 ${therapyCost} {isStaff ? '(Staff Rate)' : ''}
+                      💰 ${therapyCost} {isStaff ? `(${t('hospital.staffRate', { defaultValue: 'Staff Rate' })})` : ''}
                     </span>
                   </div>
 
@@ -637,10 +639,10 @@ export const HospitalServices: React.FC<HospitalServicesProps> = ({
                   {/* Benefit chips */}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '10px' }}>
                     <span style={{ fontSize: '0.70rem', background: 'rgba(168, 85, 247, 0.2)', border: '1px solid rgba(168, 85, 247, 0.5)', color: '#e9d5ff', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
-                      +1 Max Mental (Permanent)
+                      {t('hospital.chipMaxMental', { defaultValue: '+1 Max Mental (Permanent)' })}
                     </span>
                     <span style={{ fontSize: '0.70rem', background: 'rgba(168, 85, 247, 0.2)', border: '1px solid rgba(168, 85, 247, 0.5)', color: '#e9d5ff', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
-                      +3 Mental Condition
+                      {t('hospital.chipMental', { defaultValue: '+3 Mental Condition' })}
                     </span>
                   </div>
                 </div>

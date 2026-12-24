@@ -837,12 +837,16 @@ export function getHudAttributeInfo(params: BuildHudAttributeInfoParams): HudAtt
     case 'economicreading':
       return {
         id: 'economy',
-        name: t('dashboard.economy', { defaultValue: 'Economic Climate' }),
+        name: t('hudInfo.economyName', { defaultValue: 'Economic Climate' }),
         category: t('hudInfo.categoryEconomy', { defaultValue: 'Macroeconomic Index' }),
         icon: '📈',
         currentValue: readingVal,
         maxValue: 3,
-        currentFormatted: `Reading: ${formattedReading} | Trend: ${formattedTrend}`,
+        currentFormatted: t('hudInfo.economyReading', {
+          reading: formattedReading,
+          trend: formattedTrend,
+          defaultValue: `Reading: ${formattedReading} | Trend: ${formattedTrend}`
+        }),
         maxFormatted: 'Range [-3, +3]',
         percentage: Math.min(100, Math.max(0, Math.round(((readingVal + 3) / 6) * 100))),
         description: t('hudInfo.economyDesc', {

@@ -289,7 +289,7 @@ export function computeClerkResponse(
         const moveKey = isLowCost ? 'moveInLowCost' : 'moveInSecurity';
         return getRandomMessage(`clerkDialogs.apartment_complex.${moveKey}`, 'Welcome.');
       } else {
-        return t('action.error.notEnoughMoneyMove', { defaultValue: 'You do not have enough cash.' });
+        return String(t(mainLog.key, { ...mainLog.params, defaultValue: 'You do not have enough cash.' }));
       }
     } else if (payload.type === 'bank_transaction') {
       if (success) {

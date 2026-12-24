@@ -188,7 +188,8 @@ describe('Translation Interpolation & Template Verification', () => {
       expect(askRaise).not.toContain('{{');
 
       const askRaiseAdvanced = i18n.t('jobBoard.askRaiseAdvanced', { wage: 30, cost: 4 });
-      expect(askRaiseAdvanced).toBe('בקש העלאה ל-30$/שעה (4 שעות, -1 🧠)');
+      // An invisible mark keeps the minus on the left of the number.
+      expect(askRaiseAdvanced).toBe('בקש העלאה ל-30$/שעה (4 שעות, \u200E-1 🧠)');
       expect(askRaiseAdvanced).not.toContain('{{');
 
       const askRaiseBasic = i18n.t('jobBoard.askRaiseBasic');
@@ -199,7 +200,7 @@ describe('Translation Interpolation & Template Verification', () => {
       expect(applyJob).not.toContain('{{');
 
       const applyJobAdvanced = i18n.t('jobBoard.applyAdvanced', { cost: 4 });
-      expect(applyJobAdvanced).toBe('הגש מועמדות (4 שעות, -1 🧠)');
+      expect(applyJobAdvanced).toBe('הגש מועמדות (4 שעות, \u200E-1 🧠)');
       expect(applyJobAdvanced).not.toContain('{{');
 
       const applyJobBasic = i18n.t('jobBoard.applyBasic');

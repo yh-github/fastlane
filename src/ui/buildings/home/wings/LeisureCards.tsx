@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { calcHostMessGenerated } from '../../../../engine/actions/homeActions';
 import { formatHours, messGrowth } from '../../../../engine/statMath';
 import { MessIcon } from '../../../icons/MessIcon';
+import { scopedTranslate } from '../../../scopedTranslate';
 import { describeMealOptions, type RelaxForecast } from '../homeStatus';
 import { BLUE_BADGE, CardButton, CardStats, GREEN_BADGE, HomeActionCard, INLINE_ICON, StatsRow } from './HomeActionCard';
 import type { WingCardProps } from './HomeWing';
@@ -12,16 +13,18 @@ function formatRange(min: number, max: number, format: (value: number) => string
 }
 
 function RelaxGains({ relax, tracksMess }: { relax: RelaxForecast; tracksMess: boolean }) {
+  const { t } = useTranslation();
+  const say = scopedTranslate(t, 'homeWing');
   const gains = (
     <div style={{ color: '#86efac', display: 'flex', flexWrap: 'wrap', gap: '4px', fontWeight: 600 }}>
       {relax.maxPhysical > 0 ? (
-        <span style={{ color: '#fdba74' }}>+{relax.maxPhysical} Max 💪</span>
+        <span style={{ color: '#fdba74' }}>{say('maxPhysical', `+${relax.maxPhysical} Max 💪`, { amount: relax.maxPhysical })}</span>
       ) : relax.isAtGlobalMaxPhysical ? (
-        <span style={{ color: '#94a3b8' }}>💪 Maxed</span>
+        <span style={{ color: '#94a3b8' }}>{say('maxed', '💪 Maxed')}</span>
       ) : (
-        <span>+{relax.physical} 💪 Phys</span>
+        <span>{say('physical', `+${relax.physical} 💪 Phys`, { amount: relax.physical })}</span>
       )}
-      <span>+{relax.mental} 🧠 Mental</span>
+      <span>{say('mental', `+${relax.mental} 🧠 Mental`, { amount: relax.mental })}</span>
       {tracksMess && relax.mess > 0 && (
         <span style={{ color: '#f59e0b', ...INLINE_ICON }}>
           +{relax.mess} <MessIcon />
@@ -34,7 +37,7 @@ function RelaxGains({ relax, tracksMess }: { relax: RelaxForecast; tracksMess: b
     <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
       {gains}
       <div style={{ color: '#fca5a5', fontWeight: 700, fontSize: '0.66rem' }}>
-        ⚠️ Starving: -1 Max 💪 & 🧠!
+        {say('starving', '⚠️ Starving: -1 Max 💪 & 🧠!')}
       </div>
     </div>
   );
@@ -42,6 +45,8 @@ function RelaxGains({ relax, tracksMess }: { relax: RelaxForecast; tracksMess: b
 
 /** Offers the quickest way to a meal before relaxing on an empty stomach. */
 function NotFedPrompt({ player, campaign, actions }: Pick<WingCardProps, 'player' | 'campaign' | 'actions'>) {
+  const { t } = useTranslation();
+  const say = scopedTranslate(t, 'homeWing');
   const { fresh, canned } = describeMealOptions(player, campaign);
   const { onAction, onOpenPantry } = actions;
   const prepareFood = () => {
@@ -61,7 +66,7 @@ function NotFedPrompt({ player, campaign, actions }: Pick<WingCardProps, 'player
       gap: '6px'
     }}>
       <span style={{ color: '#fca5a5', fontSize: '0.66rem', fontWeight: 700 }}>
-        ⚠️ Not fed yet
+        {say('notFed', '⚠️ Not fed yet')}
       </span>
       <button
         type="button"
@@ -80,10 +85,10 @@ function NotFedPrompt({ player, campaign, actions }: Pick<WingCardProps, 'player
         }}
       >
         {fresh.canPrepare
-          ? `🍳 Prep Fresh (${fresh.hours}h)`
+          ? say('prepFresh', `🍳 Prep Fresh (${fresh.hours}h)`, { hours: fresh.hours })
           : canned.canPrepare
-            ? `🥫 Eat Can (${canned.hours}h)`
-            : '🍳 Open Kitchen'}
+            ? say('eatCan', `🥫 Eat Can (${canned.hours}h)`, { hours: canned.hours })
+            : say('openKitchen', '🍳 Open Kitchen')}
       </button>
     </div>
   );
@@ -109,7 +114,7 @@ export function RelaxCard({ player, rules, campaign, home, actions, onHelp }: Wi
           <RelaxGains relax={relax} tracksMess={!!rules.trackMess} />
         ) : (
           <div style={{ color: '#86efac', fontWeight: 600 }}>
-            +{relax.relaxation} 🛌 Relaxation
+            {t('homeWing.relaxation', { amount: relax.relaxation, defaultValue: `+${relax.relaxation} 🛌 Relaxation` })}
           </div>
         )}
       </CardStats>
@@ -152,7 +157,7 @@ export function HostCard({ player, campaign, home, actions, onHelp }: WingCardPr
     >
       <CardStats gap="3px">
         <StatsRow style={{ color: '#38bdf8', fontWeight: 600 }}>
-          <span>{formatRange(host.minReward, host.maxReward, gain, '..')} 👥 Social</span>
+          <span>{formatRange(host.minReward, host.maxReward, gain, '..')} 👥 {t('homeWing.social', { defaultValue: 'Social' })}</span>
           <span style={{ color: '#f87171' }}>-{formatRange(host.minCashNeeded, host.maxCashNeeded, cash => `$${cash}`, '–')}</span>
         </StatsRow>
         <StatsRow style={{ color: '#94a3b8', fontSize: '0.66rem' }}>

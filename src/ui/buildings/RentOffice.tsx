@@ -50,7 +50,7 @@ export function RentOffice({ player, onAction, campaign, turn = 1, economicIndex
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
           {/* Left Column: Current Lease, Debt, Advance, Extension */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <h4 style={{ margin: 0, color: 'var(--accent-cyan)', fontSize: '0.95em' }}>Lease & Payments</h4>
+            <h4 style={{ margin: 0, color: 'var(--accent-cyan)', fontSize: '0.95em' }}>{t('rentOffice.leaseTitle', { defaultValue: 'Lease & Payments' })}</h4>
             
             {isDebt ? (
               <div style={{ padding: '10px', backgroundColor: '#e74c3c', borderRadius: '6px' }}>
@@ -126,8 +126,8 @@ export function RentOffice({ player, onAction, campaign, turn = 1, economicIndex
                 </div>
 
                 <div style={{ fontSize: '11px', color: '#ccc', marginBottom: '6px' }}>
-                  <div>🏠 {t('rentOffice.currentLeaseRate')}: <strong>${player.currentRentPrice}/mo</strong></div>
-                  <div>📈 {t('rentOffice.marketRate')}: <strong style={{ color: marketRent < player.currentRentPrice ? '#2ecc71' : (marketRent > player.currentRentPrice ? '#e74c3c' : '#ccc') }}>${marketRent}/mo</strong></div>
+                  <div>🏠 {t('rentOffice.currentLeaseRate')}: <strong>${player.currentRentPrice}{t('rentOffice.perMonth', { defaultValue: '/mo' })}</strong></div>
+                  <div>📈 {t('rentOffice.marketRate')}: <strong style={{ color: marketRent < player.currentRentPrice ? '#2ecc71' : (marketRent > player.currentRentPrice ? '#e74c3c' : '#ccc') }}>${marketRent}{t('rentOffice.perMonth', { defaultValue: '/mo' })}</strong></div>
                 </div>
 
                 <div style={{ fontSize: '10px', color: '#aaa', margin: '6px 0', borderTop: '1px dashed #444', paddingTop: '4px' }}>
@@ -245,12 +245,12 @@ export function RentOffice({ player, onAction, campaign, turn = 1, economicIndex
                   <div key={h.id} className="store-item" style={{ padding: '12px', borderRadius: '6px', border: '1px solid #444', background: 'rgba(0,0,0,0.2)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                       <strong>{t(`housing.${h.id}`, { defaultValue: h.name })}</strong>
-                      <span style={{ color: '#2ecc71', fontWeight: 'bold' }}>${movePrice}/mo</span>
+                      <span style={{ color: '#2ecc71', fontWeight: 'bold' }}>${movePrice}{t('rentOffice.perMonth', { defaultValue: '/mo' })}</span>
                     </div>
                     {rules?.spaceCapping && h.spaceCap !== undefined && (
                       <div style={{ fontSize: '11px', color: '#aaa', marginBottom: '6px' }}>
-                        📦 Capacity: <strong>{h.spaceCap} space</strong>
-                        {!hasSpace && <span style={{ color: '#e74c3c', marginLeft: '6px' }}>(You own {durablesSpace} space)</span>}
+                        📦 {t('rentOffice.capacity', { defaultValue: 'Capacity:' })} <strong>{t('common.spaceUnits', { space: h.spaceCap, defaultValue: `${h.spaceCap} space` })}</strong>
+                        {!hasSpace && <span style={{ color: '#e74c3c', marginInlineStart: '6px' }}>({t('rentOffice.youOwnSpace', { space: durablesSpace, defaultValue: `You own ${durablesSpace} space` })})</span>}
                       </div>
                     )}
                     <button 
@@ -258,7 +258,7 @@ export function RentOffice({ player, onAction, campaign, turn = 1, economicIndex
                       disabled={(rules?.helpfulUI && isCurrent) || (rules?.helpfulUI && !hasSpace)}
                       style={{ width: '100%', opacity: !hasSpace ? 0.6 : 1 }}
                     >
-                      🏠 {isCurrent ? t('rentOffice.currentApt', { defaultValue: 'Current' }) : (hasSpace ? t('rentOffice.moveIn') : 'Possessions Exceed Space')}
+                      🏠 {isCurrent ? t('rentOffice.currentApt', { defaultValue: 'Current' }) : (hasSpace ? t('rentOffice.moveIn') : t('rentOffice.tooManyThings', { defaultValue: 'Possessions Exceed Space' }))}
                     </button>
                   </div>
                 );
@@ -269,17 +269,17 @@ export function RentOffice({ player, onAction, campaign, turn = 1, economicIndex
 
         {confirmMove && moveQuote && typeof document !== 'undefined' && createPortal(
             <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--panel-bg, #13132c)', backdropFilter: 'blur(15px)', color: '#fff', padding: '24px', border: '1px solid var(--accent-cyan, #00e5ff)', borderRadius: '12px', boxShadow: '0 10px 30px rgba(0,0,0,0.8), var(--glow-cyan, 0 0 10px rgba(0,229,255,0.5))', zIndex: 10000, maxWidth: '440px', width: '90%', textAlign: 'center' }}>
-              <h4 style={{ margin: '0 0 10px 0', color: '#00e5ff' }}>Confirm Apartment Move</h4>
+              <h4 style={{ margin: '0 0 10px 0', color: '#00e5ff' }}>{t('rentOffice.confirmMoveTitle', { defaultValue: 'Confirm Apartment Move' })}</h4>
               <p style={{ whiteSpace: 'pre-wrap', marginBottom: '15px', fontSize: '13px', lineHeight: '1.5', color: '#e0e0ff' }}>
-                Are you sure you want to move to <strong>{confirmMove.name}</strong>?
+                {t('rentOffice.confirmMoveQuestion', { defaultValue: 'Are you sure you want to move to' })} <strong>{confirmMove.name}</strong>?
               </p>
-              <div style={{ textAlign: 'left', background: 'rgba(0,0,0,0.4)', padding: '10px 15px', borderRadius: '6px', marginBottom: '20px', fontSize: '12px', lineHeight: '1.6' }}>
-                <div>💵 <strong>First Month Rent:</strong> ${moveQuote.rent}</div>
+              <div style={{ textAlign: 'start', background: 'rgba(0,0,0,0.4)', padding: '10px 15px', borderRadius: '6px', marginBottom: '20px', fontSize: '12px', lineHeight: '1.6' }}>
+                <div>💵 <strong>{t('rentOffice.firstRent', { defaultValue: 'First Month Rent:' })}</strong> ${moveQuote.rent}</div>
                 {moveQuote.movingFee > 0 && (
-                  <div>📦 <strong>Moving Fee (Mess & Durables):</strong> ${moveQuote.movingFee}</div>
+                  <div>📦 <strong>{t('rentOffice.movingFee', { defaultValue: 'Moving Fee (Mess & Durables):' })}</strong> ${moveQuote.movingFee}</div>
                 )}
                 <hr style={{ borderColor: '#444', margin: '6px 0' }} />
-                <div style={{ color: '#00e5ff', fontWeight: 'bold' }}><strong>Total Cost:</strong> ${moveQuote.total}</div>
+                <div style={{ color: '#00e5ff', fontWeight: 'bold' }}><strong>{t('stocks.totalCost', { defaultValue: 'Total Cost:' })}</strong> ${moveQuote.total}</div>
               </div>
               <div style={{ display: 'flex', justifyContent: 'center', gap: '15px' }}>
                 <button 
@@ -290,7 +290,7 @@ export function RentOffice({ player, onAction, campaign, turn = 1, economicIndex
                   disabled={player.money < moveQuote.total}
                   style={{ flex: 1, padding: '8px 16px', background: player.money >= moveQuote.total ? 'var(--accent-cyan, #00e5ff)' : '#555', color: player.money >= moveQuote.total ? '#000' : '#888', border: 'none', fontWeight: 'bold', cursor: player.money >= moveQuote.total ? 'pointer' : 'not-allowed' }}
                 >
-                  {player.money >= moveQuote.total ? `✓ ${t('common.yes', { defaultValue: 'CONFIRM MOVE' })}` : 'NOT ENOUGH MONEY'}
+                  {player.money >= moveQuote.total ? `✓ ${t('common.yes', { defaultValue: 'CONFIRM MOVE' })}` : t('rentOffice.notEnoughMoney', { defaultValue: 'NOT ENOUGH MONEY' })}
                 </button>
                 <button 
                   onClick={() => setConfirmMove(null)}

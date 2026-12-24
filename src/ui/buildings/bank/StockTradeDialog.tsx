@@ -66,28 +66,35 @@ export function StockTradeDialog({
 
   let validationError = '';
   if (numShares <= 0) {
-    validationError = isBuy ? 'Enter a valid share or cash amount to buy.' : 'Enter a valid share or cash amount to sell.';
+    validationError = isBuy
+      ? t('stocks.invalidBuy', { defaultValue: 'Enter a valid share or cash amount to buy.' })
+      : t('stocks.invalidSell', { defaultValue: 'Enter a valid share or cash amount to sell.' });
   } else if (isBuy && totalCost > playerMoney) {
-    validationError = `Not enough cash (Costs $${totalCost}, you have $${playerMoney}).`;
+    validationError = t('bank.notEnoughCash', { cost: totalCost, cash: playerMoney, defaultValue: `Not enough cash (Costs $${totalCost}, you have $${playerMoney}).` });
   } else if (!isBuy && numShares > owned) {
-    validationError = `You cannot sell more shares than you own (You have ${owned} shares).`;
+    validationError = t('stocks.tooManyShares', { count: owned, defaultValue: `You cannot sell more shares than you own (You have ${owned} shares).` });
   }
+  const stockName = t(`stock.${stock.id}`, { defaultValue: stock.name });
 
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--panel-bg, #13132c)', backdropFilter: 'blur(15px)', color: '#fff', padding: '24px', border: `1px solid ${isBuy ? '#2ecc71' : '#e74c3c'}`, borderRadius: '12px', boxShadow: `0 10px 30px rgba(0,0,0,0.8), 0 0 10px ${isBuy ? 'rgba(46,204,113,0.5)' : 'rgba(231,76,60,0.5)'}`, zIndex: 10000, maxWidth: '440px', width: '90%', textAlign: 'center' }}>
       <h3 style={{ margin: '0 0 10px 0', color: isBuy ? '#2ecc71' : '#e74c3c' }}>
-        {isBuy ? `📈 Buy ${t(`stock.${stock.id}`, { defaultValue: stock.name })}` : `📉 Sell ${t(`stock.${stock.id}`, { defaultValue: stock.name })}`}
+        {isBuy
+          ? `📈 ${t('stocks.buyTitle', { stock: stockName, defaultValue: `Buy ${stockName}` })}`
+          : `📉 ${t('stocks.sellTitle', { stock: stockName, defaultValue: `Sell ${stockName}` })}`}
       </h3>
 
       <div style={{ fontSize: '13px', color: '#ccc', marginBottom: '15px' }}>
-        Price: <strong>${price}</strong> / share | {isBuy ? `Available Cash: $${playerMoney}` : `Owned Shares: ${owned}`}
+        {t('stocks.pricePerShare', { defaultValue: 'Price per share:' })} <strong>${price}</strong> | {isBuy
+          ? `${t('bank.availableCash', { defaultValue: 'Available Cash:' })} $${playerMoney}`
+          : `${t('stocks.ownedShares', { defaultValue: 'Owned Shares:' })} ${owned}`}
       </div>
 
       <div style={{ background: 'rgba(0,0,0,0.4)', padding: '15px', borderRadius: '8px', marginBottom: '15px', textAlign: 'start', display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <div>
           <label htmlFor="stock-shares-input" style={{ display: 'block', fontSize: '12px', color: '#aaa', marginBottom: '4px' }}>
-            Quantity of Shares:
+            {t('stocks.quantity', { defaultValue: 'Quantity of Shares:' })}
           </label>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             <input 
@@ -98,7 +105,7 @@ export function StockTradeDialog({
               value={sharesInput}
               onChange={(e) => handleSharesChange(e.target.value)}
               style={{ flex: 1, minWidth: 0, padding: '8px', background: '#222', color: '#fff', border: '1px solid #555', borderRadius: '4px', boxSizing: 'border-box' }}
-              placeholder="Shares count..."
+              placeholder={t('stocks.sharesCount', { defaultValue: 'Shares count...' })}
             />
             <button
               type="button"
@@ -117,14 +124,16 @@ export function StockTradeDialog({
                 whiteSpace: 'nowrap'
               }}
             >
-              Max ({maxShares})
+              {t('bank.max', { defaultValue: 'Max' })} ({maxShares})
             </button>
           </div>
         </div>
 
         <div>
           <label style={{ display: 'block', fontSize: '12px', color: '#aaa', marginBottom: '4px' }}>
-            {isBuy ? 'Total Cash Amount ($):' : 'Estimated Net Cash ($):'}
+            {isBuy
+              ? t('stocks.totalCash', { defaultValue: 'Total Cash Amount ($):' })
+              : t('stocks.netCash', { defaultValue: 'Estimated Net Cash ($):' })}
           </label>
           <input 
             type="number"
@@ -132,7 +141,7 @@ export function StockTradeDialog({
             value={cashInput}
             onChange={(e) => handleCashChange(e.target.value)}
             style={{ width: '100%', padding: '8px', background: '#222', color: '#fff', border: '1px solid #555', borderRadius: '4px', boxSizing: 'border-box' }}
-            placeholder="$ Amount..."
+            placeholder={t('bank.enterAmount', { defaultValue: 'Enter amount...' })}
           />
         </div>
       </div>
@@ -140,17 +149,17 @@ export function StockTradeDialog({
       <div style={{ textAlign: 'start', background: 'rgba(255,255,255,0.05)', padding: '12px', borderRadius: '6px', marginBottom: '15px', fontSize: '12px', lineHeight: '1.6' }}>
         {isBuy ? (
           <>
-            <div><strong>Total Cost:</strong> ${totalCost}</div>
-            <div><strong>Cash Remaining:</strong> ${Math.max(0, playerMoney - totalCost)}</div>
+            <div><strong>{t('stocks.totalCost', { defaultValue: 'Total Cost:' })}</strong> ${totalCost}</div>
+            <div><strong>{t('stocks.cashRemaining', { defaultValue: 'Cash Remaining:' })}</strong> ${Math.max(0, playerMoney - totalCost)}</div>
           </>
         ) : (
           <>
-            <div><strong>Gross Revenue:</strong> ${grossRevenue}</div>
+            <div><strong>{t('stocks.grossRevenue', { defaultValue: 'Gross Revenue:' })}</strong> ${grossRevenue}</div>
             {sellFeePercent > 0 && (
-              <div style={{ color: '#e74c3c' }}>✂️ <strong>Fee ({sellFeePercent}%):</strong> -${totalSellFee}</div>
+              <div style={{ color: '#e74c3c' }}>✂️ <strong>{t('stocks.feeLabel', { defaultValue: 'Fee' })} ({sellFeePercent}%):</strong> -${totalSellFee}</div>
             )}
-            <div><strong>Net Revenue:</strong> ${netRevenue}</div>
-            <div>📈 <strong>Shares Remaining:</strong> {Math.max(0, owned - numShares)}</div>
+            <div><strong>{t('stocks.netRevenue', { defaultValue: 'Net Revenue:' })}</strong> ${netRevenue}</div>
+            <div>📈 <strong>{t('stocks.sharesRemaining', { defaultValue: 'Shares Remaining:' })}</strong> {Math.max(0, owned - numShares)}</div>
           </>
         )}
       </div>
@@ -167,13 +176,15 @@ export function StockTradeDialog({
           disabled={!canConfirm}
           style={{ flex: 1, padding: '10px', background: canConfirm ? (isBuy ? '#2ecc71' : '#e74c3c') : '#555', color: canConfirm ? (isBuy ? '#000' : '#fff') : '#888', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: canConfirm ? 'pointer' : 'not-allowed' }}
         >
-          {isBuy ? `Confirm Buy ($${totalCost})` : `Confirm Sell (+$${netRevenue})`}
+          {isBuy
+            ? `${t('stocks.confirmBuy', { defaultValue: 'Confirm Buy' })} ($${totalCost})`
+            : `${t('stocks.confirmSell', { defaultValue: 'Confirm Sell' })} (+$${netRevenue})`}
         </button>
         <button 
           onClick={onClose}
           style={{ flex: 1, padding: '10px', background: 'transparent', color: '#fff', border: '1px solid #666', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}
         >
-          Cancel
+          {t('common.cancel', { defaultValue: 'Cancel' })}
         </button>
       </div>
     </div>,

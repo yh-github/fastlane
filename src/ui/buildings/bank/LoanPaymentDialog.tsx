@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import type { GameRules } from '../../../engine/gameState';
 import { calcLoanPaymentDetails, calcLoanPaymentBreakdown } from '../../../engine/actions/financeActions';
 
@@ -20,6 +21,7 @@ export function LoanPaymentDialog({
   onConfirm: (amount: number) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const details = calcLoanPaymentDetails(loanDebt, rules, economyRules);
   const [amountInput, setAmountInput] = useState<string>(String(details.minRequiredPayment));
 
@@ -31,11 +33,11 @@ export function LoanPaymentDialog({
 
   let validationError = '';
   if (parsedAmount <= 0) {
-    validationError = 'Enter a valid loan payment amount.';
+    validationError = t('bank.loanInvalidAmount', { defaultValue: 'Enter a valid loan payment amount.' });
   } else if (parsedAmount < details.minRequiredPayment) {
-    validationError = `Minimum payment required to count is $${details.minRequiredPayment}.`;
+    validationError = t('bank.loanBelowMin', { min: details.minRequiredPayment, defaultValue: `Minimum payment required to count is $${details.minRequiredPayment}.` });
   } else if (breakdown.payment > playerMoney) {
-    validationError = `Not enough cash (Costs $${breakdown.payment}, you have $${playerMoney}).`;
+    validationError = t('bank.notEnoughCash', { cost: breakdown.payment, cash: playerMoney, defaultValue: `Not enough cash (Costs $${breakdown.payment}, you have $${playerMoney}).` });
   }
 
   const presetAmounts = Array.from(new Set([
@@ -67,19 +69,23 @@ export function LoanPaymentDialog({
         textAlign: 'center'
       }}
     >
-      <h3 style={{ margin: '0 0 8px 0', color: '#38bdf8' }}>💵 Custom Loan Repayment</h3>
+      <h3 style={{ margin: '0 0 8px 0', color: '#38bdf8' }}>💵 {t('bank.loanRepaymentTitle', { defaultValue: 'Custom Loan Repayment' })}</h3>
       <div style={{ fontSize: '13px', color: '#ccc', marginBottom: '12px' }}>
-        Debt Remaining: <strong>${loanDebt}</strong> | Available Cash: <strong>${playerMoney}</strong>
+        {t('bank.debtRemaining', { defaultValue: 'Debt Remaining:' })} <strong>${loanDebt}</strong> | {t('bank.availableCash', { defaultValue: 'Available Cash:' })} <strong>${playerMoney}</strong>
       </div>
 
       <div style={{ fontSize: '12px', color: '#bae6fd', background: 'rgba(56, 189, 248, 0.12)', border: '1px solid rgba(56, 189, 248, 0.3)', padding: '8px 10px', borderRadius: '6px', marginBottom: '14px' }}>
-        Minimum Required to Satisfy Billing Cycle: <strong>${details.minRequiredPayment}</strong>
-        {alreadyPaidThisTurn && <span style={{ color: '#4ade80', marginInlineStart: '6px' }}>(✓ Already met)</span>}
+        {t('bank.minForCycle', { defaultValue: 'Minimum Required to Satisfy Billing Cycle:' })}<strong>${details.minRequiredPayment}</strong>
+        {alreadyPaidThisTurn && <span style={{ color: '#4ade80', marginInlineStart: '6px' }}>(✓ {t('bank.alreadyMet', { defaultValue: 'Already met' })})</span>}
       </div>
 
       <div style={{ background: 'rgba(0,0,0,0.4)', padding: '14px', borderRadius: '8px', marginBottom: '14px', textAlign: 'start' }}>
         <label htmlFor="loan-payment-input" style={{ display: 'block', fontSize: '12px', color: '#aaa', marginBottom: '6px' }}>
-          Payment Amount ($) [Min ${details.minRequiredPayment} – Full ${details.fullPayoffAmount}]:
+          {t('bank.paymentAmountRange', {
+            min: details.minRequiredPayment,
+            full: details.fullPayoffAmount,
+            defaultValue: `Payment Amount ($) [Min $${details.minRequiredPayment} – Full $${details.fullPayoffAmount}]:`
+          })}
         </label>
         <input
           id="loan-payment-input"
@@ -89,7 +95,7 @@ export function LoanPaymentDialog({
           value={amountInput}
           onChange={(e) => setAmountInput(e.target.value)}
           style={{ width: '100%', padding: '8px', background: '#222', color: '#fff', border: '1px solid #555', borderRadius: '4px', boxSizing: 'border-box', marginBottom: '10px' }}
-          placeholder="Enter payment..."
+          placeholder={t('bank.enterAmount', { defaultValue: 'Enter amount...' })}
         />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
           {presetAmounts.map(preset => {
@@ -113,7 +119,7 @@ export function LoanPaymentDialog({
                   cursor: 'pointer'
                 }}
               >
-                {isFull ? `Pay Full ($${preset})` : isMin ? `Min ($${preset})` : `$${preset}`}
+                {isFull ? `${t('bank.payFull', { defaultValue: 'Pay Full' })} ($${preset})` : isMin ? `${t('bank.min', { defaultValue: 'Min' })} ($${preset})` : `$${preset}`}
               </button>
             );
           })}
@@ -134,21 +140,21 @@ export function LoanPaymentDialog({
                 cursor: 'pointer'
               }}
             >
-              Max Cash (${maxPayable})
+              {t('bank.maxCash', { defaultValue: 'Max Cash' })} (${maxPayable})
             </button>
           )}
         </div>
       </div>
 
       <div style={{ textAlign: 'start', background: 'rgba(255,255,255,0.05)', padding: '12px', borderRadius: '6px', marginBottom: '14px', fontSize: '12px', lineHeight: '1.6' }}>
-        <div><strong>Cash Paid:</strong> ${breakdown.payment}</div>
-        <div><strong>Applied to Principal:</strong> -${breakdown.principalApplied}</div>
-        <div><strong>Bank Fee ({Math.round(details.interestRate * 100)}%):</strong> ${breakdown.interestFee}</div>
-        <div><strong>Remaining Debt:</strong> ${breakdown.remainingDebt}</div>
+        <div><strong>{t('bank.cashPaid', { defaultValue: 'Cash Paid:' })}</strong> ${breakdown.payment}</div>
+        <div><strong>{t('bank.toPrincipal', { defaultValue: 'Applied to Principal:' })}</strong> -${breakdown.principalApplied}</div>
+        <div><strong>{t('bank.bankFee', { defaultValue: 'Bank Fee' })} ({Math.round(details.interestRate * 100)}%):</strong> ${breakdown.interestFee}</div>
+        <div><strong>{t('bank.debtRemaining', { defaultValue: 'Debt Remaining:' })}</strong> ${breakdown.remainingDebt}</div>
         <div>
-          <strong>Counts Toward Cycle Minimum:</strong>{' '}
+          <strong>{t('bank.countsTowardMin', { defaultValue: 'Counts Toward Cycle Minimum:' })}</strong>{' '}
           <span style={{ color: breakdown.meetsMinimum ? '#4ade80' : '#f87171', fontWeight: 'bold' }}>
-            {breakdown.meetsMinimum ? '✓ Yes' : `✗ No (Need $${details.minRequiredPayment}+)`}
+            {breakdown.meetsMinimum ? `✓ ${t('bank.countsYes', { defaultValue: 'Yes' })}` : `✗ ${t('bank.countsNo', { min: details.minRequiredPayment, defaultValue: `No (Need $${details.minRequiredPayment}+)` })}`}
           </span>
         </div>
       </div>
@@ -176,14 +182,14 @@ export function LoanPaymentDialog({
             cursor: canConfirm ? 'pointer' : 'not-allowed'
           }}
         >
-          Confirm Payment (${breakdown.payment})
+          {t('bank.confirmPayment', { defaultValue: 'Confirm Payment' })} (${breakdown.payment})
         </button>
         <button
           type="button"
           onClick={onClose}
           style={{ flex: 1, padding: '10px', background: 'transparent', color: '#fff', border: '1px solid #666', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}
         >
-          Cancel
+          {t('common.cancel', { defaultValue: 'Cancel' })}
         </button>
       </div>
     </div>,
