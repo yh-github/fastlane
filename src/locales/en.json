@@ -5,7 +5,9 @@
     "installApp": "Install App",
     "language": "Language",
     "continueGame": "Continue Game",
-    "continueSavedGame": "Continue Saved Game"
+    "continueSavedGame": "Continue Saved Game",
+    "version": "Game version",
+    "viewDifferences": "View Version Differences"
   },
   "autoSave": {
     "resumeTitle": "Continue Where You Left Off?",
@@ -21,7 +23,11 @@
     "hours": "{{hours}} hrs left",
     "savedAt": "Saved",
     "exportSave": "Export Save",
-    "exportReplay": "Export Replay"
+    "exportReplay": "Export Replay",
+    "importSave": "Import Save",
+    "importTitle": "Continue the Imported Game?",
+    "importReplaces": "It will replace the game you have in progress.",
+    "importFailed": "This file is not a saved game that can be continued."
   },
   "setupScreen": {
     "title": "Game Setup",
@@ -33,7 +39,11 @@
     "education": "Education",
     "career": "Career",
     "addPlayer": "Add Player",
-    "startLife": "Start Life"
+    "startLife": "Start Life",
+    "players": "Players",
+    "removePlayer": "Remove player",
+    "character": "Select Character",
+    "replacesSave": "Starting a new life replaces your saved game (week {{turn}})."
   },
   "dashboard": {
     "loading": "Loading...",
@@ -1514,7 +1524,7 @@
     "locationProbationOff": "No probation penalty upon being fired (OFF)",
     "quitGame": "Quit Game",
     "quitConfirmTitle": "Quit Current Game?",
-    "quitConfirmMsg": "Are you sure you want to quit? Current game progress will be lost.",
+    "quitConfirmMsg": "Your game is saved. You can continue it from the title screen.",
     "confirmQuit": "Yes, Quit",
     "cancel": "Cancel",
     "enterFullscreen": "Full Screen",
@@ -1867,7 +1877,11 @@
     "errorBoundaryTitle": "The Fast Lane encountered an error",
     "reloadGame": "Reload Game",
     "pwaUpdateBanner": "🚀 New version ready — Tap to update",
-    "dismissUpdateNotice": "Dismiss update notice"
+    "dismissUpdateNotice": "Dismiss update notice",
+    "loading": "Loading…",
+    "retry": "Try Again",
+    "back": "Back",
+    "checkConnection": "Check your internet connection and try again."
   },
   "statDiff": {
     "happiness": "Happiness",

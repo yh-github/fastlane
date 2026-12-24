@@ -4,6 +4,7 @@ import {
   AUTOSAVE_STORAGE_KEY,
   saveAutoSave,
   loadAutoSave,
+  readSaveFile,
   clearAutoSave,
   hasAutoSave,
   resolveCampaignId,
@@ -86,6 +87,20 @@ describe('saveManager', () => {
     expect(loaded?.logs).toHaveLength(1);
     expect(loaded?.activeModal).toEqual({ type: 'building' });
     expect(hasAutoSave()).toBe(true);
+  });
+
+  it('reads back an exported file and rejects anything that cannot be continued', async () => {
+    const read = (content: unknown) => readSaveFile(new File([typeof content === 'string' ? content : JSON.stringify(content)], 'save.json'));
+    const [player] = mockGameState.players;
+    const playable = { ...mockSaveData, gameState: { ...mockGameState, players: [{ ...player, inventory: player.inventory ?? {}, turnFlags: player.turnFlags ?? {} }] } };
+
+    expect((await read(playable))?.gameState.turn).toBe(3);
+    expect(await read('not json')).toBeNull();
+    expect(await read({ steps: [] })).toBeNull();
+    expect(await read({ ...playable, campaignId: 'unknown' })).toBeNull();
+    expect(await read({ ...playable, gameState: { ...playable.gameState, players: [] } })).toBeNull();
+    expect(await read({ ...playable, gameState: { ...playable.gameState, phase: 'game-over' } })).toBeNull();
+    expect(hasAutoSave()).toBe(false);
   });
 
   it('does NOT save if game phase is game-over or winnerId is present, and clears existing save', () => {

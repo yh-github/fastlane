@@ -74,7 +74,7 @@ test.describe('E2E Auto-Save and Game Resume', () => {
     const closeSettingsBtn = page.locator('.building-modal__close').first();
     await closeSettingsBtn.click();
 
-    // 9. Now test quitting game clears the auto-save
+    // 9. Quitting keeps the game
     await settingsBtn.click();
     const quitBtn = page.locator('[data-testid="btn-quit-game"]');
     await expect(quitBtn).toBeVisible();
@@ -84,12 +84,15 @@ test.describe('E2E Auto-Save and Game Resume', () => {
     await expect(confirmQuitBtn).toBeVisible();
     await confirmQuitBtn.click();
 
-    // 10. Verify we returned to Title Screen and auto-save was cleared
+    // 10. Verify we returned to Title Screen and can continue from there
     await expect(page.locator('.title-screen__logo')).toBeVisible();
-    const autoSaveAfterQuit = await page.evaluate(() => localStorage.getItem('fastlane_autosave'));
-    expect(autoSaveAfterQuit).toBeNull();
+    await page.getByTestId('btn-title-resume').click();
+    await expect(moneyBadge).toBeVisible();
 
-    // Reload page again — verify NO continue prompt appears
+    // Discarding removes it for good
+    await page.reload();
+    await page.getByTestId('btn-resume-discard').click();
+    await expect(page.getByTestId('btn-title-resume')).toBeHidden();
     await page.reload();
     await expect(page.locator('.title-screen__logo')).toBeVisible();
     await expect(page.locator('[data-testid="resume-prompt-modal"]')).toBeHidden();

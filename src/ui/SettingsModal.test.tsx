@@ -64,6 +64,8 @@ function openSettings({ rules, display, guiStyles = ['generated', 'authentic'], 
 const click = (testId: string) => fireEvent.click(screen.getByTestId(testId));
 const isChecked = (testId: string) => screen.getByTestId(testId).querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked;
 
+const makeLogs = (count: number) => Array.from({ length: count }, () => ({ week: 1, event: { key: 'log.outOfTime' } }));
+
 describe('SettingsModal', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -188,7 +190,7 @@ describe('SettingsModal', () => {
 
   it('un-folds a category when navigating to it with its pill', () => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
-    openSettings({ logCount: 2, onOpenLog: () => {} });
+    openSettings({ logs: makeLogs(2), onOpenLog: () => {} });
     expect(screen.getByTestId('pill-goto-interface')).toBeInTheDocument();
     expect(screen.getByTestId('pill-goto-developer')).toBeInTheDocument();
 
@@ -208,7 +210,7 @@ describe('SettingsModal', () => {
 
   it('triggers onOpenLog when View Game Log item is clicked in Developer category', () => {
     const onOpenLog = vi.fn();
-    openSettings({ onOpenLog, logCount: 5 });
+    openSettings({ onOpenLog, logs: makeLogs(5) });
     expect(screen.getByTestId('btn-open-game-log')).toHaveTextContent('5');
     click('btn-open-game-log');
     expect(onOpenLog).toHaveBeenCalled();

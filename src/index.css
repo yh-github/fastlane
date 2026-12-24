@@ -1,4 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+/* Served with the game, so the installed app looks the same offline */
+@font-face {
+  font-family: 'Inter';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
+}
 
 /* The original's typefaces, extracted by scripts/extract_authentic_views.py */
 @font-face { font-family: 'Sierra list'; src: url('/assets/authentic/fonts/list.ttf') format('truetype'); }
@@ -1539,39 +1545,27 @@ button:disabled {
 }
 
 
-/* Tooltips */
-.tooltip-wrapper {
-  position: relative;
-  display: inline-block;
-}
-
-.tooltip-popup {
-  position: absolute;
-  bottom: 120%;
-  inset-inline-start: 50%;
-  transform: translateX(-50%);
-  background: rgba(0,0,0,0.9);
-  color: #fff;
-  padding: 8px 12px;
-  border-radius: 4px;
-  font-size: 0.8rem;
-  white-space: nowrap;
-  border: 1px solid var(--accent-cyan);
-  box-shadow: var(--glow-cyan);
-  z-index: 100;
-  pointer-events: none;
-}
-
 /* Screens */
 .loading-screen, .error-screen {
   height: 100vh;
+  height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 1.5rem;
   color: var(--accent-cyan);
 }
-.error-screen { color: var(--accent-magenta); }
+.error-screen {
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  text-align: center;
+  font-size: 1rem;
+  color: var(--text-color);
+}
+.error-screen h2 { color: var(--accent-magenta); }
+.error-screen__details { font-size: 0.8rem; opacity: 0.6; }
+.error-screen__actions { display: flex; gap: 12px; margin-top: 8px; }
 
 .fullscreen-overlay {
   position: fixed;
@@ -1585,12 +1579,6 @@ button:disabled {
 }
 
 /* Settings Modal: Decoupled from board-scale, mobile & small-screen responsive */
-.resume-prompt-modal {
-  position: relative !important;
-  left: auto !important;
-  top: auto !important;
-  margin: auto !important;
-}
 
 .settings-modal-overlay {
   background: rgba(8, 8, 20, 0.88);
@@ -2280,64 +2268,528 @@ button:disabled {
   }
 }
 
+/* ─────────────────────────────────────────────────────────────
+   START SCREENS: title, setup and the continue prompt.
+   Each fits any laptop or phone without scrolling. Low screens
+   put things side by side instead of on top of each other.
+   ───────────────────────────────────────────────────────────── */
+.title-screen {
+  justify-content: flex-start;
+  gap: 8px;
+  overflow-y: auto; /* Only for extreme cases, such as a very large text size */
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+           max(8px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.title-screen__topbar {
+  align-self: stretch;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.title-screen__language {
+  padding: 5px;
+}
+
+.title-screen__content {
+  margin: auto;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(16px, 5vh, 48px);
+}
+
+.title-screen__intro,
+.title-screen__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+}
+
+.title-screen__actions {
+  gap: 12px;
+}
+
 .title-screen__logo {
-  font-size: 4rem;
+  font-size: clamp(2.2rem, min(12vw, 11vh), 4.5rem);
+  line-height: 1.1;
   color: #fff;
-  margin-bottom: 10px;
   text-transform: uppercase;
   font-weight: 800;
   letter-spacing: 2px;
 }
 
 .title-screen__subtitle {
-  font-size: 2rem;
+  font-size: clamp(1.1rem, 4.5vh, 2rem);
   color: var(--accent-magenta);
-  margin-bottom: 40px;
+  margin-bottom: clamp(10px, 4vh, 36px);
   text-shadow: var(--glow-cyan);
 }
 
+.title-screen__campaign {
+  width: 300px;
+  max-width: 100%;
+  padding: 10px;
+  border-radius: 4px;
+  background: #333;
+  color: #fff;
+  border: 2px solid #fff;
+}
+
+.title-screen__description {
+  margin-top: 12px;
+  max-width: 560px;
+  min-height: 4.2em; /* The buttons stay in place when another version is picked */
+  line-height: 1.4;
+  color: #ccc;
+  font-style: italic;
+}
+
 .title-screen__btn {
-  font-size: 1.5rem;
-  padding: 15px 40px;
+  font-size: clamp(1.1rem, 3.5vh, 1.5rem);
+  padding: clamp(8px, 1.8vh, 15px) 40px;
+}
+
+.title-screen__actions .title-screen__btn {
+  min-width: 260px;
+}
+
+.title-screen__btn--continue {
+  background: #047857;
+  border-color: #34d399;
+  color: #fff;
+}
+
+.title-screen__btn-note {
+  display: block;
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+.title-screen__secondary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.title-screen__link {
+  font-size: 0.85rem;
+  min-height: 40px;
+  border-color: rgba(0, 229, 255, 0.4);
+}
+
+.title-screen__link--install {
+  border-color: #34d399;
+  color: #6ee7b7;
+}
+
+.title-screen__error {
+  color: #fca5a5;
+  font-size: 0.85rem;
+}
+
+.title-screen__build {
+  align-self: flex-end;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.45);
+  font-family: monospace;
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .title-screen__content {
+    flex-direction: row;
+    gap: clamp(16px, 5vw, 56px);
+  }
+  .title-screen__intro,
+  .title-screen__actions {
+    flex: 1 1 0;
+  }
+  .title-screen__logo {
+    font-size: clamp(1.8rem, 6vw, 3rem);
+  }
+  .title-screen__description {
+    font-size: 0.85rem;
+  }
+  .title-screen__actions .title-screen__btn {
+    min-width: min(260px, 100%);
+  }
 }
 
 .setup-screen {
-  width: 100%;
-  max-width: 600px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
   background: var(--panel-bg);
-  padding: 30px;
+  padding: 18px 20px;
   border-radius: 12px;
   border: 1px solid var(--accent-cyan);
   box-shadow: var(--glow-cyan);
 }
 
 .setup-screen h2 {
-  text-align: center;
   color: var(--accent-amber);
-  margin-bottom: 20px;
+  white-space: nowrap;
 }
 
-.setup-screen__slider-group {
-  margin-bottom: 20px;
-}
-
-.setup-screen__slider-group label {
+.setup-screen__header {
   display: flex;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  font-weight: 600;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
 }
 
-.setup-screen__slider-group input[type=range] {
-  width: 100%;
+.setup-screen__tabs {
+  display: none;
+  gap: 6px;
+  min-width: 0;
+}
+
+.setup-screen__tab {
+  padding: 6px 10px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+}
+
+.setup-screen__tab[aria-pressed='true'] {
+  background: rgba(0, 229, 255, 0.2);
+}
+
+.setup-screen__tab--invalid {
+  border-color: #ef4444;
+}
+
+/* The start button stays in view; only this part would ever scroll */
+.setup-screen__players {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.player-setup-card {
+  flex: 0 1 360px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.player-setup-card__identity {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.player-setup-card__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.player-setup-card__title h3 {
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.player-setup-card__ai {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin-inline-start: auto;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.player-setup-card__ai input {
+  width: 18px;
+  height: 18px;
   accent-color: var(--accent-cyan);
 }
 
-.setup-screen__total {
+.player-setup-card__remove {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+
+.player-setup-card__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-setup-card__name input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 4px;
+}
+
+.player-setup-card__characters {
+  display: flex;
+  gap: 6px;
+}
+
+.player-setup-card__character {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  color: #ccc;
+  font-size: 0.7rem;
+  letter-spacing: 0;
+}
+
+.player-setup-card__character[aria-pressed='true'] {
+  background: rgba(0, 229, 255, 0.2);
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
+.player-setup-card__character img {
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.player-setup-card__goals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 18px;
+  align-content: center;
+}
+
+.setup-screen__goal-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.setup-screen__goal input {
+  display: block;
+  width: 100%;
+  height: 28px;
+  accent-color: var(--accent-cyan);
+}
+
+.setup-screen__footer {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 12px;
+}
+
+.setup-screen__footer .action-panel__btn {
+  min-height: 40px;
+}
+
+.setup-screen__footer .setup-screen__start:not(:disabled) {
+  background: var(--accent-cyan);
+  color: #000;
+}
+
+.setup-screen__notice,
+.setup-notice-bar {
+  color: var(--accent-amber);
+  font-size: 0.85rem;
   text-align: center;
-  font-size: 1.2rem;
-  margin-bottom: 20px;
-  color: var(--accent-magenta);
+}
+
+.setup-screen__notice {
+  flex-basis: 100%;
+}
+
+/* Above the original setup pictures, which have no room for it */
+.setup-notice-bar {
+  position: fixed;
+  z-index: 1001;
+  top: 0;
+  inset-inline: 0;
+  padding: 4px 12px;
+  background: rgba(10, 10, 26, 0.9);
+  pointer-events: none;
+}
+
+/* Four players need this much room next to each other */
+@media (max-width: 1099px), (max-height: 520px) {
+  .setup-screen__tabs {
+    display: flex;
+  }
+  .player-setup-card {
+    flex-basis: 420px;
+  }
+  .player-setup-card:not(.player-setup-card--visible) {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .setup-screen {
+    padding: 14px 12px;
+  }
+  .setup-screen__header {
+    flex-direction: column;
+  }
+  .setup-screen__tabs {
+    max-width: 100%;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .setup-screen {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  .player-setup-card {
+    flex: 0 1 760px;
+    flex-direction: row;
+    gap: 20px;
+    padding: 8px 12px;
+  }
+  .player-setup-card__identity,
+  .player-setup-card__goals {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .player-setup-card__identity {
+    gap: 6px;
+  }
+}
+
+.resume-prompt-overlay {
+  z-index: 10001;
+}
+
+.resume-prompt-modal {
+  position: relative;
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  text-align: center;
+  background: #1a1a2e;
+  color: #fff;
+  border: 2px solid var(--accent-cyan);
+  border-radius: 14px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0, 240, 255, 0.25);
+}
+
+.resume-prompt__close {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+}
+
+.resume-prompt__summary h2 {
+  font-size: 1.3rem;
+  padding-inline: 20px;
+}
+
+.resume-prompt__message {
+  margin: 6px 0 12px;
+  font-size: 0.95rem;
+  color: #cbd5e1;
+}
+
+.resume-prompt__card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  text-align: start;
+}
+
+.resume-prompt__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.88rem;
+}
+.resume-prompt__row span { color: #94a3b8; }
+.resume-prompt__row strong { font-weight: 600; text-align: end; }
+.resume-prompt__row--campaign strong { color: #38bdf8; }
+.resume-prompt__row--progress strong { color: #fbbf24; }
+.resume-prompt__row--date strong { color: #94a3b8; font-weight: 400; }
+
+.resume-prompt__actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+
+.resume-prompt__actions .title-screen__btn {
+  font-size: 1.05rem;
+  padding: 10px 16px;
+}
+
+.resume-prompt__start-new {
+  background: #374151;
+  border-color: #6b7280;
+  color: #e5e7eb;
+}
+
+.resume-prompt__discard {
+  background: transparent;
+  border: none;
+  color: #f87171;
+  font-size: 0.85rem;
+  text-decoration: underline;
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .resume-prompt-modal {
+    width: min(720px, calc(100vw - 24px));
+    padding: 16px 20px;
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .resume-prompt__summary,
+  .resume-prompt__actions {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .resume-prompt__actions {
+    padding-top: 20px; /* Clear of the close button */
+  }
 }
 
 .game-over-screen__title {
@@ -3060,10 +3512,22 @@ button:disabled {
   text-shadow: 0 0 6px rgba(255, 255, 255, 0.4);
 }
 
-/* Outside location: bottom-right corner of center stage (clamped to never be offscreen) */
+/* Outside location: left of the clock, inside the ring of buildings and clear of their names */
 .dynamic-money-badge--center-stage {
-  left: clamp(12px, calc(var(--board-x, calc(50% - 600px)) + (185px * var(--board-scale, 1)) + (830px * var(--board-scale, 1)) - (125px * var(--board-scale, 1))), calc(100vw - 120px));
-  top: clamp(12px, calc(var(--board-y, calc(50% - 400px)) + (126px * var(--board-scale, 1)) + (540px * var(--board-scale, 1)) - (48px * var(--board-scale, 1))), calc(100vh - 48px));
+  left: calc(var(--board-x, calc(50% - 600px)) + (330px * var(--board-scale, 1)));
+  top: calc(var(--board-y, calc(50% - 400px)) + (560px * var(--board-scale, 1)));
+}
+
+@media (max-width: 900px), (max-height: 480px) {
+  .dynamic-money-badge--center-stage {
+    padding: 2px 7px;
+    gap: 3px;
+    border-width: 1px;
+  }
+  .dynamic-money-badge--center-stage .dynamic-money-badge__icon,
+  .dynamic-money-badge--center-stage .dynamic-money-badge__value {
+    font-size: 0.85rem;
+  }
 }
 
 /* Inside location: anchored at viewport bottom-right, outside location modal, never offscreen */
@@ -3394,3 +3858,68 @@ button:disabled {
   }
 }
 
+/* ─────────────────────────────────────────────────────────────
+   PHONE IN PORTRAIT: a short stats bar, so the board and the
+   windows get the rest of the screen
+   ───────────────────────────────────────────────────────────── */
+@media (orientation: portrait) and (max-width: 600px) {
+  .dashboard {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: max(6px, env(safe-area-inset-top)) 8px 6px;
+  }
+  .dashboard-top-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .dashboard-player-info {
+    flex: 1 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    font-size: 0.8rem;
+  }
+  .dashboard-player-info h2 {
+    font-size: 1rem;
+  }
+  .dashboard [data-testid='hud-top-clock'] {
+    margin-inline-end: auto;
+    font-size: 0.7rem;
+  }
+  .dashboard__stats {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px !important;
+  }
+  .dashboard .stat-badge {
+    min-width: 0;
+    padding: 2px;
+    overflow: hidden;
+  }
+  .dashboard .stat-badge__icon {
+    font-size: 0.8rem;
+  }
+  .dashboard .stat-badge__value {
+    font-size: 0.8rem;
+  }
+  .dashboard .stat-badge__label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.5rem;
+  }
+
+  /* The board is too small here to hold a window */
+  .building-modal:not(.building-modal--authentic):not(.settings-modal-content):not(.debug-events-modal-content) {
+    left: 6px !important;
+    top: 14px !important;
+    width: calc(100% - 12px) !important;
+    height: calc(100% - 20px) !important;
+    max-width: none !important;
+    max-height: none !important;
+  }
+}

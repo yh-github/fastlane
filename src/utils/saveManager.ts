@@ -88,6 +88,24 @@ export function saveAutoSave(data: AutoSaveData): boolean {
 }
 
 /**
+ * Checks that parsed JSON is a game that can be continued.
+ * Returns null if it is damaged, from another format version, or already finished.
+ */
+function validateSave(data: AutoSaveData | null | undefined): AutoSaveData | null {
+  if (!data || typeof data !== 'object') return null;
+  if (data.version !== undefined && data.version !== 1) return null;
+
+  const { gameState } = data;
+  if (!gameState || typeof gameState !== 'object') return null;
+  if (typeof gameState.turn !== 'number' || !Array.isArray(gameState.players)) return null;
+
+  // A completed or won game is no longer valid for resume
+  if (gameState.phase === 'game-over' || gameState.winnerId) return null;
+
+  return { ...data, campaignId: resolveCampaignId(data.campaignId) };
+}
+
+/**
  * Loads and validates auto-saved game from localStorage.
  * If the saved game is corrupt or ended, cleans it up and returns null.
  */
@@ -97,40 +115,31 @@ export function loadAutoSave(): AutoSaveData | null {
     const raw = localStorage.getItem(AUTOSAVE_STORAGE_KEY);
     if (!raw) return null;
 
-    const data = JSON.parse(raw) as AutoSaveData;
-    if (!data || typeof data !== 'object') {
-      clearAutoSave();
-      return null;
-    }
-
-    if (data.version !== undefined && data.version !== 1) {
-      clearAutoSave();
-      return null;
-    }
-
-    if (!data.gameState || typeof data.gameState !== 'object') {
-      clearAutoSave();
-      return null;
-    }
-
-    if (typeof data.gameState.turn !== 'number' || !Array.isArray(data.gameState.players)) {
-      clearAutoSave();
-      return null;
-    }
-
-    // A completed or won game is no longer valid for resume
-    if (data.gameState.phase === 'game-over' || data.gameState.winnerId) {
-      clearAutoSave();
-      return null;
-    }
-
-    return {
-      ...data,
-      campaignId: resolveCampaignId(data.campaignId),
-    };
+    const save = validateSave(JSON.parse(raw));
+    if (!save) clearAutoSave();
+    return save;
   } catch (err) {
     console.warn('[saveManager] Failed to load autosave:', err);
     clearAutoSave();
+    return null;
+  }
+}
+
+/**
+ * Reads a file written by `exportSaveToFile`. Returns null if it is not a game that can be continued.
+ */
+export async function readSaveFile(file: Blob): Promise<AutoSaveData | null> {
+  try {
+    const save = validateSave(JSON.parse(await file.text()));
+    if (!save) return null;
+    // Unlike the autosave, a file can come from anywhere
+    const { players, rules } = save.gameState;
+    const isPlayable = players.length > 0
+      && players.every(player => player && typeof player === 'object' && player.inventory && player.turnFlags)
+      && Boolean(rules)
+      && defaultCampaigns.some(campaign => campaign.id === save.campaignId);
+    return isPlayable ? save : null;
+  } catch {
     return null;
   }
 }

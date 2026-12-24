@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import React from 'react';
 import App from '../src/App';
+// The app loads the game on demand; having it ready keeps these tests independent of machine speed
+import '../src/ui/GameSession';
 import { AUTOSAVE_STORAGE_KEY, saveAutoSave } from '../src/utils/saveManager';
 import { TEST_BASE_GAME_RULES, TEST_BASE_CAMPAIGN_CONFIG } from '../src/engine/testFactories';
 import { createPlayerState, createDefaultTurnFlags } from '../src/engine/stateFactories';
@@ -140,7 +142,7 @@ describe('Auto-Save Integration', () => {
     expect(screen.getByText(/Week 9/i)).toBeInTheDocument();
   });
 
-  it('dismisses prompt when Start New Game is clicked, keeping title screen option', async () => {
+  it('dismisses prompt when Start New Game is clicked, keeping the save within reach on the title screen', async () => {
     const savedState = createMockGameState(5, 500);
     saveAutoSave({
       version: 1,
@@ -157,10 +159,16 @@ describe('Auto-Save Integration', () => {
     // Prompt closed
     expect(screen.queryByTestId('resume-prompt-modal')).not.toBeInTheDocument();
 
-    // Title screen shows Start Game without redundant resume button
     const startGameBtn = screen.getByText(/New Game|titleScreen\.startGame/i);
     expect(startGameBtn).toBeInTheDocument();
-    expect(screen.queryByTestId('btn-title-resume')).not.toBeInTheDocument();
+
+    // The setup screen warns that the saved game will be replaced
+    fireEvent.click(startGameBtn);
+    expect(await screen.findByTestId('setup-notice')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('btn-setup-back'));
+
+    fireEvent.click(await screen.findByTestId('btn-title-resume'));
+    await screen.findByText(/^AutoSaver/i);
   });
 
   it('auto-saves state to localStorage during active gameplay', async () => {
@@ -186,7 +194,7 @@ describe('Auto-Save Integration', () => {
     });
   });
 
-  it('clears autosave when game over is reached (winning the game)', async () => {
+  it('keeps the game when quitting, so it can be continued from the title screen', async () => {
     const savedState = createMockGameState(10, 5000);
     saveAutoSave({
       version: 1,
@@ -205,8 +213,6 @@ describe('Auto-Save Integration', () => {
     // Verify autosave is present in localStorage
     expect(localStorage.getItem(AUTOSAVE_STORAGE_KEY)).not.toBeNull();
 
-    // Trigger game over via winning state or settings quit
-    // For unit testing quit clears autosave:
     const settingsBtn = document.getElementById('btn-settings') || screen.getByTitle(/Settings/i);
     expect(settingsBtn).toBeInTheDocument();
     fireEvent.click(settingsBtn);
@@ -217,9 +223,46 @@ describe('Auto-Save Integration', () => {
     const confirmQuitBtn = await screen.findByTestId('btn-confirm-quit');
     fireEvent.click(confirmQuitBtn);
 
-    // Wait for title screen and assert autosave is cleared
-    await screen.findByText(/Fast Lane/i);
+    fireEvent.click(await screen.findByTestId('btn-title-resume'));
+    await screen.findByText(/^AutoSaver/i);
+  });
+
+  it('continues a game from a file only after asking', async () => {
+    const save = { version: 1, campaignId: 'qol_improved', gameState: createMockGameState(9, 700), timestamp: 1 };
+    render(<App />);
+
+    const input = await screen.findByTestId('input-import-save');
+    fireEvent.change(input, { target: { files: [new File(['{"steps": []}'], 'replay.json')] } });
+    expect(await screen.findByTestId('import-save-error')).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { files: [new File([JSON.stringify(save)], 'save.json')] } });
+    const continueBtn = await screen.findByTestId('btn-resume-continue');
     expect(localStorage.getItem(AUTOSAVE_STORAGE_KEY)).toBeNull();
-    expect(screen.queryByTestId('btn-title-resume')).not.toBeInTheDocument();
+    fireEvent.click(continueBtn);
+    await screen.findByText(/^AutoSaver/i);
+  });
+
+  it('offers a way out when a campaign cannot be loaded', async () => {
+    const fetchMock = vi.mocked(globalThis.fetch);
+    const online = fetchMock.getMockImplementation()!;
+    fetchMock.mockRejectedValue(new Error('Failed to fetch'));
+    try {
+      render(<App />);
+      // Not used by another test here, since loaded campaigns are kept in memory
+      fireEvent.change(await screen.findByTestId('select-campaign'), { target: { value: 'scrubs' } });
+      fireEvent.click(screen.getByText(/New Game|titleScreen\.startGame/i));
+
+      const retryBtn = await screen.findByTestId('btn-load-retry');
+      fireEvent.click(screen.getByTestId('btn-load-back'));
+      expect(retryBtn).not.toBeInTheDocument();
+
+      fireEvent.click(await screen.findByText(/New Game|titleScreen\.startGame/i));
+      await screen.findByTestId('btn-load-retry');
+      fetchMock.mockImplementation(online);
+      fireEvent.click(screen.getByTestId('btn-load-retry'));
+      expect(await screen.findByTestId('setup-screen')).toBeInTheDocument();
+    } finally {
+      fetchMock.mockImplementation(online);
+    }
   });
 });

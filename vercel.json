@@ -30,11 +30,20 @@
       ]
     },
     {
-      "source": "/assets/(.*)",
+      "source": "/assets/((?!authentic/|chars/|raw_images/|ui/).*)",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(authentic|chars|raw_images|ui)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, stale-while-revalidate=86400"
         }
       ]
     },

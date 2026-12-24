@@ -86,7 +86,7 @@ async function warmMediaCache() {
         try {
           const existing = await mediaCache.match(url);
           if (existing) return;
-          const response = await fetch(url);
+          const response = await fetch(url, { cache: 'no-cache' });
           if (response.ok) {
             await mediaCache.put(url, response);
           }
@@ -173,7 +173,8 @@ self.addEventListener('fetch', (event) => {
       }
 
       try {
-        const networkResponse = await fetch(request);
+        // Images keep their name when they change, so ask the server instead of trusting the browser's own cache
+        const networkResponse = await fetch(request, isMediaAsset ? { cache: 'no-cache' } : undefined);
         if (networkResponse.ok && networkResponse.status === 200) {
           try {
             await primaryCache.put(url.pathname, networkResponse.clone());
@@ -185,6 +186,10 @@ self.addEventListener('fetch', (event) => {
       } catch (err) {
         const fallback = await caches.match(request);
         if (fallback) return fallback;
+        // Editions only have files for what they change. The game asks for the others too, and expects a 404
+        if (url.pathname.startsWith('/campaigns/') && !PRECACHE_URLS.includes(url.pathname)) {
+          return new Response(null, { status: 404 });
+        }
         throw err;
       }
     })()

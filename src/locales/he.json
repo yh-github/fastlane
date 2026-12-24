@@ -5,7 +5,9 @@
     "installApp": "התקן אפליקציה",
     "language": "שפה",
     "continueGame": "המשך משחק",
-    "continueSavedGame": "המשך משחק שמור"
+    "continueSavedGame": "המשך משחק שמור",
+    "version": "גרסת המשחק",
+    "viewDifferences": "הבדלים בין הגרסאות"
   },
   "autoSave": {
     "resumeTitle": "האם להמשיך מהמקום שבו עצרת?",
@@ -21,7 +23,11 @@
     "hours": "{{hours}} שעות נותרו",
     "savedAt": "נשמר",
     "exportSave": "ייצוא שמירה",
-    "exportReplay": "ייצוא ריפליי"
+    "exportReplay": "ייצוא ריפליי",
+    "importSave": "ייבוא שמירה",
+    "importTitle": "להמשיך את המשחק המיובא?",
+    "importReplaces": "הוא יחליף את המשחק השמור הנוכחי.",
+    "importFailed": "הקובץ אינו משחק שמור שניתן להמשיך."
   },
   "setupScreen": {
     "title": "הגדרות משחק",
@@ -33,7 +39,11 @@
     "education": "השכלה",
     "career": "קריירה",
     "addPlayer": "הוסף שחקן",
-    "startLife": "התחל חיים"
+    "startLife": "התחל חיים",
+    "players": "שחקנים",
+    "removePlayer": "הסרת שחקן",
+    "character": "בחירת דמות",
+    "replacesSave": "התחלת חיים חדשים תחליף את המשחק השמור (שבוע {{turn}})."
   },
   "dashboard": {
     "loading": "טוען...",
@@ -493,6 +503,13 @@
       "durable_encyclopedia": "קראת באנציקלופדיה הכול על הרגלי החיזור של המתכנת הצפון אמריקאי.",
       "durable_dictionary": "קראת במילון כל סוף השבוע. איזה כיף.",
       "durable_atlas": "קראת באטלס ושיננת את מספר התושבים של 43 מדינות. וואו!!!"
+    },
+    "caffeine_overdose": "מנת יתר של קפאין! הצריכה המופרזת העמיסה על הלב (‎-1 גופני מרבי, ‎-1 נפשי מרבי).",
+    "caffeine_tolerance_update": "הסבילות לקפאין עודכנה ({{oldTol}} ← {{newTol}}).",
+    "cook": {
+      "home_cooked": "בישלת ארוחה ביתית מזינה על הכיריים (‎-{{time}} שעות, ‎+{{physGain}} גופני, ‎+{{mentalGain}} נפשי, ‎+{{mess}} בלגן)",
+      "canned": "פתחת קופסת שימורים (‎-{{time}} שעות, ‎-1.5 נפשי)",
+      "fast_food": "אכלת אוכל מוכן: {{item}} (‎+1 נפשי, ‎+1 חברתי)"
     }
   },
   "weekendScreen": {
@@ -539,7 +556,9 @@
       "ticket_concert": "הופעת רוק",
       "parkWalkTitle": "הליכה וריצה בפארק",
       "porchChatTitle": "שיחה במרפסת עם שכנים",
-      "ticketResaleTitle": "ספסרות / מכירת כרטיסים"
+      "ticketResaleTitle": "ספסרות / מכירת כרטיסים",
+      "crammingSprintTitle": "מרתון לימודים ועבודת גמר",
+      "overtimeGrindTitle": "סוף שבוע של שעות נוספות"
     },
     "physStatus": "מצב גופני",
     "mentalStatus": "מצב נפשי",
@@ -1567,7 +1586,7 @@
     "close": "סגור",
     "quitGame": "יציאה למסך הראשי",
     "quitConfirmTitle": "האם לצאת מהמשחק?",
-    "quitConfirmMsg": "האם אתה בטוח שברצונך לצאת? ההתקדמות במשחק הנוכחי תאבד.",
+    "quitConfirmMsg": "המשחק שמור. אפשר להמשיך אותו ממסך הפתיחה.",
     "confirmQuit": "כן, צא",
     "cancel": "ביטול",
     "enterFullscreen": "מסך מלא",
@@ -1681,7 +1700,11 @@
     "errorBoundaryTitle": "אירעה שגיאה במשחק The Fast Lane",
     "reloadGame": "טען משחק מחדש",
     "pwaUpdateBanner": "🚀 גרסה חדשה מוכנה — לחץ לעדכון",
-    "dismissUpdateNotice": "סגור הודעת עדכון"
+    "dismissUpdateNotice": "סגור הודעת עדכון",
+    "loading": "טוען…",
+    "retry": "לנסות שוב",
+    "back": "חזרה",
+    "checkConnection": "יש לבדוק את החיבור לאינטרנט ולנסות שוב."
   },
   "statDiff": {
     "happiness": "אושר",
@@ -1696,5 +1719,31 @@
     "social": "חברתי",
     "mess": "בלגן",
     "maxShort": "מקס׳"
+  },
+  "campaignInfo": {
+    "1990_classic_floppy": {
+      "name": "קלאסי 1990 (דיסקטים)",
+      "description": "הכללים המקוריים: קשוחים ומלאי באגים."
+    },
+    "1990_classic_cdrom": {
+      "name": "קלאסי 1992 (תקליטור)",
+      "description": "כללים סלחניים יותר: משרות למתחילים, שודים שמתחילים מאוחר יותר ותרומות גדולות יותר."
+    },
+    "qol_improved": {
+      "name": "משופר (מומלץ)",
+      "description": "מבוסס על גרסת התקליטור, עם ממשק עוזר יותר, תיקוני באגים ושיפורי נוחות נוספים."
+    },
+    "advanced": {
+      "name": "מתקדם: שנות ה-90",
+      "description": "מגרש ניסויים למערכות חדשות ולמכניקות משחק מתקדמות."
+    },
+    "advanced_2000": {
+      "name": "מתקדם 2000",
+      "description": "מתרחש סביב שנת 2000, עם הפיראט האדום, שבועות עמוסים, ארקייד, קפה, בישול, פארקים וספי מצב מותאמים."
+    },
+    "scrubs": {
+      "name": "סקראבס",
+      "description": "מהדורה רפואית המבוססת על מתקדם 2000, עם בית חולים עירוני, תארים במדעי החיים וברפואה וביטוח בריאות לעובדי בית החולים."
+    }
   }
 }

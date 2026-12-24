@@ -723,11 +723,9 @@ export const GameSession: React.FC<GameSessionProps> = ({
             replayData={replayData}
             onClose={closeModal} 
             onOpenLog={handleOpenLog}
-            logCount={logs.length}
-            onQuitGame={() => {
-              clearAutoSave();
-              onQuitToTitle();
-            }}
+            logs={logs}
+            activePlayerIndex={activePlayerIndex}
+            onQuitGame={onQuitToTitle}
           />
         )}
 

@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { TitleScreen } from './TitleScreen';
+import './RulesScreen'; // Loaded on demand by the title screen
 
 const mockCampaigns = [
   { id: '1990_classic_floppy', name: 'Classic 1990 (Floppy)', description: 'Floppy campaign' },

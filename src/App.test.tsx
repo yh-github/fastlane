@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import React from 'react';
 import App from './App';
+// The app loads the game on demand; having it ready keeps these tests independent of machine speed
+import './ui/GameSession';
 
 // Mock map graphics since PixiJS won't run in jsdom
 vi.mock('./graphics/mapRenderer', () => ({

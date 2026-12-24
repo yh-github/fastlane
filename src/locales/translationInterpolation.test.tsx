@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import i18n from '../i18n';
 import en from './en.json';
@@ -40,7 +40,18 @@ function flattenTranslations(obj: Record<string, any>, prefix = ''): { key: stri
   return results;
 }
 
+// Hebrew loads on demand in the game
+beforeAll(async () => {
+  await i18n.loadLanguages('he');
+});
+
 describe('Translation Interpolation & Template Verification', () => {
+  it('has a Hebrew text for every English one', () => {
+    const hebrewKeys = new Set(flattenTranslations(he).map(({ key }) => key.replace(/\.\d+$/, '')));
+    const missing = flattenTranslations(en).filter(({ key }) => !hebrewKeys.has(key.replace(/\.\d+$/, '')));
+    expect(missing).toEqual([]);
+  });
+
   describe('Stock Trading Buttons', () => {
     it('en: buyBtn and sellBtn render plain labels without raw template placeholders', () => {
       i18n.changeLanguage('en');

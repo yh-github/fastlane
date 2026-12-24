@@ -56,6 +56,18 @@ describe('PWA Configuration & Install Flow', () => {
     expect(vercelConfig.outputDirectory).toBe('dist');
     const swHeaderRule = vercelConfig.headers.find((h: { source: string }) => h.source === '/sw.js');
     expect(swHeaderRule).toBeDefined();
+
+    // Only build output has a new name for each version; images keep theirs, so browsers must check them again
+    const cacheRule = (url: string) => vercelConfig.headers
+      .filter((h: { source: string }) => new RegExp(`^${h.source}$`).test(url))
+      .map((h: { headers: { key: string; value: string }[] }) => h.headers.find(({ key }) => key === 'Cache-Control')?.value);
+    expect(cacheRule('/assets/main-AbC123.js')).toEqual([expect.stringContaining('immutable')]);
+    expect(cacheRule('/assets/authentic/board.png')).toEqual([expect.not.stringContaining('immutable')]);
+    expect(cacheRule('/assets/chars/avatars/char_1.png')).toEqual([expect.not.stringContaining('immutable')]);
+    const imageFolders = fs.readdirSync(path.join(rootDir, 'public', 'assets'));
+    for (const folder of imageFolders) {
+      expect(cacheRule(`/assets/${folder}/x.png`)).toEqual([expect.not.stringContaining('immutable')]);
+    }
   });
 
   it('reveals Install App button on TitleScreen when beforeinstallprompt fires', async () => {
@@ -159,5 +171,20 @@ describe('PWA Configuration & Install Flow', () => {
       Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: origSw });
       Object.defineProperty(window, 'location', { configurable: true, value: origLocation });
     }
+  });
+
+  it('answers requests for missing campaign files while offline, so inherited editions still load', async () => {
+    const source = fs.readFileSync(path.join(rootDir, 'public', 'sw.js'), 'utf8');
+    const listeners: Record<string, (event: unknown) => void> = {};
+    const cache = { match: async () => undefined, put: async () => {}, keys: async () => [] };
+    const worker = { addEventListener: (type: string, listener: (event: unknown) => void) => { listeners[type] = listener; }, location: { origin: 'http://game' } };
+    const offline = async () => { throw new TypeError('Failed to fetch'); };
+    new Function('self', 'caches', 'fetch', source)(worker, { open: async () => cache, match: async () => undefined }, offline);
+
+    const request = (url: string) => new Promise<Response>((resolve) => {
+      listeners.fetch({ request: { method: 'GET', mode: 'cors', url: `http://game${url}` }, respondWith: resolve });
+    });
+    expect((await request('/campaigns/qol_improved/items.json')).status).toBe(404);
+    await expect(request('/campaigns/campaigns.json')).rejects.toThrow('Failed to fetch');
   });
 });

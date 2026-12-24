@@ -1,18 +1,36 @@
-import i18n from 'i18next';
+import i18n, { type BackendModule } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 import enTranslation from './locales/en.json';
-import heTranslation from './locales/he.json';
+
+/** English is built in, since it is also the fallback. Other languages load when they are chosen. */
+const languageLoader: BackendModule = {
+  type: 'backend',
+  init: () => {},
+  read: (language, _namespace, callback) => {
+    if (language !== 'he') {
+      callback(null, {});
+      return;
+    }
+    import('./locales/he.json').then(
+      module => callback(null, module.default),
+      error => callback(error, null)
+    );
+  },
+};
 
 const savedLang = typeof localStorage !== 'undefined' ? (localStorage.getItem('fastlane_language') || 'en') : 'en';
 
-i18n
+/** Resolves once the texts of the saved language are there. */
+export const i18nReady = i18n
+  .use(languageLoader)
   .use(initReactI18next)
   .init({
     resources: {
-      en: { translation: enTranslation },
-      he: { translation: heTranslation }
+      en: { translation: enTranslation }
     },
+    partialBundledLanguages: true,
+    react: { useSuspense: false },
     lng: savedLang, // Default language from localStorage or fallback
     fallbackLng: 'en',
     interpolation: {

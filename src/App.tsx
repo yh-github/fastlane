@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { TitleScreen } from './ui/TitleScreen';
 import { SetupScreen } from './ui/SetupScreen';
 import { GameOverScreen } from './ui/GameOverScreen';
-import { GameSession, type GameOverInfo } from './ui/GameSession';
+import type { GameOverInfo } from './ui/GameSession';
 import { AuthenticSetupScreen } from './ui/authentic/AuthenticSetupScreen';
 import { AuthenticWinnerScreen } from './ui/authentic/AuthenticWinnerScreen';
 import { loadDisplayChoices, resolveDisplaySettings } from './hooks/useDisplaySettings';
@@ -21,6 +21,10 @@ import type { LogEntry } from './hooks/gameEngine';
 import type { ActiveModal } from './types/modal';
 import { loadAutoSave, clearAutoSave, exportReplayToFile, type AutoSaveData } from './utils/saveManager';
 
+// The map renderer and the building views are most of the code, and the title screen needs none of it
+const loadGameSession = () => import('./ui/GameSession');
+const GameSession = lazy(() => loadGameSession().then(m => ({ default: m.GameSession })));
+
 export default function App() {
   const { t } = useTranslation();
   const [screen, setScreen] = useState<'title' | 'setup' | 'playing' | 'game-over'>('title');
@@ -36,6 +40,8 @@ export default function App() {
   const [isResumed, setIsResumed] = useState<boolean>(false);
   const [savedGame, setSavedGame] = useState<AutoSaveData | null>(null);
   const [showResumeModal, setShowResumeModal] = useState<boolean>(false);
+  const [importedSave, setImportedSave] = useState<AutoSaveData | null>(null);
+  const retryLoadRef = useRef<() => void>(() => {});
   const [gameSessionKey, setGameSessionKey] = useState(0);
   const [gameOverInfo, setGameOverInfo] = useState<GameOverInfo | null>(null);
   const { updateAvailable, applyUpdate } = usePwaUpdate();
@@ -57,6 +63,14 @@ export default function App() {
     }
   }, [updateAvailable]);
 
+  // Fetch the game itself while the player is still choosing
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadGameSession().catch(() => {}); // Starting the game tries again and reports the problem
+    }, 300);
+    return () => clearTimeout(timer);
+  }, []);
+
   // Check for auto-saved game on initial load
   useEffect(() => {
     const existing = loadAutoSave();
@@ -67,6 +81,7 @@ export default function App() {
   }, []);
 
   const handleStartCampaign = async (campaignId: string) => {
+    retryLoadRef.current = () => { void handleStartCampaign(campaignId); };
     attemptLockLandscape();
     setSelectedCampaignId(campaignId);
     setIsLoadingCampaign(true);
@@ -86,6 +101,8 @@ export default function App() {
   const handleResumeGame = async (saveToResume?: AutoSaveData) => {
     const targetSave = saveToResume || savedGame;
     if (!targetSave) return;
+    retryLoadRef.current = () => { void handleResumeGame(targetSave); };
+    setImportedSave(null);
     attemptLockLandscape();
     setSelectedCampaignId(targetSave.campaignId);
     setIsLoadingCampaign(true);
@@ -162,30 +179,78 @@ export default function App() {
     setInitialGameState(null);
   };
 
+  /** The game stays saved, so it can be continued from the title screen. */
+  const handleQuitToTitle = () => {
+    setSavedGame(loadAutoSave());
+    setIsResumed(false);
+    setInitialGameState(null);
+    setScreen('title');
+  };
+
+  const backToTitle = () => {
+    setLoadingError(null);
+    setScreen('title');
+  };
+
+  const replacesSaveNotice = savedGame
+    ? t('setupScreen.replacesSave', {
+        turn: savedGame.gameState.turn,
+        defaultValue: `Starting a new life replaces your saved game (week ${savedGame.gameState.turn}).`,
+      })
+    : null;
+
+  const loadingScreen = (
+    <div className="loading-screen">{t('app.loadingCampaign', { defaultValue: 'Loading campaign data…' })}</div>
+  );
   const isAuthentic = campaign !== null && resolveDisplaySettings(campaign, loadDisplayChoices()).guiStyle === 'authentic';
   let screenContent = null;
 
   if (isLoadingCampaign) {
-    screenContent = <div className="loading-screen">{t('app.loadingCampaign', { defaultValue: 'Loading campaign data…' })}</div>;
+    screenContent = loadingScreen;
   } else if (loadingError) {
-    screenContent = <div className="error-screen">{t('app.errorPrefix', { message: loadingError, defaultValue: `Error: ${loadingError}` })}</div>;
+    screenContent = (
+      <div className="error-screen" role="alert">
+        <h2>{t('app.failedToLoadCampaign', { defaultValue: 'Failed to load campaign' })}</h2>
+        <p>{t('app.checkConnection', { defaultValue: 'Check your internet connection and try again.' })}</p>
+        <p className="error-screen__details">{t('app.errorPrefix', { message: loadingError, defaultValue: `Error: ${loadingError}` })}</p>
+        <div className="error-screen__actions">
+          <button type="button" data-testid="btn-load-retry" onClick={() => retryLoadRef.current()}>
+            {t('app.retry', { defaultValue: 'Try Again' })}
+          </button>
+          <button type="button" data-testid="btn-load-back" onClick={backToTitle}>
+            {t('app.back', { defaultValue: 'Back' })}
+          </button>
+        </div>
+      </div>
+    );
   } else if (screen === 'title') {
     screenContent = (
       <TitleScreen
         onStartGame={handleStartCampaign}
+        initialCampaignId={selectedCampaignId}
+        savedGame={savedGame}
+        onContinue={() => handleResumeGame()}
+        onImportSave={setImportedSave}
       />
     );
   } else if (screen === 'setup') {
     const { exactSierraRules, fixSierraBugs } = campaign?.config.gameRules ?? {};
     if (campaign && isAuthentic && exactSierraRules && !fixSierraBugs) {
       // QoL Improved and later editions allow named players and several opponents, which the original screens cannot ask for
-      screenContent = <AuthenticSetupScreen key={campaign.id} onConfirm={handleSetupConfirm} />;
+      screenContent = (
+        <>
+          <AuthenticSetupScreen key={campaign.id} onConfirm={handleSetupConfirm} />
+          {replacesSaveNotice && <p className="setup-notice-bar" data-testid="setup-notice">{replacesSaveNotice}</p>}
+        </>
+      );
     } else if (campaign) {
       screenContent = (
         <SetupScreen
           key={campaign.id}
           winConditions={campaign.config.winConditions}
           onConfirm={handleSetupConfirm}
+          onBack={backToTitle}
+          notice={replacesSaveNotice}
         />
       );
     }
@@ -224,7 +289,7 @@ export default function App() {
           setGameOverInfo(info);
           setScreen('game-over');
         }}
-        onQuitToTitle={handlePlayAgain}
+        onQuitToTitle={handleQuitToTitle}
       />
     );
   }
@@ -294,7 +359,7 @@ export default function App() {
           </button>
         </div>
       )}
-      {screenContent}
+      <Suspense fallback={loadingScreen}>{screenContent}</Suspense>
       {showResumeModal && savedGame && (
         <ResumePromptModal
           savedGame={savedGame}
@@ -302,6 +367,16 @@ export default function App() {
           onStartNew={() => setShowResumeModal(false)}
           onDiscard={handleDiscardSave}
           onClose={() => setShowResumeModal(false)}
+        />
+      )}
+      {importedSave && (
+        <ResumePromptModal
+          savedGame={importedSave}
+          isImport
+          replacesSave={savedGame !== null}
+          onResume={() => handleResumeGame(importedSave)}
+          onStartNew={() => setImportedSave(null)}
+          onClose={() => setImportedSave(null)}
         />
       )}
     </ErrorBoundary>

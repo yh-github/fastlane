@@ -3,14 +3,20 @@ import { useTranslation } from 'react-i18next';
 import type { PlayerConfig, GoalAllotment } from '../engine/gameState';
 import type { WinCondition } from '../engine/rules';
 
+const MAX_PLAYERS = 4;
+const CHARACTERS = [0, 1, 2, 3, 4];
+
 interface SetupScreenProps {
   winConditions: WinCondition[];
   onConfirm: (playersConfig: PlayerConfig[]) => void;
+  onBack?: () => void;
+  /** Shown above the start button, such as a warning that a saved game will be replaced. */
+  notice?: React.ReactNode;
 }
 
-export const SetupScreen: React.FC<SetupScreenProps> = ({ winConditions, onConfirm }) => {
+export const SetupScreen: React.FC<SetupScreenProps> = ({ winConditions, onConfirm, onBack, notice }) => {
   const { t } = useTranslation();
-  
+
   const generateDefaultGoals = useCallback(() => {
     const goals: GoalAllotment = {};
     winConditions.forEach(c => goals[c.stat] = 50);
@@ -25,6 +31,8 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ winConditions, onConfi
       characterIndex: 0,
     }
   ]);
+  /** Small screens show one player at a time, picked with the tabs. Large ones show everybody. */
+  const [visiblePlayer, setVisiblePlayer] = useState(0);
 
   useEffect(() => {
     setPlayers(prev => prev.map(p => {
@@ -41,164 +49,162 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ winConditions, onConfi
   }, [winConditions]);
 
   const addPlayer = () => {
-    if (players.length < 4) {
-      const nextChar = players.length % 5;
-      setPlayers([
-        ...players,
-        {
-          name: `Player ${players.length + 1}`,
-          isAi: false,
-          goals: generateDefaultGoals(),
-          characterIndex: nextChar,
-        }
-      ]);
-    }
+    if (players.length >= MAX_PLAYERS) return;
+    setPlayers([
+      ...players,
+      {
+        name: `Player ${players.length + 1}`,
+        isAi: false,
+        goals: generateDefaultGoals(),
+        characterIndex: players.length % CHARACTERS.length,
+      }
+    ]);
+    setVisiblePlayer(players.length);
   };
 
   const removePlayer = (index: number) => {
-    if (players.length > 1) {
-      setPlayers(players.filter((_, i) => i !== index));
-    }
+    if (players.length <= 1) return;
+    setPlayers(players.filter((_, i) => i !== index));
+    setVisiblePlayer(current => Math.max(0, current >= index ? current - 1 : current));
   };
 
-  const updatePlayer = (index: number, key: keyof PlayerConfig, value: any) => {
-    const updated = [...players];
-    updated[index] = { ...updated[index], [key]: value };
-    setPlayers(updated);
+  const updatePlayer = (index: number, change: Partial<PlayerConfig>) => {
+    setPlayers(players.map((player, i) => (i === index ? { ...player, ...change } : player)));
   };
 
-  const updateGoal = (index: number, key: keyof GoalAllotment, value: number) => {
-    const updated = [...players];
-    const goals = updated[index].goals;
-    const newVal = Math.max(0, Math.min(100, value));
-    updated[index].goals = { ...goals, [key]: newVal };
-    setPlayers(updated);
+  const updateGoal = (index: number, stat: string, value: number) => {
+    const goal = Math.max(0, Math.min(100, value));
+    updatePlayer(index, { goals: { ...players[index].goals, [stat]: goal } });
   };
 
-  const isAllValid = players.every(p => {
-    return p.name.trim() !== '';
-  });
+  const isAllValid = players.every(p => p.name.trim() !== '');
 
   const handleConfirm = () => {
-    const sanitizedPlayers = players.map(p => {
-      const finalGoals: GoalAllotment = { ...p.goals };
-      winConditions.forEach(c => {
-        if (finalGoals[c.stat] === undefined) {
-          finalGoals[c.stat] = 50;
-        }
-      });
-      return { ...p, goals: finalGoals };
-    });
-    onConfirm(sanitizedPlayers);
+    onConfirm(players.map(p => {
+      const goals: GoalAllotment = { ...p.goals };
+      winConditions.forEach(c => { goals[c.stat] ??= 50; });
+      return { ...p, goals };
+    }));
   };
 
   return (
     <div className="fullscreen-overlay">
-      <div className="setup-screen" style={{ maxWidth: '800px', width: '90%', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2>{t('setupScreen.title')}</h2>
-        
-        <div className="setup-players-container" style={{ display: 'flex', flexWrap: 'wrap', gap: '20px', justifyContent: 'center' }}>
-          {players.map((player, index) => {
-            return (
-              <div key={`player-setup-${index}`} className="player-setup-card" style={{ background: 'var(--color-bg)', padding: '15px', borderRadius: '8px', border: '2px solid var(--color-border)', width: '320px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+      <div className={`setup-screen setup-screen--players-${players.length}`} data-testid="setup-screen">
+        <div className="setup-screen__header">
+          <h2>{t('setupScreen.title')}</h2>
+          {players.length > 1 && (
+            <div className="setup-screen__tabs" role="group" aria-label={t('setupScreen.players', { defaultValue: 'Players' })}>
+              {players.map((player, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  className={`setup-screen__tab ${player.name.trim() ? '' : 'setup-screen__tab--invalid'}`}
+                  aria-pressed={index === visiblePlayer}
+                  data-testid={`setup-tab-${index}`}
+                  onClick={() => setVisiblePlayer(index)}
+                >
+                  {player.name.trim() || index + 1}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="setup-screen__players">
+          {players.map((player, index) => (
+            <div
+              key={index}
+              className={`player-setup-card ${index === visiblePlayer ? 'player-setup-card--visible' : ''}`}
+              data-testid={`player-setup-${index}`}
+            >
+              <div className="player-setup-card__identity">
+                <div className="player-setup-card__title">
                   <h3>{t('setupScreen.playerX', { count: index + 1 })}</h3>
-                  {players.length > 1 && (
-                    <button onClick={() => removePlayer(index)} style={{ background: 'red', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>X</button>
-                  )}
-                </div>
-
-                <div style={{ marginBottom: '10px' }}>
-                  <label>{t('setupScreen.name')}</label>
-                  <input 
-                    type="text" 
-                    value={player.name} 
-                    onChange={(e) => updatePlayer(index, 'name', e.target.value)}
-                    style={{ width: '100%', boxSizing: 'border-box', fontSize: '16px' }}
-                  />
-                </div>
-
-                <div style={{ marginBottom: '15px' }}>
-                  <label>
-                    <input 
-                      type="checkbox" 
-                      checked={player.isAi} 
-                      onChange={(e) => updatePlayer(index, 'isAi', e.target.checked)} 
+                  <label className="player-setup-card__ai">
+                    <input
+                      type="checkbox"
+                      checked={player.isAi}
+                      onChange={(e) => updatePlayer(index, { isAi: e.target.checked })}
                     />
                     {t('setupScreen.isAi')}
                   </label>
+                  {players.length > 1 && (
+                    <button
+                      type="button"
+                      className="player-setup-card__remove"
+                      aria-label={t('setupScreen.removePlayer', { defaultValue: 'Remove player' })}
+                      onClick={() => removePlayer(index)}
+                    >
+                      ✕
+                    </button>
+                  )}
                 </div>
 
-                <div style={{ marginBottom: '15px' }}>
-                  <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', color: '#94a3b8' }}>
-                    {t('setupScreen.character', { defaultValue: 'Select Character' })}
-                  </label>
-                  <div style={{ display: 'flex', gap: '6px', justifyContent: 'space-between', alignItems: 'center' }}>
-                    {[0, 1, 2, 3, 4].map((charIdx) => {
-                      const isSelected = (player.characterIndex ?? (index % 5)) === charIdx;
-                      const charLabel = charIdx === 0 ? 'Jones' : `${charIdx}`;
-                      return (
-                        <button
-                          key={`char-${charIdx}`}
-                          type="button"
-                          data-testid={`player-${index}-char-${charIdx}`}
-                          onClick={() => updatePlayer(index, 'characterIndex', charIdx)}
-                          style={{
-                            flex: 1,
-                            background: isSelected ? 'rgba(0, 229, 255, 0.2)' : 'rgba(255, 255, 255, 0.05)',
-                            border: isSelected ? '2px solid var(--accent-cyan, #00e5ff)' : '1px solid rgba(255, 255, 255, 0.15)',
-                            borderRadius: '6px',
-                            padding: '4px 2px',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            transition: 'all 0.15s ease',
-                            outline: 'none'
-                          }}
-                          title={charIdx === 0 ? 'Jones' : `Character ${charIdx}`}
-                        >
-                          <img
-                            src={`/assets/chars/avatars/char_${charIdx}.png`}
-                            alt={`Character ${charIdx}`}
-                            style={{
-                              height: '48px',
-                              width: 'auto',
-                              imageRendering: 'pixelated',
-                              display: 'block'
-                            }}
-                          />
-                          <span style={{ fontSize: '0.7rem', marginTop: '2px', color: isSelected ? 'var(--accent-cyan, #00e5ff)' : '#ccc', fontWeight: isSelected ? 700 : 400 }}>
-                            {charLabel}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                <label className="player-setup-card__name">
+                  <span>{t('setupScreen.name')}</span>
+                  <input
+                    type="text"
+                    value={player.name}
+                    onChange={(e) => updatePlayer(index, { name: e.target.value })}
+                  />
+                </label>
 
+                <div className="player-setup-card__characters" role="group" aria-label={t('setupScreen.character', { defaultValue: 'Select Character' })}>
+                  {CHARACTERS.map((charIdx) => (
+                    <button
+                      key={charIdx}
+                      type="button"
+                      className="player-setup-card__character"
+                      data-testid={`player-${index}-char-${charIdx}`}
+                      aria-pressed={(player.characterIndex ?? index) === charIdx}
+                      onClick={() => updatePlayer(index, { characterIndex: charIdx })}
+                    >
+                      <img src={`/assets/chars/avatars/char_${charIdx}.png`} alt="" />
+                      <span>{charIdx === 0 ? 'Jones' : charIdx}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="player-setup-card__goals">
                 {winConditions.map((cond) => {
                   const goalVal = player.goals[cond.stat] ?? 50;
                   return (
-                    <div key={`${index}-${cond.stat}`} className="setup-screen__slider-group" style={{ marginTop: '10px' }}>
-                      <label><span>{t(`setupScreen.${cond.stat}`, { defaultValue: cond.label })}</span> <span>{goalVal}%</span></label>
-                      <input type="range" min="0" max="100" value={goalVal} onChange={(e) => updateGoal(index, cond.stat, parseInt(e.target.value))} />
-                    </div>
+                    <label key={cond.stat} className="setup-screen__goal">
+                      <span className="setup-screen__goal-label">
+                        <span>{t(`setupScreen.${cond.stat}`, { defaultValue: cond.label })}</span>
+                        <span>{goalVal}%</span>
+                      </span>
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={goalVal}
+                        onChange={(e) => updateGoal(index, cond.stat, parseInt(e.target.value, 10))}
+                      />
+                    </label>
                   );
                 })}
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '20px', marginTop: '20px' }}>
-          {players.length < 4 && (
-            <button className="action-panel__btn" onClick={addPlayer} style={{ background: '#4CAF50' }}>
+        <div className="setup-screen__footer">
+          {notice && <p className="setup-screen__notice" data-testid="setup-notice">{notice}</p>}
+          {onBack && (
+            <button type="button" className="action-panel__btn" data-testid="btn-setup-back" onClick={onBack}>
+              {t('app.back', { defaultValue: 'Back' })}
+            </button>
+          )}
+          {players.length < MAX_PLAYERS && (
+            <button type="button" className="action-panel__btn setup-screen__add" onClick={addPlayer}>
               {t('setupScreen.addPlayer')}
             </button>
           )}
-          <button 
-            className="action-panel__btn" 
+          <button
+            type="button"
+            className="action-panel__btn setup-screen__start"
             onClick={handleConfirm}
             disabled={!isAllValid}
           >

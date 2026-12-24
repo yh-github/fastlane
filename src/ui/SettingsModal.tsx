@@ -1,18 +1,20 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type GameState } from '../engine/gameState';
 import { type CampaignBundle } from '../engine/dataLoader';
 import type { ReplayData } from '../engine/replayTypes';
+import type { LogEntry } from '../hooks/gameEngine';
 import type { ControllerAction } from '../engine/gameController';
 import type { DisplaySettings } from '../engine/displaySettings';
 import { supportsGuiStyle } from '../hooks/useDisplaySettings';
-import { DebugEventsModal } from './DebugEventsModal';
 import { GRAPHICS_SETTINGS, INTERFACE_SETTINGS, type SettingItem } from './settings/settingItems';
 import { SettingRow } from './settings/SettingRow';
 import { SettingsCategory } from './settings/SettingsCategory';
 import { exportReplayToFile, exportSaveToFile } from '../utils/saveManager';
 import { usePwaUpdate } from '../hooks/usePwaUpdate';
 import { APP_VERSION_STAMP } from '../pwa/buildInfo';
+
+const DebugEventsModal = lazy(() => import('./DebugEventsModal').then(m => ({ default: m.DebugEventsModal })));
 
 interface SettingsModalProps {
   gameState: GameState;
@@ -23,11 +25,14 @@ interface SettingsModalProps {
   replayData?: ReplayData | null;
   onClose: () => void;
   onOpenLog?: () => void;
-  logCount?: number;
+  /** Recorded in exported saves, so an imported game continues as it was. */
+  logs?: LogEntry[];
+  activePlayerIndex?: number;
   onQuitGame?: () => void;
 }
 
-export function SettingsModal({ gameState, displaySettings, onChangeDisplay, onAction, campaign, replayData, onClose, onOpenLog, logCount, onQuitGame }: SettingsModalProps) {
+export function SettingsModal({ gameState, displaySettings, onChangeDisplay, onAction, campaign, replayData, onClose, onOpenLog, logs, activePlayerIndex, onQuitGame }: SettingsModalProps) {
+  const logCount = logs?.length;
   const { t, i18n } = useTranslation();
   const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
   const [isDebugModalOpen, setIsDebugModalOpen] = useState(false);
@@ -80,7 +85,9 @@ export function SettingsModal({ gameState, displaySettings, onChangeDisplay, onA
       version: 1,
       campaignId: campaign?.id || gameState.campaignId,
       gameState,
+      logs,
       replayData,
+      activePlayerIndex,
       timestamp: Date.now()
     });
   };
@@ -337,7 +344,7 @@ export function SettingsModal({ gameState, displaySettings, onChangeDisplay, onA
               {t('settings.quitConfirmTitle', { defaultValue: 'Quit Current Game?' })}
             </h3>
             <p style={{ color: '#ccc', fontSize: '0.88rem', marginBottom: '16px', maxWidth: '320px', lineHeight: 1.4 }}>
-              {t('settings.quitConfirmMsg', { defaultValue: 'Are you sure you want to quit? Current game progress will be lost.' })}
+              {t('settings.quitConfirmMsg', { defaultValue: 'Your game is saved. You can continue it from the title screen.' })}
             </p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
               <button
@@ -372,12 +379,14 @@ export function SettingsModal({ gameState, displaySettings, onChangeDisplay, onA
       </div>
 
       {isDebugModalOpen && campaign && (
+        <Suspense fallback={null}>
         <DebugEventsModal
           gameState={gameState}
           onAction={onAction}
           campaign={campaign}
           onClose={() => setIsDebugModalOpen(false)}
         />
+        </Suspense>
       )}
     </>
   );
