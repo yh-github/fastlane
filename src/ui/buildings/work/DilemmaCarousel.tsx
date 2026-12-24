@@ -11,10 +11,11 @@ interface CarouselTabsProps {
 
 /** Tabs for screens too narrow to show the choices side by side. */
 export function CarouselTabs({ options, selected, isArmed, onSelect }: CarouselTabsProps) {
+  const { t } = useTranslation();
   const step = (delta: number) => onSelect((selected + delta + options.length) % options.length);
   return (
-    <div className="appraisal-carousel-indicator" role="tablist" aria-label="Appraisal options selector">
-      <StepButton label="‹" title="Previous option" isArmed={isArmed} onClick={() => step(-1)} />
+    <div className="appraisal-carousel-indicator" role="tablist" aria-label={t('appraisalDilemma.optionTabs', { defaultValue: 'Appraisal options selector' })}>
+      <StepButton label="‹" title={t('appraisalDilemma.previousOption', { defaultValue: 'Previous option' })} isArmed={isArmed} onClick={() => step(-1)} />
       {options.map((details, index) => {
         const isSelected = selected === index;
         return (
@@ -33,7 +34,7 @@ export function CarouselTabs({ options, selected, isArmed, onSelect }: CarouselT
           </button>
         );
       })}
-      <StepButton label="›" title="Next option" isArmed={isArmed} onClick={() => step(1)} />
+      <StepButton label="›" title={t('appraisalDilemma.nextOption', { defaultValue: 'Next option' })} isArmed={isArmed} onClick={() => step(1)} />
     </div>
   );
 }

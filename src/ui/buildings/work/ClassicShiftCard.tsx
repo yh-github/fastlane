@@ -46,11 +46,11 @@ export function ClassicShiftCard({ isNarrow, ...props }: WorkViewProps & { isNar
           color: '#38bdf8',
           border: '1px solid #38bdf8'
         }}>
-          SHIFT
+          {t('shiftView.shiftTag', { defaultValue: 'SHIFT' })}
         </span>
         {isHelpful && (
           <span style={{ fontSize: '0.72rem', color: '#a5f3fc', fontWeight: 'bold' }}>
-            ⏳ {cost} hrs
+            {t('shiftView.hours', { hours: cost, defaultValue: `⏳ ${cost} hrs` })}
           </span>
         )}
       </div>
@@ -61,7 +61,7 @@ export function ClassicShiftCard({ isNarrow, ...props }: WorkViewProps & { isNar
           {t('workStation.workShiftTitle', { defaultValue: 'Work Shift' })}
         </h4>
         <div style={{ fontSize: '0.90rem', color: '#34d399', fontWeight: 'bold', marginTop: '2px' }}>
-          +${pay} Pay
+          {t('shiftView.pay', { pay, defaultValue: `+$${pay} Pay` })}
         </div>
       </div>
 

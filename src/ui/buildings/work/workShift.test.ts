@@ -1,10 +1,12 @@
 /** What the work views promise must be what the engine then does. */
+import type { TFunction } from 'i18next';
 import { describe, it, expect } from 'vitest';
 import { loadCampaign } from '../../../engine/dataLoader';
 import { createInitialGameState, type PlayerState } from '../../../engine/gameState';
 import { calcShiftPay, workShiftBase } from '../../../engine/jobEngine';
 import { calcTakeHomePay, describeDressCode } from './workShift';
 
+const t = ((_key: string, options: { defaultValue: string }) => options.defaultValue) as unknown as TFunction;
 const goals = { wealth: 50, happiness: 50, education: 50, career: 50 };
 
 async function hire(uniform: 'casual' | 'dress' | 'business', change: (player: PlayerState) => void) {
@@ -27,7 +29,7 @@ describe('dress code', () => {
         p.inventory.selectedClothes = selected;
         tiers.forEach((tier, i) => { p.inventory[`${tier}ClothesWeeks`] = owned & (1 << i) ? 5 : 0; });
       });
-      expect(describeDressCode(player, job).isMet, `${selected}, owns ${owned}`).toBe(result.success);
+      expect(describeDressCode(player, job, t).isMet, `${selected}, owns ${owned}`).toBe(result.success);
     }
   });
 });

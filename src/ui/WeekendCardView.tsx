@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { WeekendCard } from '../engine/gameState';
 import { MessIcon } from './icons/MessIcon';
 import { CardView } from './CardView';
+import { translateWeekendText } from './weekendText';
 
 interface WeekendCardViewProps {
   card: WeekendCard;
@@ -83,7 +84,7 @@ export const WeekendCardView = React.forwardRef<HTMLDivElement, WeekendCardViewP
 
   const formatBonusText = () => {
     if (card.type === 'ticket_resale') {
-      return `+$${card.resalePayout || 0} Cash`;
+      return t('weekendCard.resaleCash', { amount: card.resalePayout || 0, defaultValue: `+$${card.resalePayout || 0} Cash` });
     }
     if (card.isSpecial) {
       const bonusStr = card.potentialBonusMin === card.potentialBonusMax
@@ -122,14 +123,14 @@ export const WeekendCardView = React.forwardRef<HTMLDivElement, WeekendCardViewP
     if (card.id === 'weekend_cramming_sprint') {
       return (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-          +1 Lesson 🎓, -1 💪, -2 🧠
+          {t('weekendCard.crammingBonus', { defaultValue: '+1 Lesson 🎓, -1 💪, -2 🧠' })}
         </span>
       );
     }
     if (card.id === 'weekend_overtime_grind') {
       return (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-          +1 Exp 💼, +1 Dep 🤝, +0.2 Skill ⚡, -1 💪, -2 🧠
+          {t('weekendCard.overtimeBonus', { defaultValue: '+1 Exp 💼, +1 Dep 🤝, +0.2 Skill ⚡, -1 💪, -2 🧠' })}
         </span>
       );
     }
@@ -140,7 +141,7 @@ export const WeekendCardView = React.forwardRef<HTMLDivElement, WeekendCardViewP
       const p2 = (card.potentialSecondaryBonusMax !== undefined && card.potentialSecondaryBonusMax !== card.potentialSecondaryBonusMin)
         ? `+${card.potentialSecondaryBonusMin}..+${card.potentialSecondaryBonusMax}`
         : `+${card.potentialSecondaryBonusMin}`;
-      const countNote = card.ticketCount && card.ticketCount > 1 ? ` (${card.ticketCount} Tickets)` : '';
+      const countNote = card.ticketCount && card.ticketCount > 1 ? ` ${t('weekendCard.tickets', { amount: card.ticketCount, defaultValue: `(${card.ticketCount} Tickets)` })}` : '';
       return `${p1} 🧠, ${p2} 👥${countNote}`;
     }
     if (!card.targetStat || card.potentialBonusMax === 0) {
@@ -179,7 +180,7 @@ export const WeekendCardView = React.forwardRef<HTMLDivElement, WeekendCardViewP
             ? 'Live Entertainment'
             : 'Weekend Activity'
       })}
-      description={`"${card.fluff}"`}
+      description={`"${translateWeekendText(t, card)}"`}
       outcome={formatBonusText()}
       outcomeLabel={t('weekendScreen.potentialOutcome', { defaultValue: 'Potential Outcome' })}
       selectLabel={t('weekendScreen.selectCard', { defaultValue: 'Select' })}

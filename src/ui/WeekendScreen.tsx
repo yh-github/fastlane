@@ -4,6 +4,7 @@ import type { ViewRules } from '../hooks/useDisplaySettings';
 import { useTranslation } from 'react-i18next';
 import { WeekendCardView } from './WeekendCardView';
 import { StatModifierPills } from './StatModifierPills';
+import { translateWeekendText } from './weekendText';
 import { WeekendBreakdownModal } from './WeekendBreakdownModal';
 import { AuthenticWeekendScreen } from './authentic/AuthenticWeekendScreen';
 
@@ -317,7 +318,7 @@ function GeneratedWeekendScreen({ player, turn, onStartWeek, onSelectCard, rules
             <>
               <h4 className="weekend-summary-what-you-did">{t('weekendScreen.whatYouDid')}</h4>
               <p className="weekend-summary-fluff">
-                "{player.weekendResult.chosenCard ? player.weekendResult.chosenCard.fluff : (t(player.weekendResult.event.key, player.weekendResult.event.params as any) as string)}"
+                "{player.weekendResult.chosenCard ? translateWeekendText(t, player.weekendResult.chosenCard) : (t(player.weekendResult.event.key, player.weekendResult.event.params as any) as string)}"
               </p>
 
               <div className="weekend-summary-pills-box">

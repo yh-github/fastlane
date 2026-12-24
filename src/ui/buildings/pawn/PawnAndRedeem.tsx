@@ -63,7 +63,7 @@ export function PawnableItems({ player, onAction, campaign, rules, priceContext,
 export function RedeemableItems(shop: PawnSectionProps) {
   const { t } = useTranslation();
   const { player, onAction, campaign, rules, priceContext, compact } = shop;
-  const homeSpace = getHomeSpace(shop);
+  const homeSpace = getHomeSpace(shop, t);
   return (
     <ItemList
       title={t('pawnShop.buyTitle', { defaultValue: 'Buy Back (50% Value)' })}

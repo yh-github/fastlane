@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import type { WorkMode, WorkShiftSummary } from '../../../engine/jobEngine';
+import { scopedTranslate } from '../../scopedTranslate';
 import { ShiftModeCard } from './ShiftModeCard';
 import { useWorkDialogs } from './useWorkDialogs';
 import { describeDressCode, summarizeShift, type WorkViewProps } from './workShift';
@@ -11,11 +13,12 @@ const RIGHT_MODES: WorkMode[] = ['face_time', 'show_initiative', 'innovate'];
 
 /** The work modes as cards on both sides of the building window. */
 export function ShiftModeWings(props: WorkViewProps) {
+  const { t } = useTranslation();
   const { player, job, modalRef, onClose } = props;
   const summary = summarizeShift(props);
   const { dialogs, showHelp, explainLocked } = useWorkDialogs({ ...props, summary });
   const { anchor, isArmed } = useWingAnchor(modalRef);
-  const dressCode = describeDressCode(player, job);
+  const dressCode = describeDressCode(player, job, t);
 
   const wingStyle: CSSProperties = {
     visibility: anchor ? 'visible' : 'hidden',
@@ -76,6 +79,8 @@ function StatusTag({ color, background, border, children }: { color: string; bac
 }
 
 function ShiftStatusHeader({ summary, onClose }: { summary: WorkShiftSummary; onClose?: () => void }) {
+  const { t } = useTranslation();
+  const say = scopedTranslate(t, 'shiftView');
   const { tier, turnMistakes, locationMistakes, locationInitiatives } = summary;
   const tierTagStyle: CSSProperties = { fontSize: '0.58rem', fontWeight: 'bold', padding: '1px 3px', borderRadius: '3px' };
   return (
@@ -83,15 +88,15 @@ function ShiftStatusHeader({ summary, onClose }: { summary: WorkShiftSummary; on
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <span style={{ fontSize: '0.70rem', fontWeight: 'bold', color: '#fff' }}>
-            Shift #{summary.actionCount}
+            {say('shiftNumber', `Shift #${summary.actionCount}`, { shift: summary.actionCount })}
           </span>
-          {tier === 'grind' && <span style={{ ...tierTagStyle, background: 'rgba(245, 158, 11, 0.25)', color: '#f59e0b', border: '1px solid #f59e0b' }}>⚡ GRIND</span>}
-          {tier === 'overtime' && <span style={{ ...tierTagStyle, background: 'rgba(239, 68, 68, 0.25)', color: '#ef4444', border: '1px solid #ef4444' }}>🔥 OVERTIME</span>}
+          {tier === 'grind' && <span style={{ ...tierTagStyle, background: 'rgba(245, 158, 11, 0.25)', color: '#f59e0b', border: '1px solid #f59e0b' }}>{say('grind', '⚡ GRIND')}</span>}
+          {tier === 'overtime' && <span style={{ ...tierTagStyle, background: 'rgba(239, 68, 68, 0.25)', color: '#ef4444', border: '1px solid #ef4444' }}>{say('overtime', '🔥 OVERTIME')}</span>}
         </div>
         {onClose && (
           <button
             data-testid="btn-close-work-wings"
-            aria-label="Close Work Console"
+            aria-label={say('closeConsole', 'Close Work Console')}
             onClick={onClose}
             style={{
               background: 'none',
@@ -102,7 +107,7 @@ function ShiftStatusHeader({ summary, onClose }: { summary: WorkShiftSummary; on
               padding: '0 2px',
               fontWeight: 'bold'
             }}
-            title="Minimize Work Console"
+            title={say('minimizeConsole', 'Minimize Work Console')}
           >
             <span data-testid="btn-close-work-console" style={{ display: 'contents' }}>✕</span>
           </button>
@@ -112,17 +117,17 @@ function ShiftStatusHeader({ summary, onClose }: { summary: WorkShiftSummary; on
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px', fontSize: '0.58rem' }}>
           {turnMistakes > 0 && (
             <StatusTag color="#fca5a5" background={turnMistakes >= 2 ? 'rgba(239, 68, 68, 0.4)' : 'rgba(239, 68, 68, 0.2)'} border="#ef4444">
-              ⚠️ {turnMistakes}/3 Mistakes
+              {say('mistakes', `⚠️ ${turnMistakes}/3 Mistakes`, { amount: turnMistakes })}
             </StatusTag>
           )}
           {locationMistakes > 0 && (
             <StatusTag color="#fcd34d" background="rgba(245, 158, 11, 0.2)" border="#f59e0b">
-              ⚠️ {locationMistakes} Demerits
+              {say('demerits', `⚠️ ${locationMistakes} Demerits`, { amount: locationMistakes })}
             </StatusTag>
           )}
           {locationInitiatives > 0 && (
             <StatusTag color="#7dd3fc" background="rgba(56, 189, 248, 0.2)" border="#38bdf8">
-              🌟 {locationInitiatives} Standing
+              {say('standing', `🌟 ${locationInitiatives} Standing`, { amount: locationInitiatives })}
             </StatusTag>
           )}
         </div>

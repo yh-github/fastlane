@@ -6,7 +6,7 @@ import { ClassicShiftCard } from './ClassicShiftCard';
 import { ShiftModeGrid } from './ShiftModeGrid';
 import { ShiftModeWings } from './ShiftModeWings';
 import { WorkConsolePopup } from './WorkConsolePopup';
-import { describeWorkplace, type WorkViewProps } from './workShift';
+import { describeWorkplace, formatWage, type WorkViewProps } from './workShift';
 import { useWingAnchor, WageHeading, wingHeaderStyle, WorkWing } from './WorkWing';
 
 export interface WorkShiftCardsProps extends WorkViewProps {
@@ -53,7 +53,7 @@ function ClassicPanel(view: WorkViewProps) {
             💼 {t(`job.${job.id}`, { defaultValue: job.title })}
           </h3>
           <span style={{ fontSize: '0.85rem', color: 'var(--accent-cyan, #00e5ff)', fontWeight: 'bold' }}>
-            ${player.currentWage || job.baseWage}/hr{isHelpful ? ` (⏳${formatHours(shiftHours)}h)` : ''}
+            {formatWage(player.currentWage || job.baseWage, isHelpful ? formatHours(shiftHours) : undefined, t)}
           </span>
         </div>
         {onClose && (

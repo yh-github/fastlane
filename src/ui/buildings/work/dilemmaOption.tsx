@@ -1,6 +1,9 @@
 /** How a choice in a dilemma looks: its icon, colour, effects and explanation. */
 import { Fragment, type ReactNode } from 'react';
+import type { TFunction } from 'i18next';
 import type { AppraisalDilemmaOption } from '../../../engine/gameState';
+import { translateEngineText } from '../../../locales/engineText';
+import { scopedTranslate } from '../../scopedTranslate';
 
 export interface OptionDetails {
   icon: string;
@@ -14,43 +17,48 @@ export interface OptionDetails {
   helpText: ReactNode;
 }
 
-export function describeOption(option: AppraisalDilemmaOption, hasSpace: boolean): OptionDetails {
+const Explanation = ({ title, children }: { title: string; children: ReactNode }) => (
+  <div><strong>{title}</strong> {children}</div>
+);
+
+export function describeOption(option: AppraisalDilemmaOption, hasSpace: boolean, t: TFunction): OptionDetails {
+  const say = scopedTranslate(t, 'dilemmaOption');
   switch (option.type) {
     case 'initiative':
     case 'park_encounter':
-    case 'arcade_encounter': return describeEncounter(option);
+    case 'arcade_encounter': return describeEncounter(option, t);
     case 'standing': return {
       icon: '⭐',
       borderColor: '#38bdf8',
-      shortTag: 'Standing',
+      shortTag: say('standingTag', 'Standing'),
       rewardText: `+${option.depAmount || 0} 🤝${formatMentalBonus(option)}`,
       helpText: (
-        <div>
-          <strong>⭐ Certification & Standing:</strong> Authenticating and documenting the timepiece builds employer trust (🤝 Dependability) and craft pride (🧠 Mental).
-        </div>
+        <Explanation title={say('standingTitle', '⭐ Certification & Standing:')}>
+          {say('standingHelp', 'Authenticating and documenting the timepiece builds employer trust (🤝 Dependability) and craft pride (🧠 Mental).')}
+        </Explanation>
       )
     };
-    case 'item': return describeItem(option, hasSpace);
+    case 'item': return describeItem(option, hasSpace, t);
     case 'skill': return {
       icon: '🔧',
       borderColor: '#f59e0b',
-      shortTag: 'Tech',
+      shortTag: say('skillTag', 'Tech'),
       rewardText: `+${option.techSkillAmount || 0} 🔧${formatMentalBonus(option)}`,
       helpText: (
-        <div>
-          <strong>🔧 Technical Apprenticeship:</strong> Studying intricate clockwork escapements expands Tech Skill (🔧) and mental satisfaction (🧠).
-        </div>
+        <Explanation title={say('skillTitle', '🔧 Technical Apprenticeship:')}>
+          {say('skillHelp', 'Studying intricate clockwork escapements expands Tech Skill (🔧) and mental satisfaction (🧠).')}
+        </Explanation>
       )
     };
     case 'cash': return {
       icon: '💵',
       borderColor: (option.cashAmount || 0) < 0 ? '#ef4444' : '#22c55e',
-      shortTag: 'Cash',
+      shortTag: say('cashTag', 'Cash'),
       rewardText: formatSignedDollar(option.cashAmount || 0),
       helpText: (
-        <div>
-          <strong>💵 Immediate Cash Tip:</strong> Quick customer payout for swift mechanical adjustment and expedient service.
-        </div>
+        <Explanation title={say('cashTitle', '💵 Immediate Cash Tip:')}>
+          {say('cashHelp', 'Quick customer payout for swift mechanical adjustment and expedient service.')}
+        </Explanation>
       )
     };
   }
@@ -59,30 +67,32 @@ export function describeOption(option: AppraisalDilemmaOption, hasSpace: boolean
 const formatSignedDollar = (amount: number) => (amount < 0 ? `-$${Math.abs(amount)}` : `+$${amount}`);
 const formatMentalBonus = (option: AppraisalDilemmaOption) => (option.mentalAmount ? `, +${option.mentalAmount} 🧠` : '');
 
-function describeItem({ itemType }: AppraisalDilemmaOption, hasSpace: boolean): OptionDetails {
+function describeItem({ itemType }: AppraisalDilemmaOption, hasSpace: boolean, t: TFunction): OptionDetails {
+  const say = scopedTranslate(t, 'dilemmaOption');
   const isParts = itemType === 'spare_parts';
-  const look = { icon: isParts ? '⚙️' : '🏺', shortTag: isParts ? 'Parts' : 'Curio' };
+  const look = { icon: isParts ? '⚙️' : '🏺', shortTag: isParts ? say('partsTag', 'Parts') : say('curioTag', 'Curio') };
   if (hasSpace) {
     return {
       ...look,
       borderColor: '#a855f7',
-      rewardText: isParts ? '1x Spare Parts' : '1x Knick-Knack',
+      rewardText: isParts ? say('partsReward', '1x Spare Parts') : say('curioReward', '1x Knick-Knack'),
       helpText: (
-        <div>
-          <strong>{isParts ? '⚙️ Spare Parts' : '🏺 Knick-Knack'}:</strong> Keep this curio in your apartment to furnish your home or use for DIY repairs.
-        </div>
+        <Explanation title={isParts ? say('partsTitle', '⚙️ Spare Parts:') : say('curioTitle', '🏺 Knick-Knack:')}>
+          {say('itemHelp', 'Keep this curio in your apartment to furnish your home or use for DIY repairs.')}
+        </Explanation>
       )
     };
   }
+  const price = isParts ? 10 : 15;
   return {
     ...look,
     borderColor: '#f59e0b',
-    rewardText: isParts ? 'Auto-Pawn (+$10)' : 'Auto-Pawn (+$15)',
-    warning: '⚠️ Auto-pawn scrap cash',
+    rewardText: say('autoPawnReward', `Auto-Pawn (+$${price})`, { price }),
+    warning: say('autoPawnWarning', '⚠️ Auto-pawn scrap cash'),
     helpText: (
-      <div>
-        <strong>⚠️ Auto-Pawn:</strong> Apartment space is full! Item will be automatically pawned for immediate scrap cash.
-      </div>
+      <Explanation title={say('autoPawnTitle', '⚠️ Auto-Pawn:')}>
+        {say('autoPawnHelp', 'Apartment space is full! Item will be automatically pawned for immediate scrap cash.')}
+      </Explanation>
     )
   };
 }
@@ -112,7 +122,8 @@ type EffectId =
 interface Effect { id: EffectId; chip: string; palette: Palette; name: string; explanation: string }
 
 /** Every effect of the option, in the order the chips are shown. */
-function listEffects(option: AppraisalDilemmaOption): Effect[] {
+function listEffects(option: AppraisalDilemmaOption, t: TFunction): Effect[] {
+  const say = scopedTranslate(t, 'dilemmaEffect');
   const effects: Effect[] = [];
   const add = (id: EffectId, palette: Palette, chip: string, name: string, explanation: string) =>
     effects.push({ id, palette, chip, name, explanation });
@@ -122,23 +133,91 @@ function listEffects(option: AppraisalDilemmaOption): Effect[] {
     cashAmount = 0, cashCost, mentalAmount = 0, socialAmount = 0, physicalAmount = 0, durabilityAmount
   } = option;
 
-  if (maxPhysAmount) add('maxPhysical', PALETTE.orange, `+${maxPhysAmount} Max 💪`, `💪 Max Physical (+${maxPhysAmount})`, 'Raises cardiovascular endurance and max physical condition cap.');
-  if (maxMentalAmount) add('maxMental', PALETTE.purple, `+${maxMentalAmount} Max 🧠`, `🧠 Max Mental (+${maxMentalAmount})`, 'Expands cognitive capacity and long-term stress resilience.');
-  if (leadershipSkillAmount) add('leadership', PALETTE.cyan, `+${leadershipSkillAmount} 👔`, `👔 Leadership (+${leadershipSkillAmount})`, 'Advances managerial competency for supervisor and manager positions.');
-  if (techSkillAmount) add('tech', PALETTE.emerald, `+${techSkillAmount} 🔧`, `🔧 Tech Skill (+${techSkillAmount})`, 'Develops technical proficiency for specialist roles and DIY repairs.');
-  if (expAmount) add('experience', PALETTE.amber, `+${expAmount} 👌`, `👌 Experience (+${expAmount})`, 'Builds on-the-job mastery towards promotions.');
-  if (standingAmount) add('standing', PALETTE.yellow, `+${standingAmount} 🌟`, `🌟 Standing (+${standingAmount})`, 'Local reputation at this employer, improving raise chances and employability.');
-  if (depAmount) add('dependability', PALETTE.blue, `+${depAmount} 🤝`, `🤝 Dependability (+${depAmount})`, 'Proves reliability to qualify for raises and avoid demerits.');
-  if (cashAmount > 0) add('cashGain', PALETTE.green, `+$${cashAmount}`, `💵 Cash Bounty (+$${cashAmount})`, 'Immediate earnings from client efficiency and bonuses.');
-  if (cashAmount < 0) add('cashLoss', PALETTE.red, `-$${-cashAmount}`, `💸 Cash Loss (-$${-cashAmount})`, 'Extra coins or unexpected out-of-pocket expense.');
-  if (cashCost) add('cost', PALETTE.red, `-$${cashCost}`, `💸 Cost (-$${cashCost})`, 'Out-of-pocket investment for tools or materials.');
-  if (mentalAmount > 0) add('mentalGain', PALETTE.purple, `+${mentalAmount} 🧠`, `🧠 Morale (+${mentalAmount})`, 'Craftsmanship, ethics, and pride restore mental energy.');
-  if (mentalAmount < 0) add('mentalLoss', PALETTE.red, `${mentalAmount} 🧠`, `🧠 Mental Drain (${mentalAmount})`, 'Heavy workload and cognitive pressure deplete mental condition.');
-  if (socialAmount > 0) add('socialGain', PALETTE.indigo, `+${socialAmount} 👥`, `👥 Camaraderie (+${socialAmount})`, 'Standing up for colleagues and collaborative teamwork builds social connection.');
-  if (socialAmount < 0) add('socialLoss', PALETTE.red, `${socialAmount} 👥`, `👥 Social Friction (${socialAmount})`, 'Intense deadlines and pressure strain team relationships.');
-  if (physicalAmount > 0) add('physicalGain', PALETTE.orange, `+${physicalAmount} 💪`, `💪 Physical Stamina (+${physicalAmount})`, 'Active tasks and routine exertion build stamina.');
-  if (physicalAmount < 0) add('physicalLoss', PALETTE.red, `${physicalAmount} 💪`, `💪 Physical Strain (${physicalAmount})`, 'Strenuous labor reduces physical stamina.');
-  if (durabilityAmount) add('clothes', PALETTE.cyan, `${durabilityAmount} Wk Clothes 👔`, `👔 Clothing Wear (${durabilityAmount} wks)`, 'Durability wear on your equipped clothes.');
+  if (maxPhysAmount) {
+    add('maxPhysical', PALETTE.orange, say('maxPhysicalChip', `+${maxPhysAmount} Max 💪`, { amount: maxPhysAmount }),
+      say('maxPhysicalName', `💪 Max Physical (+${maxPhysAmount})`, { amount: maxPhysAmount }),
+      say('maxPhysicalHelp', 'Raises cardiovascular endurance and max physical condition cap.'));
+  }
+  if (maxMentalAmount) {
+    add('maxMental', PALETTE.purple, say('maxMentalChip', `+${maxMentalAmount} Max 🧠`, { amount: maxMentalAmount }),
+      say('maxMentalName', `🧠 Max Mental (+${maxMentalAmount})`, { amount: maxMentalAmount }),
+      say('maxMentalHelp', 'Expands cognitive capacity and long-term stress resilience.'));
+  }
+  if (leadershipSkillAmount) {
+    add('leadership', PALETTE.cyan, `+${leadershipSkillAmount} 👔`,
+      say('leadershipName', `👔 Leadership (+${leadershipSkillAmount})`, { amount: leadershipSkillAmount }),
+      say('leadershipHelp', 'Advances managerial competency for supervisor and manager positions.'));
+  }
+  if (techSkillAmount) {
+    add('tech', PALETTE.emerald, `+${techSkillAmount} 🔧`,
+      say('techName', `🔧 Tech Skill (+${techSkillAmount})`, { amount: techSkillAmount }),
+      say('techHelp', 'Develops technical proficiency for specialist roles and DIY repairs.'));
+  }
+  if (expAmount) {
+    add('experience', PALETTE.amber, `+${expAmount} 👌`,
+      say('experienceName', `👌 Experience (+${expAmount})`, { amount: expAmount }),
+      say('experienceHelp', 'Builds on-the-job mastery towards promotions.'));
+  }
+  if (standingAmount) {
+    add('standing', PALETTE.yellow, `+${standingAmount} 🌟`,
+      say('standingName', `🌟 Standing (+${standingAmount})`, { amount: standingAmount }),
+      say('standingHelp', 'Local reputation at this employer, improving raise chances and employability.'));
+  }
+  if (depAmount) {
+    add('dependability', PALETTE.blue, `+${depAmount} 🤝`,
+      say('dependabilityName', `🤝 Dependability (+${depAmount})`, { amount: depAmount }),
+      say('dependabilityHelp', 'Proves reliability to qualify for raises and avoid demerits.'));
+  }
+  if (cashAmount > 0) {
+    add('cashGain', PALETTE.green, `+$${cashAmount}`,
+      say('cashGainName', `💵 Cash Bounty (+$${cashAmount})`, { amount: cashAmount }),
+      say('cashGainHelp', 'Immediate earnings from client efficiency and bonuses.'));
+  }
+  if (cashAmount < 0) {
+    add('cashLoss', PALETTE.red, `-$${-cashAmount}`,
+      say('cashLossName', `💸 Cash Loss (-$${-cashAmount})`, { amount: -cashAmount }),
+      say('cashLossHelp', 'Extra coins or unexpected out-of-pocket expense.'));
+  }
+  if (cashCost) {
+    add('cost', PALETTE.red, `-$${cashCost}`,
+      say('costName', `💸 Cost (-$${cashCost})`, { amount: cashCost }),
+      say('costHelp', 'Out-of-pocket investment for tools or materials.'));
+  }
+  if (mentalAmount > 0) {
+    add('mentalGain', PALETTE.purple, `+${mentalAmount} 🧠`,
+      say('mentalGainName', `🧠 Morale (+${mentalAmount})`, { amount: mentalAmount }),
+      say('mentalGainHelp', 'Craftsmanship, ethics, and pride restore mental energy.'));
+  }
+  if (mentalAmount < 0) {
+    add('mentalLoss', PALETTE.red, `${mentalAmount} 🧠`,
+      say('mentalLossName', `🧠 Mental Drain (${mentalAmount})`, { amount: mentalAmount }),
+      say('mentalLossHelp', 'Heavy workload and cognitive pressure deplete mental condition.'));
+  }
+  if (socialAmount > 0) {
+    add('socialGain', PALETTE.indigo, `+${socialAmount} 👥`,
+      say('socialGainName', `👥 Camaraderie (+${socialAmount})`, { amount: socialAmount }),
+      say('socialGainHelp', 'Standing up for colleagues and collaborative teamwork builds social connection.'));
+  }
+  if (socialAmount < 0) {
+    add('socialLoss', PALETTE.red, `${socialAmount} 👥`,
+      say('socialLossName', `👥 Social Friction (${socialAmount})`, { amount: socialAmount }),
+      say('socialLossHelp', 'Intense deadlines and pressure strain team relationships.'));
+  }
+  if (physicalAmount > 0) {
+    add('physicalGain', PALETTE.orange, `+${physicalAmount} 💪`,
+      say('physicalGainName', `💪 Physical Stamina (+${physicalAmount})`, { amount: physicalAmount }),
+      say('physicalGainHelp', 'Active tasks and routine exertion build stamina.'));
+  }
+  if (physicalAmount < 0) {
+    add('physicalLoss', PALETTE.red, `${physicalAmount} 💪`,
+      say('physicalLossName', `💪 Physical Strain (${physicalAmount})`, { amount: physicalAmount }),
+      say('physicalLossHelp', 'Strenuous labor reduces physical stamina.'));
+  }
+  if (durabilityAmount) {
+    add('clothes', PALETTE.cyan, say('clothesChip', `${durabilityAmount} Wk Clothes 👔`, { amount: durabilityAmount }),
+      say('clothesName', `👔 Clothing Wear (${durabilityAmount} wks)`, { amount: durabilityAmount }),
+      say('clothesHelp', 'Durability wear on your equipped clothes.'));
+  }
   return effects;
 }
 
@@ -153,8 +232,9 @@ const ICON_PRIORITY: Array<[EffectId, string]> = [
   ['cashGain', '💵'], ['cashLoss', '💵'], ['mentalGain', '🧠'], ['socialGain', '👥']
 ];
 
-function describeEncounter(option: AppraisalDilemmaOption): OptionDetails {
-  const effects = listEffects(option);
+function describeEncounter(option: AppraisalDilemmaOption, t: TFunction): OptionDetails {
+  const say = scopedTranslate(t, 'dilemmaOption');
+  const effects = listEffects(option, t);
   const byId = new Map(effects.map(effect => [effect.id, effect]));
   const mainEffect = BORDER_PRIORITY.map(id => byId.get(id)).find(effect => effect !== undefined);
   const effectIcon = ICON_PRIORITY.find(([id]) => byId.has(id))?.[1] ?? '👌';
@@ -162,10 +242,10 @@ function describeEncounter(option: AppraisalDilemmaOption): OptionDetails {
   return {
     icon: option.icon || (option.burnoutRisk ? '⚠️' : effectIcon),
     borderColor: (option.burnoutRisk ? PALETTE.red : mainEffect?.palette ?? PALETTE.amber).main,
-    shortTag: option.title ? option.title.split(' ')[0] : 'Choice',
-    rewardText: effects.map(effect => effect.chip).join(', ') || 'Standard',
+    shortTag: option.title ? translateEngineText(t, option.title).split(' ')[0] : say('choiceTag', 'Choice'),
+    rewardText: effects.map(effect => effect.chip).join(', ') || say('noEffects', 'Standard'),
     outcome: effects.length > 0 ? <EffectChips effects={effects} /> : undefined,
-    warning: option.burnoutRisk ? '⚠️ High Burnout & Mistake Risk' : undefined,
+    warning: option.burnoutRisk ? say('burnoutWarning', '⚠️ High Burnout & Mistake Risk') : undefined,
     helpText: (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
         {effects.map(effect => (
@@ -175,7 +255,8 @@ function describeEncounter(option: AppraisalDilemmaOption): OptionDetails {
         ))}
         {option.burnoutRisk && (
           <div style={{ color: '#fca5a5', marginBottom: '4px' }}>
-            <strong>⚠️ Burnout Risk:</strong> Severe exhaustion increases the risk of mistakes during shifts.
+            <strong>{say('burnoutTitle', '⚠️ Burnout Risk:')}</strong>{' '}
+            {say('burnoutHelp', 'Severe exhaustion increases the risk of mistakes during shifts.')}
           </div>
         )}
       </div>
@@ -191,7 +272,7 @@ function EffectChips({ effects }: { effects: Effect[] }) {
     >
       {effects.map(({ id, chip, palette }, index) => (
         <Fragment key={id}>
-          <span
+          <bdi
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -206,7 +287,7 @@ function EffectChips({ effects }: { effects: Effect[] }) {
             }}
           >
             {chip}
-          </span>
+          </bdi>
           {index < effects.length - 1 && <span style={{ display: 'none' }}>, </span>}
         </Fragment>
       ))}

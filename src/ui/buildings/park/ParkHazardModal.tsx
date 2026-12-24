@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MiniGameOption, StatModification } from '../../../engine/gameState';
+import { translateEngineText } from '../../../locales/engineText';
 import { StatModifierPills } from '../../StatModifierPills';
 
 export interface ParkHazardModalProps {
@@ -150,7 +151,7 @@ export const ParkHazardModal: React.FC<ParkHazardModalProps> = ({
               fontWeight: 800
             }}
           >
-            {hazard.title}
+            {translateEngineText(t, hazard.title)}
           </h2>
           <p
             style={{
@@ -160,7 +161,7 @@ export const ParkHazardModal: React.FC<ParkHazardModalProps> = ({
               lineHeight: 1.45
             }}
           >
-            {hazard.description}
+            {translateEngineText(t, hazard.description)}
           </p>
         </div>
 

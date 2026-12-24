@@ -12,7 +12,7 @@ type JunkBinProps = PawnSectionProps & { isTight: boolean };
 function RummageResults({ batch, isTight, ...shop }: JunkBinProps & { batch: ItemDef[] }) {
   const { t } = useTranslation();
   const { player, onAction, rules, priceContext, compact } = shop;
-  const homeSpace = getHomeSpace(shop);
+  const homeSpace = getHomeSpace(shop, t);
   // Buttons wake up after a moment, so a double click on "Rummage" cannot buy anything
   const [isRummageArmed, setIsRummageArmed] = useState<boolean>(() => {
     return typeof process !== 'undefined' && process.env.NODE_ENV === 'test';
@@ -112,7 +112,10 @@ function RummageResults({ batch, isTight, ...shop }: JunkBinProps & { batch: Ite
                     {displayName}
                   </span>
                   <span style={{ fontSize: compact ? '0.70rem' : '0.74rem', color: '#9ca3af' }}>
-                    {isTrinket ? 'Pocket Trinket (+1 Mental, 0 space)' : isSpareParts ? 'Repair Component (2 space)' : isBroken ? 'Broken Appliance' : item.category}
+                    {isTrinket ? t('pawnShop.kindTrinket', { defaultValue: 'Pocket Trinket (+1 Mental, 0 space)' })
+                      : isSpareParts ? t('pawnShop.kindParts', { defaultValue: 'Repair Component (2 space)' })
+                        : isBroken ? t('pawnShop.kindBroken', { defaultValue: 'Broken Appliance' })
+                          : t(`itemCategory.${item.category}`, { defaultValue: item.category })}
                   </span>
                 </div>
               </div>

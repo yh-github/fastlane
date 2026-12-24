@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { ensurePlayerCurios, getCurioDef } from '../../../engine/curioCatalog';
 import { calcCurioScaledLifestyle } from '../../../engine/gameState';
 import { quoteKnickKnack } from '../../../engine/quotes';
+import { translateEngineText } from '../../../locales/engineText';
+import { scopedTranslate } from '../../scopedTranslate';
 import type { PawnSectionProps } from './pawnShopView';
 
 /** Sell curios for good, in bulk or picked one by one. */
@@ -26,6 +28,28 @@ export function CuriosCard({ player, onAction, campaign, priceContext, compact }
   const diff5 = afterSell5 - curLifestyle;
 
   if (knickKnacksCount === 0) return null;
+
+  const say = scopedTranslate(t, 'curiosCard');
+  const space = knickKnacksCount * 2;
+  const describeStock = () => {
+    const stock = { count: knickKnacksCount, shown: knickKnacksOnDisplay, hidden: uninspectedCount, space, price: knickKnackVal };
+    if (uninspectedCount > 0 && knickKnacksOnDisplay > 0) {
+      return say('stockMixed', `You own ${stock.count} curios (${stock.shown} on display, ${stock.hidden} uninspected) · ${space} space. Sell value: $${stock.price} each.`, stock);
+    }
+    return uninspectedCount > 0
+      ? say('stockHidden', `You have ${stock.hidden} uninspected curio(s) (${space} space). Sell value: $${stock.price} each.`, stock)
+      : say('stockShown', `You have ${stock.shown} on display (${space} space). Sell value: $${stock.price} each.`, stock);
+  };
+  /** What selling some of the curios brings and costs. */
+  const describeSale = (label: string, amount: number, lifestyleChange: number) => (
+    <span>
+      • <strong style={{ color: '#fef08a' }}>{label}</strong>{' '}
+      {say('saleGain', `+$${knickKnackVal * amount} | -${amount * 2} Space |`, { price: knickKnackVal * amount, space: amount * 2 })}{' '}
+      {lifestyleChange === 0
+        ? <span style={{ color: '#94a3b8' }}>{say('lifestyleSame', 'Lifestyle unchanged')}</span>
+        : <span style={{ color: '#f87171' }}>{say('lifestyleChange', `${lifestyleChange} Lifestyle`, { change: lifestyleChange })}</span>}
+    </span>
+  );
 
   return (
     <div
@@ -59,15 +83,11 @@ export function CuriosCard({ player, onAction, campaign, priceContext, compact }
                 color: '#facc15',
                 border: '1px solid #facc15'
               }}>
-                +{curLifestyle} Lifestyle · {knickKnacksCount * 2} Space
+                {say('badge', `+${curLifestyle} Lifestyle · ${space} Space`, { lifestyle: curLifestyle, space })}
               </span>
             </div>
             <div style={{ fontSize: compact ? '10px' : '11px', color: '#a8a29e', marginTop: '2px' }}>
-              {uninspectedCount > 0 && knickKnacksOnDisplay > 0
-                ? `You own ${knickKnacksCount} curios (${knickKnacksOnDisplay} on display, ${uninspectedCount} uninspected) · ${knickKnacksCount * 2} space. Sell value: $${knickKnackVal} each.`
-                : (uninspectedCount > 0
-                    ? `You have ${uninspectedCount} uninspected curio(s) (${uninspectedCount * 2} space). Sell value: $${knickKnackVal} each.`
-                    : `You have ${knickKnacksOnDisplay} on display (${knickKnacksOnDisplay * 2} space). Sell value: $${knickKnackVal} each.`)}
+              {describeStock()}
             </div>
           </div>
         </div>
@@ -91,7 +111,9 @@ export function CuriosCard({ player, onAction, campaign, priceContext, compact }
               gap: '4px'
             }}
           >
-            <span>{showCuriosPicker ? '✕ Hide Curios' : `🔍 Pick & Sell Individual (${curios.length})`}</span>
+            <span>{showCuriosPicker
+              ? say('hide', '✕ Hide Curios')
+              : say('pick', `🔍 Pick & Sell Individual (${curios.length})`, { amount: curios.length })}</span>
           </button>
         )}
       </div>
@@ -111,16 +133,12 @@ export function CuriosCard({ player, onAction, campaign, priceContext, compact }
           📊 {t('pawnShop.modifierImpactTitle', { defaultValue: 'Selling Impact Breakdown' })}:
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: compact ? '8px' : '12px', color: '#d6d3d1' }}>
+          {describeSale(say('sell1', 'Sell 1:'), 1, diff1)}
+          {knickKnacksCount >= 5 && describeSale(say('sell5', 'Sell 5:'), 5, diff5)}
           <span>
-            • <strong style={{ color: '#fef08a' }}>Sell 1:</strong> +${knickKnackVal} | -2 Space | {diff1 === 0 ? <span style={{ color: '#94a3b8' }}>Lifestyle unchanged</span> : <span style={{ color: '#f87171' }}>{diff1} Lifestyle</span>}
-          </span>
-          {knickKnacksCount >= 5 && (
-            <span>
-              • <strong style={{ color: '#fef08a' }}>Sell 5:</strong> +${knickKnackVal * 5} | -10 Space | {diff5 === 0 ? <span style={{ color: '#94a3b8' }}>Lifestyle unchanged</span> : <span style={{ color: '#f87171' }}>{diff5} Lifestyle</span>}
-            </span>
-          )}
-          <span>
-            • <strong style={{ color: '#fef08a' }}>Sell All:</strong> +${knickKnackVal * knickKnacksCount} | -{knickKnacksCount * 2} Space | <span style={{ color: '#f87171' }}>-{curLifestyle} Lifestyle (drops to 0)</span>
+            • <strong style={{ color: '#fef08a' }}>{say('sellAll', 'Sell All:')}</strong>{' '}
+            {say('saleGain', `+$${knickKnackVal * knickKnacksCount} | -${space} Space |`, { price: knickKnackVal * knickKnacksCount, space })}{' '}
+            <span style={{ color: '#f87171' }}>{say('lifestyleGone', `-${curLifestyle} Lifestyle (drops to 0)`, { lifestyle: curLifestyle })}</span>
           </span>
         </div>
       </div>
@@ -230,10 +248,10 @@ export function CuriosCard({ player, onAction, campaign, priceContext, compact }
                     <span style={{ fontSize: compact ? '1rem' : '1.2rem', flexShrink: 0 }}>{icon}</span>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: compact ? '10px' : '11px', color: '#fff', fontWeight: 'bold', lineHeight: 1.25, overflowWrap: 'break-word' }}>
-                        {c.name}
+                        {translateEngineText(t, c.name)}
                       </div>
                       <div style={{ fontSize: compact ? '8px' : '9px', color: '#94a3b8' }}>
-                        Week #{c.acquiredWeek || 1}
+                        {say('week', `Week #${c.acquiredWeek || 1}`, { week: c.acquiredWeek || 1 })}
                       </div>
                     </div>
                   </div>
@@ -253,7 +271,7 @@ export function CuriosCard({ player, onAction, campaign, priceContext, compact }
                       flexShrink: 0
                     }}
                   >
-                    Sell (+${knickKnackVal})
+                    {say('sellThis', `Sell (+$${knickKnackVal})`, { price: knickKnackVal })}
                   </button>
                 </div>
               );

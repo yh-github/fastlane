@@ -105,6 +105,7 @@ export function PawnShop({
 }
 
 export function DiscountAndPawnShop({ player, onAction, availableItems, economicIndex = 0, pawnShopItemsForSale = [], rules, campaign }: InteractionProps & { availableItems: ItemDef[], economicIndex?: number, pawnShopItemsForSale?: PawnedItem[], rules?: ViewRules, campaign?: CampaignBundle }) {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'store' | 'pawn'>('store');
 
   return (
@@ -115,14 +116,14 @@ export function DiscountAndPawnShop({ player, onAction, availableItems, economic
           onClick={() => setActiveTab('store')}
           style={{ flex: 1, padding: '10px', background: activeTab === 'store' ? '#4CAF50' : '#333', color: 'white', border: 'none', borderRadius: '4px' }}
         >
-          🛒 Retail Store
+          {t('pawnShop.retailTab', { defaultValue: '🛒 Retail Store' })}
         </button>
         <button 
           className={`tab-btn ${activeTab === 'pawn' ? 'active' : ''}`}
           onClick={() => setActiveTab('pawn')}
           style={{ flex: 1, padding: '10px', background: activeTab === 'pawn' ? '#4CAF50' : '#333', color: 'white', border: 'none', borderRadius: '4px' }}
         >
-          ⚖️ Pawn & Trade
+          {t('pawnShop.tradeTab', { defaultValue: '⚖️ Pawn & Trade' })}
         </button>
       </div>
 

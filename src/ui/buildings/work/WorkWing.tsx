@@ -1,4 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatWage } from './workShift';
 
 const WING_WIDTH = 124;
 /** Ignore clicks this long after opening, so the click that opened the building cannot start a shift. */
@@ -79,13 +81,14 @@ export const wingHeaderStyle: CSSProperties = {
 };
 
 export function WageHeading({ wage }: { wage: number }) {
+  const { t } = useTranslation();
   return (
     <>
       <span style={{ fontSize: '0.70rem', fontWeight: 'bold', color: 'var(--accent-cyan)' }}>
-        💼 Console
+        {t('shiftView.console', { defaultValue: '💼 Console' })}
       </span>
       <span style={{ fontSize: '0.68rem', color: '#a5f3fc', fontWeight: 'bold' }}>
-        ${wage}/hr
+        {formatWage(wage, undefined, t)}
       </span>
     </>
   );

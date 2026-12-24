@@ -2,13 +2,14 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { WorkMode } from '../../../engine/jobEngine';
 import { formatHours } from '../../../engine/statMath';
+import { scopedTranslate } from '../../scopedTranslate';
 import { SelectedModePanel } from './SelectedModePanel';
 import { useConsolePosition } from './useConsolePosition';
 import { useSelectedWorkMode } from './useSelectedWorkMode';
 import { useWorkDialogs } from './useWorkDialogs';
 import { WorkModeOption } from './WorkModeOption';
 import {
-  calcTakeHomePay, canWorkMode, describeDressCode, getModeBadges, getWorkModeMeta, summarizeShift,
+  calcTakeHomePay, canWorkMode, describeDressCode, formatWage, getModeBadges, getWorkModeMeta, summarizeShift,
   type WorkViewProps
 } from './workShift';
 
@@ -20,6 +21,7 @@ export interface WorkConsolePopupProps extends WorkViewProps {
 /** The movable work console: pick a way of working, see its outlook, and work the shift. */
 export function WorkConsolePopup({ selectedMode: controlledMode, onSelectMode, ...view }: WorkConsolePopupProps) {
   const { t } = useTranslation();
+  const say = scopedTranslate(t, 'shiftView');
   const { player, job, onAction, onClose, modalRef } = view;
   const summary = summarizeShift(view);
   const { modes } = summary;
@@ -82,7 +84,7 @@ export function WorkConsolePopup({ selectedMode: controlledMode, onSelectMode, .
                 {t(`job.${job.id}`, { defaultValue: job.title })}
               </span>
               <span style={{ fontSize: '0.66rem', color: '#94a3b8', whiteSpace: 'nowrap' }}>
-                Shift #{summary.actionCount}
+                {say('shiftNumber', `Shift #${summary.actionCount}`, { shift: summary.actionCount })}
               </span>
             </div>
           </div>
@@ -97,12 +99,12 @@ export function WorkConsolePopup({ selectedMode: controlledMode, onSelectMode, .
               borderRadius: '3px',
               border: '1px solid rgba(0, 229, 255, 0.3)'
             }}>
-              ${player.currentWage || job.baseWage}/hr
+              {formatWage(player.currentWage || job.baseWage, undefined, t)}
             </span>
             {onClose && (
               <button
                 data-testid="btn-close-work-wings"
-                aria-label="Close Work Console"
+                aria-label={say('closeConsole', 'Close Work Console')}
                 onClick={onClose}
                 data-no-drag
                 style={{
@@ -116,7 +118,7 @@ export function WorkConsolePopup({ selectedMode: controlledMode, onSelectMode, .
                   fontWeight: 'bold',
                   lineHeight: '1'
                 }}
-                title="Minimize Work Console"
+                title={say('minimizeConsole', 'Minimize Work Console')}
               >
                 <span data-testid="btn-close-work-console">✕</span>
               </button>
@@ -143,7 +145,7 @@ export function WorkConsolePopup({ selectedMode: controlledMode, onSelectMode, .
           mode={mode}
           badges={getModeBadges(view, mode, summary)}
           summary={summary}
-          dressCode={describeDressCode(player, job)}
+          dressCode={describeDressCode(player, job, t)}
         />
 
         <div style={{
@@ -185,7 +187,7 @@ export function WorkConsolePopup({ selectedMode: controlledMode, onSelectMode, .
           </button>
 
           <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', fontSize: '0.62rem', color: '#94a3b8' }}>
-            <span>⏳ {formatHours(summary.hoursToWork)}h Shift</span>
+            <span>{say('shiftHours', `⏳ ${formatHours(summary.hoursToWork)}h Shift`, { hours: formatHours(summary.hoursToWork) })}</span>
           </div>
         </div>
       </div>

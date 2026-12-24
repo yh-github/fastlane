@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { WorkShiftModifierBadge, WorkShiftOption, WorkShiftSummary } from '../../../engine/jobEngine';
-import { describeFatigueCost, describeMistakeCauses, type DressCode } from './workShift';
+import { scopedTranslate } from '../../scopedTranslate';
+import { describeFatigueCost, describeMistakeCauses, translateBadge, type DressCode } from './workShift';
 
 const TIER_COST_COLOR = { normal: '#fca5a5', grind: '#fbbf24', overtime: '#f87171' };
 const tierTagStyle: CSSProperties = { fontSize: '0.60rem', fontWeight: 'bold', padding: '0 4px', borderRadius: '3px' };
@@ -13,6 +15,8 @@ export function SelectedModePanel({ mode, badges, summary, dressCode }: {
   summary: WorkShiftSummary;
   dressCode: DressCode;
 }) {
+  const { t } = useTranslation();
+  const say = scopedTranslate(t, 'shiftView');
   const { tier, turnMistakes, locationMistakes } = summary;
   // toFixed drops floating point noise, which would otherwise round x.5% down.
   const mistakePercent = Math.round(Number(((mode.totalMistakeChance ?? 0) * 100).toFixed(6)));
@@ -37,15 +41,15 @@ export function SelectedModePanel({ mode, badges, summary, dressCode }: {
         <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
           {tier === 'grind' && (
             <span style={{ ...tierTagStyle, background: 'rgba(245, 158, 11, 0.25)', color: '#f59e0b', border: '1px solid #f59e0b' }}>
-              ⚡ GRIND
+              {say('grind', '⚡ GRIND')}
             </span>
           )}
           {tier === 'overtime' && (
             <span style={{ ...tierTagStyle, background: 'rgba(239, 68, 68, 0.25)', color: '#ef4444', border: '1px solid #ef4444' }}>
-              🔥 OVERTIME
+              {say('overtime', '🔥 OVERTIME')}
             </span>
           )}
-          <span style={{ color: TIER_COST_COLOR[tier], fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '3px' }}>
+          <span dir="ltr" style={{ color: TIER_COST_COLOR[tier], fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '3px' }}>
             {describeFatigueCost(mode)}
           </span>
         </div>
@@ -53,7 +57,7 @@ export function SelectedModePanel({ mode, badges, summary, dressCode }: {
         {mistakePercent > 0 && (
           <span
             data-testid="selected-mode-mistake-risk"
-            title={describeMistakeCauses(mode, String(mistakePercent))}
+            title={describeMistakeCauses(mode, String(mistakePercent), t)}
             style={{
               color: '#f87171',
               fontWeight: 'bold',
@@ -65,7 +69,7 @@ export function SelectedModePanel({ mode, badges, summary, dressCode }: {
               whiteSpace: 'nowrap'
             }}
           >
-            ⚠️ {mistakePercent}% Risk
+            {say('risk', `⚠️ ${mistakePercent}% Risk`, { percent: mistakePercent })}
           </span>
         )}
       </div>
@@ -90,7 +94,7 @@ export function SelectedModePanel({ mode, badges, summary, dressCode }: {
               lineHeight: '1.2'
             }}
           >
-            {badge.label}
+            {translateBadge(badge.label, t)}
           </span>
         ))}
       </div>
@@ -114,12 +118,12 @@ export function SelectedModePanel({ mode, badges, summary, dressCode }: {
               color: '#fca5a5',
               border: '1px solid #ef4444'
             }}>
-              ⚠️ {turnMistakes}/3 Mistakes
+              {say('mistakes', `⚠️ ${turnMistakes}/3 Mistakes`, { amount: turnMistakes })}
             </span>
           )}
           {locationMistakes > 0 && (
             <span style={{ ...recordStyle, background: 'rgba(245, 158, 11, 0.2)', color: '#fcd34d', border: '1px solid #f59e0b' }}>
-              ⚠️ {locationMistakes} Demerits
+              {say('demerits', `⚠️ ${locationMistakes} Demerits`, { amount: locationMistakes })}
             </span>
           )}
         </div>

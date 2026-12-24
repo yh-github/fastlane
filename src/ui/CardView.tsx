@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export interface CardViewProps {
   id?: string;
@@ -72,11 +73,13 @@ export const CardView = React.forwardRef<HTMLDivElement, CardViewProps>(({
   description,
   warning,
   outcome,
-  outcomeLabel = 'Modifiers',
-  selectLabel = 'Select',
-  confirmLabel = '✓ Accept'
+  outcomeLabel,
+  selectLabel,
+  confirmLabel
 }, ref) => {
+  const { t } = useTranslation();
   const [showHelp, setShowHelp] = useState(false);
+  const helpLabel = helpTitle || t('card.explain', { title, defaultValue: `Explain ${title}` });
 
   const defaultGlow = isSelected
     ? `0 0 16px ${borderColor}88, 0 4px 12px rgba(0, 0, 0, 0.5)`
@@ -171,8 +174,8 @@ export const CardView = React.forwardRef<HTMLDivElement, CardViewProps>(({
                 e.stopPropagation();
                 setShowHelp(prev => !prev);
               }}
-              title={helpTitle || `Explain ${title}`}
-              aria-label={helpTitle || `Explain ${title}`}
+              title={helpLabel}
+              aria-label={helpLabel}
               style={{
                 background: showHelp ? 'rgba(234, 179, 8, 0.35)' : 'rgba(255, 255, 255, 0.08)',
                 border: `1px solid ${showHelp ? '#facc15' : 'rgba(255, 255, 255, 0.25)'}`,
@@ -209,7 +212,7 @@ export const CardView = React.forwardRef<HTMLDivElement, CardViewProps>(({
         border: '1px solid rgba(255, 255, 255, 0.1)',
         fontSize: compact ? '1.5rem' : '2.4rem'
       }}>
-        <span role="img" aria-label="card icon">{icon}</span>
+        <span role="img" aria-label={t('card.icon', { defaultValue: 'card icon' })}>{icon}</span>
       </div>
 
       {/* CARD TITLE */}
@@ -316,7 +319,9 @@ export const CardView = React.forwardRef<HTMLDivElement, CardViewProps>(({
             whiteSpace: 'nowrap'
           }}
         >
-          {isSelected ? confirmLabel : selectLabel}
+          {isSelected
+            ? confirmLabel ?? t('card.accept', { defaultValue: '✓ Accept' })
+            : selectLabel ?? t('card.select', { defaultValue: 'Select' })}
         </button>
       </div>
 
@@ -363,7 +368,7 @@ export const CardView = React.forwardRef<HTMLDivElement, CardViewProps>(({
                   e.stopPropagation();
                   setShowHelp(false);
                 }}
-                aria-label="Close help"
+                aria-label={t('card.closeHelp', { defaultValue: 'Close help' })}
                 style={{
                   background: 'none',
                   border: 'none',
@@ -406,7 +411,7 @@ export const CardView = React.forwardRef<HTMLDivElement, CardViewProps>(({
               marginTop: '6px'
             }}
           >
-            Close
+            {t('common.close', { defaultValue: 'Close' })}
           </button>
         </div>
       )}

@@ -5,6 +5,8 @@ import type { GameRules, PlayerState } from '../../engine/gameState';
 import { formatHours, roundToResolution } from '../../engine/statMath';
 import { isAdvancedStatRules } from '../../engine/rules';
 import { getParkEncounterOdds, getParkWorkoutBaseline } from '../../engine/actions/parkActions';
+import { translateEngineText } from '../../locales/engineText';
+import { scopedTranslate } from '../scopedTranslate';
 
 interface ParkPanelProps {
   building: BuildingDef;
@@ -17,12 +19,14 @@ interface ParkPanelProps {
 
 export function ParkPanel({ building, player, campaign, rules, onAction, onOpenHelp }: ParkPanelProps) {
   const { t } = useTranslation();
+  const say = scopedTranslate(t, 'parkPanel');
 
   const allowPartialPark = Boolean(rules?.allowPartialHours || rules?.proportionalDivisibleActions);
   const actualHours = allowPartialPark ? Math.min(3, player.hoursRemaining) : 3;
   const ratio = actualHours / 3;
   const isPartial = allowPartialPark && actualHours < 3;
-  const hoursLabel = `⏳ -${formatHours(actualHours > 0 ? actualHours : 3)}h`;
+  const hours = formatHours(actualHours > 0 ? actualHours : 3);
+  const hoursLabel = say('hours', `⏳ -${hours}h`, { hours });
   const isRelaxDisabled = player.hoursRemaining <= 0 || (!allowPartialPark && player.hoursRemaining < 3);
   const curPhys = player.physicalCondition ?? 50;
   const curMental = player.mentalCondition ?? 50;
@@ -70,7 +74,9 @@ export function ParkPanel({ building, player, campaign, rules, onAction, onOpenH
       actualHours > 0 ? actualHours : 3,
       3
     );
-    const maxPart = baseline.maxPhysGain > 0 ? `+${baseline.maxPhysGain} Max 💪 • ` : '';
+    const maxPart = baseline.maxPhysGain > 0
+      ? `${say('maxPhysical', `+${baseline.maxPhysGain} Max 💪`, { amount: baseline.maxPhysGain })} • `
+      : '';
     const mentalPart = baseline.mentalDelta > 0
       ? ` • +${baseline.mentalDelta} 🧠`
       : (baseline.mentalDelta < 0 ? ` • ${baseline.mentalDelta} 🧠` : '');
@@ -91,13 +97,29 @@ export function ParkPanel({ building, player, campaign, rules, onAction, onOpenH
     }
   }
 
+  /** "⏳ -3h • +3 💪 • 🎴 1 Event Card" */
+  const summarize = (stats: string) => {
+    const cost = `${hoursLabel} • ${stats}`;
+    if (!isEncounterPark) return say('summary', cost, { cost });
+    const share = isPartial ? ` (${Math.round(ratio * 100)}%)` : '';
+    return say('summaryWithCard', `${cost} • 🎴 1 Event Card${share}`, { cost, share });
+  };
+  const relaxSummary = summarize(relaxStatSummary);
+  const workoutSummary = summarize(workoutStatSummary);
+  const outfit = parkOdds.outfitTier === 'business'
+    ? say('businessSuit', 'Business Suit')
+    : say('dressClothes', 'Dress Clothes');
+  const muggingPercent = Math.round(parkOdds.outfitMuggingChance * 100);
+  const strainPercent = Math.round(workoutStrainChance * 100);
+  const muggingRisk = say('muggingRisk', `🦹 +${muggingPercent}% Mugging Risk (${outfit})`, { percent: muggingPercent, outfit });
+
   return (
     <div className="interaction-panel park-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px' }}>
       <div style={{ fontSize: '14px', fontWeight: 'bold', borderBottom: '1px solid var(--border-color, #ccc)', paddingBottom: '6px' }}>
         🌳 {t(`building.${building.id}`, { defaultValue: building.name })}
       </div>
       <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted, #666)' }}>
-        {building.description || 'A pleasant green space to relax outdoors, condition your fitness, and meet the community.'}
+        {translateEngineText(t, building.description || 'A pleasant green space to relax outdoors, condition your fitness, and meet the community.')}
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
         <div style={{ position: 'relative' }}>
@@ -106,21 +128,17 @@ export function ParkPanel({ building, player, campaign, rules, onAction, onOpenH
             className="game-button btn-secondary"
             disabled={isRelaxDisabled}
             onClick={() => onAction({ type: 'relax_park' })}
-            title={isEncounterPark
-              ? t('park.relaxEncounterDesc', `Spend peaceful time relaxing outdoors (${hoursLabel} • ${relaxStatSummary} • 🎴 1 Event Card)`)
-              : t('park.relaxDesc', `Spend peaceful time relaxing outdoors (${hoursLabel} • ${relaxStatSummary})`)}
+            title={say('relaxTooltip', `Spend peaceful time relaxing outdoors (${relaxSummary})`, { summary: relaxSummary })}
             style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', padding: '12px 8px' }}
           >
             <span style={{ fontSize: '20px' }}>🌳</span>
             <strong>{t('park.relax', 'Relax in Park')}</strong>
             <span style={{ fontSize: '11px', opacity: 0.85 }}>
-              {isEncounterPark
-                ? `${hoursLabel} • ${relaxStatSummary} • 🎴 1 Event Card${isPartial ? ` (${Math.round(ratio * 100)}%)` : ''}`
-                : `${hoursLabel} • ${relaxStatSummary}`}
+              {relaxSummary}
             </span>
             {isEncounterPark && parkOdds.outfitMuggingChance > 0 && (
               <span style={{ fontSize: '11px', color: '#f87171', fontWeight: 'bold' }}>
-                🦹 +{Math.round(parkOdds.outfitMuggingChance * 100)}% Mugging Risk ({parkOdds.outfitTier === 'business' ? 'Business Suit' : 'Dress Clothes'})
+                {muggingRisk}
               </span>
             )}
           </button>
@@ -133,7 +151,7 @@ export function ParkPanel({ building, player, campaign, rules, onAction, onOpenH
                 e.stopPropagation();
                 onOpenHelp('relax');
               }}
-              title="View expected outcomes and card probabilities"
+              title={say('relaxHelp', 'View expected outcomes and card probabilities')}
               style={{
                 position: 'absolute',
                 top: '6px',
@@ -163,37 +181,35 @@ export function ParkPanel({ building, player, campaign, rules, onAction, onOpenH
             disabled={isWorkoutDisabled}
             onClick={() => onAction({ type: 'workout_park' })}
             title={isWorkoutExhausted
-              ? 'Too physically exhausted to work out (Requires ≥15 💪)'
-              : isEncounterPark
-                ? t('park.workoutEncounterDesc', `Fitness & cardiovascular conditioning (${hoursLabel} • ${workoutStatSummary} • 🎴 1 Event Card)`)
-                : t('park.workoutDesc', `Fitness workout (${hoursLabel} • ${workoutStatSummary})`)}
+              ? say('exhaustedTooltip', 'Too physically exhausted to work out (Requires ≥15 💪)')
+              : say('workoutTooltip', `Fitness & cardiovascular conditioning (${workoutSummary})`, { summary: workoutSummary })}
             style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', padding: '12px 8px' }}
           >
             <span style={{ fontSize: '20px' }}>🏃</span>
             <strong>{t('park.workout', 'Workout in Park')}</strong>
             <span style={{ fontSize: '11px', opacity: 0.85 }}>
-              {isEncounterPark
-                ? `${hoursLabel} • ${workoutStatSummary} • 🎴 1 Event Card${isPartial ? ` (${Math.round(ratio * 100)}%)` : ''}`
-                : `${hoursLabel} • ${workoutStatSummary}`}
+              {workoutSummary}
             </span>
             {workoutsThisTurn > 0 && (
               <span style={{ fontSize: '11px', color: '#f59e0b', fontWeight: 'bold' }}>
-                ⚠️ Overtraining #{workoutsThisTurn + 1} (+{workoutsThisTurn} 💪/🧠 strain)
+                {say('overtraining', `⚠️ Overtraining #${workoutsThisTurn + 1} (+${workoutsThisTurn} 💪/🧠 strain)`, {
+                  session: workoutsThisTurn + 1, strain: workoutsThisTurn
+                })}
               </span>
             )}
             {isEncounterPark && parkOdds.outfitMuggingChance > 0 && (
               <span style={{ fontSize: '11px', color: '#f87171', fontWeight: 'bold' }}>
-                🦹 +{Math.round(parkOdds.outfitMuggingChance * 100)}% Mugging Risk ({parkOdds.outfitTier === 'business' ? 'Business Suit' : 'Dress Clothes'})
+                {muggingRisk}
               </span>
             )}
             {isWorkoutExhausted && (
               <span style={{ fontSize: '11px', color: '#f87171', fontWeight: 'bold' }}>
-                🚫 Needs ≥15 💪 Physical
+                {say('exhausted', '🚫 Needs ≥15 💪 Physical')}
               </span>
             )}
             {workoutStrainChance > 0 && (
               <span style={{ fontSize: '11px', color: '#f87171', fontWeight: 'bold' }}>
-                🩹 {Math.round(workoutStrainChance * 100)}% Strain Risk (-2 💪, no card)
+                {say('strainRisk', `🩹 ${strainPercent}% Strain Risk (-2 💪, no card)`, { percent: strainPercent })}
               </span>
             )}
           </button>
@@ -206,7 +222,7 @@ export function ParkPanel({ building, player, campaign, rules, onAction, onOpenH
                 e.stopPropagation();
                 onOpenHelp('workout');
               }}
-              title="View training pool, odds, and expected modifiers"
+              title={say('workoutHelp', 'View training pool, odds, and expected modifiers')}
               style={{
                 position: 'absolute',
                 top: '6px',

@@ -128,8 +128,8 @@ export function WorkCardHelpModal({ mode, job, player, onClose, campaign, summar
           "{guide.fluff}"
         </div>
 
-        <GuideSection title="⚙️ What Affects This Action (Inputs & Mechanics)" color="#38bdf8" entries={guide.inputs} />
-        <GuideSection title="📈 Outputs & Career Impacts" color="#34d399" entries={guide.outputs} />
+        <GuideSection title={t('workGuide.inputsTitle', { defaultValue: '⚙️ What Affects This Action (Inputs & Mechanics)' })} color="#38bdf8" entries={guide.inputs} />
+        <GuideSection title={t('workGuide.outputsTitle', { defaultValue: '📈 Outputs & Career Impacts' })} color="#34d399" entries={guide.outputs} />
         <ShiftTierGuide job={job} />
 
         <div style={{
@@ -139,9 +139,9 @@ export function WorkCardHelpModal({ mode, job, player, onClose, campaign, summar
           padding: '10px 12px'
         }}>
           <h4 style={{ margin: '0 0 6px', fontSize: '0.85rem', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            💡 Tactical Strategy Tips
+            {t('workGuide.tipsTitle', { defaultValue: '💡 Tactical Strategy Tips' })}
           </h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.78rem', color: '#e2e8f0', display: 'flex', flexDirection: 'column', gap: '4px', lineHeight: '1.35' }}>
+          <ul style={{ margin: 0, paddingInlineStart: '18px', fontSize: '0.78rem', color: '#e2e8f0', display: 'flex', flexDirection: 'column', gap: '4px', lineHeight: '1.35' }}>
             {guide.tips.map(tip => <li key={tip}>{tip}</li>)}
           </ul>
         </div>
@@ -153,7 +153,7 @@ export function WorkCardHelpModal({ mode, job, player, onClose, campaign, summar
           paddingTop: '8px',
           fontStyle: 'italic'
         }}>
-          <strong>Design Rationale:</strong> {guide.rationale}
+          <strong>{t('workGuide.rationaleTitle', { defaultValue: 'Design Rationale:' })}</strong> {guide.rationale}
         </div>
 
         <button

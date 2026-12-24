@@ -15,6 +15,7 @@ import {
   getExecutiveMistakeExpMargin,
   getExecutiveMistakeRate
 } from '../../../engine/jobTags';
+import { scopedTranslate } from '../../scopedTranslate';
 
 export interface GuideEntry { icon: string; title: string; desc: string }
 
@@ -70,289 +71,305 @@ const percent = (rate: number, digits = 1) => `${(rate * 100).toFixed(digits)}%`
 const compact = <T,>(entries: Array<T | false>): T[] => entries.filter((entry): entry is T => entry !== false);
 
 function guideToWorking(context: GuideContext): WorkModeGuide {
+  const say = scopedTranslate(context.t, 'workGuide.work');
   const job = describeJob(context);
   const { physical, mental, executive } = job;
-  const physicalRisk = `Physical mistake risk triggers below ${physical.threshold} Physical condition (${percent(physical.rate)} per point below ${physical.threshold}).`;
-  const mentalRate = `${percent(mental.rate)} per point below ${mental.threshold}`;
+  const physicalRisk = { threshold: physical.threshold, rate: percent(physical.rate) };
+  const mentalRisk = { threshold: mental.threshold, rate: percent(mental.rate) };
   return {
     title: context.t('action.workModal.workWork', { defaultValue: 'Work Work (Standard Shift)' }),
     icon: '💼',
-    badge: 'CORE SHIFT',
+    badge: say('badge', 'CORE SHIFT'),
     themeColor: '#10b981',
     glowColor: 'rgba(16, 185, 129, 0.4)',
-    fluff: 'Put your head down and grind through the queue. Reliable output earns steady respect and raises. The backbone of every business is the honest shift performed without shortcuts.',
-    rationale: 'Represents focused, routine labor where personal reliability directly translates into career advancement and dependable income.',
+    fluff: say('fluff', 'Put your head down and grind through the queue. Reliable output earns steady respect and raises. The backbone of every business is the honest shift performed without shortcuts.'),
+    rationale: say('rationale', 'Represents focused, routine labor where personal reliability directly translates into career advancement and dependable income.'),
     inputs: compact([
       {
         icon: '⏳',
-        title: 'Shift Duration',
-        desc: 'Consumes 6 hours per standard session (or remaining hours). Partial shifts prorate pay and fatigue proportionally.'
+        title: say('durationTitle', 'Shift Duration'),
+        desc: say('durationText', 'Consumes 6 hours per standard session (or remaining hours). Partial shifts prorate pay and fatigue proportionally.')
       },
       {
         icon: '💪',
-        title: 'Physical Threshold',
-        desc: `${job.isHeavyPhysical ? 'Heavy Physical' : 'Normal'} job: ${physicalRisk}`
+        title: say('physicalTitle', 'Physical Threshold'),
+        desc: job.isHeavyPhysical
+          ? say('physicalHeavy', `Heavy Physical job: Physical mistake risk triggers below ${physicalRisk.threshold} Physical condition (${physicalRisk.rate} per point below ${physicalRisk.threshold}).`, physicalRisk)
+          : say('physicalNormal', `Normal job: Physical mistake risk triggers below ${physicalRisk.threshold} Physical condition (${physicalRisk.rate} per point below ${physicalRisk.threshold}).`, physicalRisk)
       },
       {
         icon: '🧠',
-        title: 'Mental Threshold',
+        title: say('mentalTitle', 'Mental Threshold'),
         desc: job.isExecutive
-          ? `Executive Management: Mental mistake risk triggers below elevated threshold of ${mental.threshold} Mental condition (${mentalRate}).`
-          : `Mental mistake risk triggers below ${mental.threshold} Mental condition (${mentalRate}). If both conditions are low, mistake probabilities compound.`
+          ? say('mentalExecutive', `Executive Management: Mental mistake risk triggers below elevated threshold of ${mentalRisk.threshold} Mental condition (${mentalRisk.rate} per point below ${mentalRisk.threshold}).`, mentalRisk)
+          : say('mentalNormal', `Mental mistake risk triggers below ${mentalRisk.threshold} Mental condition (${mentalRisk.rate} per point below ${mentalRisk.threshold}). If both conditions are low, mistake probabilities compound.`, mentalRisk)
       },
       job.isFrontline && {
         icon: '🏷️',
-        title: 'Frontline Service Tag',
-        desc: 'Working customer-facing shifts 1–3 builds +1 Social. Shifts 4–7 are neutral. Overtime (Shift 8+) drains -1 Social due to burnout.'
+        title: say('frontlineTitle', 'Frontline Service Tag'),
+        desc: say('frontlineText', 'Working customer-facing shifts 1–3 builds +1 Social. Shifts 4–7 are neutral. Overtime (Shift 8+) drains -1 Social due to burnout.')
       },
       job.isTechnical && {
         icon: '🔧',
-        title: 'Technical Tag',
-        desc: 'Builds Technical Skill (+0.10 per Exp earned) to fulfill technical prerequisites for promotions.'
+        title: say('technicalTitle', 'Technical Tag'),
+        desc: say('technicalText', 'Builds Technical Skill (+0.10 per Exp earned) to fulfill technical prerequisites for promotions.')
       },
       job.isManagement && {
         icon: '👔',
-        title: 'Leadership Tag',
+        title: say('leadershipTitle', 'Leadership Tag'),
         desc: job.isExecutive
-          ? `Awards +0.50 Leadership per Exp earned. Executive oversight brings high mental accountability: +1 weekly Dep decay, and mental mistakes trigger below ${mental.threshold} Mental.`
-          : 'Awards +0.25 Leadership per Exp earned.'
+          ? say('leadershipExecutive', `Awards +0.50 Leadership per Exp earned. Executive oversight brings high mental accountability: +1 weekly Dep decay, and mental mistakes trigger below ${mental.threshold} Mental.`, { threshold: mental.threshold })
+          : say('leadershipMiddle', 'Awards +0.25 Leadership per Exp earned.')
       },
       job.isExecutive && {
         icon: '💼',
-        title: 'Executive Experience Buffer',
-        desc: `Requires a buffer of +${executive.margin} Experience above the role requirement (${job.requiredExperience} Exp). Falling below this safety buffer incurs a base executive blunder risk of ${percent(executive.rate)} per missing Experience point.`
+        title: say('executiveTitle', 'Executive Experience Buffer'),
+        desc: say('executiveText', `Requires a buffer of +${executive.margin} Experience above the role requirement (${job.requiredExperience} Exp). Falling below this safety buffer incurs a base executive blunder risk of ${percent(executive.rate)} per missing Experience point.`, {
+          margin: executive.margin, required: job.requiredExperience, rate: percent(executive.rate)
+        })
       }
     ]),
     outputs: [
       {
         icon: '💵',
-        title: 'Full Wages',
-        desc: `Earns 100% of your hourly wage ($${job.wage}/hr) for all hours worked.`
+        title: say('wagesTitle', 'Full Wages'),
+        desc: say('wagesText', `Earns 100% of your hourly wage ($${job.wage}/hr) for all hours worked.`, { wage: job.wage })
       },
       {
         icon: '🤝',
-        title: 'Dependability (+1.0)',
-        desc: 'Builds vital Dependability needed to qualify for promotions, raises, and job security.'
+        title: say('dependabilityTitle', 'Dependability (+1.0)'),
+        desc: say('dependabilityText', 'Builds vital Dependability needed to qualify for promotions, raises, and job security.')
       },
       {
         icon: '👌',
-        title: 'Experience',
-        desc: job.isHeavyPhysical ? 'Builds +0.5 Experience (halved on manual labor roles).' : 'Builds +1.0 Experience toward career advancement.'
+        title: say('experienceTitle', 'Experience'),
+        desc: job.isHeavyPhysical
+          ? say('experienceHeavy', 'Builds +0.5 Experience (halved on manual labor roles).')
+          : say('experienceNormal', 'Builds +1.0 Experience toward career advancement.')
       },
       {
         icon: '⚠️',
-        title: 'Mistake Demerits',
-        desc: 'Mistakes reduce your max condition by -1, add a location demerit, and risk immediate termination on 3 mistakes in one turn.'
+        title: say('mistakesTitle', 'Mistake Demerits'),
+        desc: say('mistakesText', 'Mistakes reduce your max condition by -1, add a location demerit, and risk immediate termination on 3 mistakes in one turn.')
       }
     ],
     tips: [
-      'Best used early in the turn when your energy is high (> 20 Physical & Mental) to bank steady wages safely.',
-      'Prioritize this mode when you need Dependability to meet the requirements for an upcoming raise or promotion.',
-      'Watch out when entering Grind (Shift 4+) or Overtime (Shift 8+) as fatigue penalties increase significantly.'
+      say('tipEarly', 'Best used early in the turn when your energy is high (> 20 Physical & Mental) to bank steady wages safely.'),
+      say('tipDependability', 'Prioritize this mode when you need Dependability to meet the requirements for an upcoming raise or promotion.'),
+      say('tipOvertime', 'Watch out when entering Grind (Shift 4+) or Overtime (Shift 8+) as fatigue penalties increase significantly.')
     ]
   };
 }
 
 function guideToLookingBusy(context: GuideContext): WorkModeGuide {
+  const say = scopedTranslate(context.t, 'workGuide.busy');
   const job = describeJob(context);
   return {
     title: context.t('action.workModal.lookBusy', { defaultValue: 'Look Busy (Coasting & Rest)' }),
     icon: '👀',
-    badge: 'ENERGY CONSERVATION',
+    badge: say('badge', 'ENERGY CONSERVATION'),
     themeColor: '#f59e0b',
     glowColor: 'rgba(245, 158, 11, 0.4)',
-    fluff: 'Shuffle papers, keep spreadsheets open, and master the art of looking swamped while resting your legs. In large workplaces, looking productive is half the battle.',
-    rationale: 'Real-world pacing. Sometimes survival requires doing the bare minimum to stay afloat and conserve energy for what matters.',
+    fluff: say('fluff', 'Shuffle papers, keep spreadsheets open, and master the art of looking swamped while resting your legs. In large workplaces, looking productive is half the battle.'),
+    rationale: say('rationale', 'Real-world pacing. Sometimes survival requires doing the bare minimum to stay afloat and conserve energy for what matters.'),
     inputs: compact([
       {
         icon: '💪',
-        title: 'Reduced Fatigue',
-        desc: 'Drains only 50% of the normal physical cost, letting you rest your body while staying on the clock.'
+        title: say('fatigueTitle', 'Reduced Fatigue'),
+        desc: say('fatigueText', 'Drains only 50% of the normal physical cost, letting you rest your body while staying on the clock.')
       },
       {
         icon: '🧠',
-        title: 'Half Mental Drain',
-        desc: 'Reduces mental fatigue drain by half, significantly lowering the risk of cognitive mistakes.'
+        title: say('mentalTitle', 'Half Mental Drain'),
+        desc: say('mentalText', 'Reduces mental fatigue drain by half, significantly lowering the risk of cognitive mistakes.')
       },
       job.isMiddleManagement && {
         icon: '🚫',
-        title: 'Middle Management Restriction',
-        desc: 'Disabled! Supervisors are closely scrutinized and cannot afford to coast visibly.'
+        title: say('managementTitle', 'Middle Management Restriction'),
+        desc: say('managementText', 'Disabled! Supervisors are closely scrutinized and cannot afford to coast visibly.')
       },
       job.isHeavyPhysical && {
         icon: '⚠️',
-        title: 'Heavy Physical Penalty',
-        desc: 'Harder to fake manual labor on the floor; incurs an immediate -1.0 Dependability penalty.'
+        title: say('heavyTitle', 'Heavy Physical Penalty'),
+        desc: say('heavyText', 'Harder to fake manual labor on the floor; incurs an immediate -1.0 Dependability penalty.')
       }
     ]),
     outputs: compact([
       job.isFrontline && {
         icon: '👥',
-        title: 'Frontline Service Penalty (-1 Social)',
-        desc: 'Coasting and ignoring customers in customer-facing roles damages your reputation (-1 Social standing).'
+        title: say('frontlineTitle', 'Frontline Service Penalty (-1 Social)'),
+        desc: say('frontlineText', 'Coasting and ignoring customers in customer-facing roles damages your reputation (-1 Social standing).')
       },
       {
         icon: '💵',
-        title: 'Full Wages',
-        desc: `You still collect your full hourly wage ($${job.wage}/hr) for coasting through the shift.`
+        title: say('wagesTitle', 'Full Wages'),
+        desc: say('wagesText', `You still collect your full hourly wage ($${job.wage}/hr) for coasting through the shift.`, { wage: job.wage })
       },
       {
         icon: '🤝',
-        title: 'No Dependability Growth',
-        desc: 'Awards +0 Dependability (or -1.0 on heavy physical jobs). Your supervisor notices you are coasting.'
+        title: say('dependabilityTitle', 'No Dependability Growth'),
+        desc: say('dependabilityText', 'Awards +0 Dependability (or -1.0 on heavy physical jobs). Your supervisor notices you are coasting.')
       },
       {
         icon: '👌',
-        title: 'No Experience Gain',
-        desc: 'Awards +0 Experience. You cannot sharpen your skills while doing the bare minimum.'
+        title: say('experienceTitle', 'No Experience Gain'),
+        desc: say('experienceText', 'Awards +0 Experience. You cannot sharpen your skills while doing the bare minimum.')
       }
     ]),
     tips: compact([
-      job.isFrontline && 'Warning: Looking busy on Frontline Service jobs costs -1 Social standing because customers notice your absence!',
-      `Ideal when your Physical condition drops below ${job.physical.threshold} and you need cash without risking devastating mistakes.`,
-      'Great when your Dependability is already safely above your job requirements and you need to conserve stamina for studying or chores.',
-      'Avoid this mode if you are actively working towards an upcoming promotion that requires Dependability gains.'
+      job.isFrontline && say('tipFrontline', 'Warning: Looking busy on Frontline Service jobs costs -1 Social standing because customers notice your absence!'),
+      say('tipPhysical', `Ideal when your Physical condition drops below ${job.physical.threshold} and you need cash without risking devastating mistakes.`, { threshold: job.physical.threshold }),
+      say('tipStamina', 'Great when your Dependability is already safely above your job requirements and you need to conserve stamina for studying or chores.'),
+      say('tipPromotion', 'Avoid this mode if you are actively working towards an upcoming promotion that requires Dependability gains.')
     ])
   };
 }
 
 function guideToFaceTime(context: GuideContext): WorkModeGuide {
+  const say = scopedTranslate(context.t, 'workGuide.faceTime');
   const job = describeJob(context);
   return {
     title: context.t('action.workModal.faceTime', { defaultValue: 'Face Time (Politics & Networking)' }),
     icon: '🤝',
-    badge: 'CORPORATE POLITICS',
+    badge: say('badge', 'CORPORATE POLITICS'),
     themeColor: '#0ea5e9',
     glowColor: 'rgba(14, 165, 233, 0.4)',
-    fluff: "Linger by the water cooler, chat up supervisors, and build alliances that open corporate doors. Success isn't just about what you know—it's about who you know.",
-    rationale: 'Corporate ladder climbing where relationship-building and office politics substitute for raw technical output.',
+    fluff: say('fluff', "Linger by the water cooler, chat up supervisors, and build alliances that open corporate doors. Success isn't just about what you know—it's about who you know."),
+    rationale: say('rationale', 'Corporate ladder climbing where relationship-building and office politics substitute for raw technical output.'),
     inputs: compact([
       {
         icon: '👥',
-        title: 'Social Standing',
-        desc: 'Higher current Social standing increases your probability of successfully impressing colleagues and winning alliances.'
+        title: say('socialTitle', 'Social Standing'),
+        desc: say('socialText', 'Higher current Social standing increases your probability of successfully impressing colleagues and winning alliances.')
       },
       job.isHeavyPhysical && {
         icon: '🚫',
-        title: 'Manual Labor Restriction',
-        desc: 'Disabled! There are no water coolers or political lounges on the assembly line or construction floor.'
+        title: say('heavyTitle', 'Manual Labor Restriction'),
+        desc: say('heavyText', 'Disabled! There are no water coolers or political lounges on the assembly line or construction floor.')
       },
       job.isManagement && {
         icon: '👔',
-        title: 'Executive Affinity',
-        desc: 'Guarantees +0.15 Leadership growth on every successful Face Time session.'
+        title: say('managementTitle', 'Executive Affinity'),
+        desc: say('managementText', 'Guarantees +0.15 Leadership growth on every successful Face Time session.')
       }
     ]),
     outputs: [
       {
         icon: '💵',
-        title: 'Unpaid Shift ($0 Pay)',
-        desc: 'Earns $0 wages. You are investing shift hours into political capital rather than billable output.'
+        title: say('unpaidTitle', 'Unpaid Shift ($0 Pay)'),
+        desc: say('unpaidText', 'Earns $0 wages. You are investing shift hours into political capital rather than billable output.')
       },
       {
         icon: '🧹',
-        title: 'Clear 1 Workplace Demerit',
-        desc: 'Clears 1 recorded mistake incident from your employment file at this workplace.'
+        title: say('demeritTitle', 'Clear 1 Workplace Demerit'),
+        desc: say('demeritText', 'Clears 1 recorded mistake incident from your employment file at this workplace.')
       },
       {
         icon: '🤝',
-        title: 'High Dependability Boost',
-        desc: 'Builds +1.0 to +2.5 Dependability through visible presence and active loyalty displays.'
+        title: say('dependabilityTitle', 'High Dependability Boost'),
+        desc: say('dependabilityText', 'Builds +1.0 to +2.5 Dependability through visible presence and active loyalty displays.')
       },
       {
         icon: '👥',
-        title: 'Social Skill Roll',
-        desc: 'Rolls for +1 permanent Social stat growth to elevate your standing in the city.'
+        title: say('rollTitle', 'Social Skill Roll'),
+        desc: say('rollText', 'Rolls for +1 permanent Social stat growth to elevate your standing in the city.')
       }
     ],
     tips: [
-      'Use when your bank balance is healthy and you want to fast-track promotions into high-paying management tiers.',
-      'Great way to raise Social standing to unlock luxury housing or bypass strict interview requirements.',
-      'Remember that it pays $0! Always ensure you have enough savings to cover upcoming rent and food.'
+      say('tipPromotion', 'Use when your bank balance is healthy and you want to fast-track promotions into high-paying management tiers.'),
+      say('tipSocial', 'Great way to raise Social standing to unlock luxury housing or bypass strict interview requirements.'),
+      say('tipSavings', 'Remember that it pays $0! Always ensure you have enough savings to cover upcoming rent and food.')
     ]
   };
 }
 
 function guideToInitiative(context: GuideContext): WorkModeGuide {
+  const say = scopedTranslate(context.t, 'workGuide.initiative');
   const job = describeJob(context);
   const { social, executive } = job;
-  const experience = context.player.experience;
-  const neededExperience = job.requiredExperience + 10;
-  const isExperienced = (experience ?? 0) >= neededExperience;
+  const current = context.player.experience;
+  const needed = job.requiredExperience + 10;
+  const socialRisk = { threshold: social.threshold, rate: percent(social.rate, 2) };
+  const basePay = Math.floor(job.wage * 0.4);
   return {
     title: context.t('action.workModal.showInitiative', { defaultValue: 'Show Initiative (Dynamic Initiative Deck & Problem Solving)' }),
     icon: '🌟',
-    badge: 'INITIATIVE DECK',
+    badge: say('badge', 'INITIATIVE DECK'),
     themeColor: '#f59e0b',
     glowColor: 'rgba(245, 158, 11, 0.4)',
-    fluff: "Step up, take charge of unresolved problems, and demonstrate initiative. Draw strategic initiative cards tailored to your job tier and workplace. It's demanding and earns lower base wages, but awards powerful tailored bonuses and career standing.",
-    rationale: 'Agency-driven initiative mini-game: draw cards (choose 1) scaled to job requirements. Build leadership, gain technical proficiency, pocket cash bounties, protect ethics to restore Mental health, or tackle high-stakes strategic crunch.',
+    fluff: say('fluff', "Step up, take charge of unresolved problems, and demonstrate initiative. Draw strategic initiative cards tailored to your job tier and workplace. It's demanding and earns lower base wages, but awards powerful tailored bonuses and career standing."),
+    rationale: say('rationale', 'Agency-driven initiative mini-game: draw cards (choose 1) scaled to job requirements. Build leadership, gain technical proficiency, pocket cash bounties, protect ethics to restore Mental health, or tackle high-stakes strategic crunch.'),
     inputs: compact([
-      isExperienced
+      (current ?? 0) >= needed
         ? {
           icon: '👌',
-          title: `Role Mastery Satisfied (${experience}/${neededExperience} Exp)`,
-          desc: `You have ${experience} Experience (exceeds ${neededExperience}), qualifying you to step up and lead.`
+          title: say('masteryMetTitle', `Role Mastery Satisfied (${current}/${needed} Exp)`, { current, needed }),
+          desc: say('masteryMetText', `You have ${current} Experience (exceeds ${needed}), qualifying you to step up and lead.`, { current, needed })
         }
         : {
           icon: '❌',
-          title: 'Role Mastery Required (+10 Exp above job req)',
-          desc: `You need at least ${neededExperience} Experience (+10 above job requirement) before you can show initiative.`
+          title: say('masteryNeededTitle', 'Role Mastery Required (+10 Exp above job req)'),
+          desc: say('masteryNeededText', `You need at least ${needed} Experience (+10 above job requirement) before you can show initiative.`, { needed })
         },
       {
         icon: '💪',
-        title: 'High Physical & Mental Strain',
-        desc: 'Costs 1.5x standard Physical fatigue and +2.0 extra Mental strain as you take on extra responsibilities.'
+        title: say('strainTitle', 'High Physical & Mental Strain'),
+        desc: say('strainText', 'Costs 1.5x standard Physical fatigue and +2.0 extra Mental strain as you take on extra responsibilities.')
       },
       {
         icon: '👥',
-        title: 'Social Mistake Vulnerability',
+        title: say('socialTitle', 'Social Mistake Vulnerability'),
         desc: job.isFrontline
-          ? `Frontline Service: Social mistake threshold is ${social.threshold} (elevated frontline standard). When below ${social.threshold} Social, mistake risk increases by ${percent(social.rate, 2)} per missing point.`
-          : `Standard Job: Social mistake threshold is ${social.threshold}. Low Social (below ${social.threshold}) risks awkward friction and workplace incidents (${percent(social.rate, 2)}/pt).`
+          ? say('socialFrontline', `Frontline Service: Social mistake threshold is ${socialRisk.threshold} (elevated frontline standard). When below ${socialRisk.threshold} Social, mistake risk increases by ${socialRisk.rate} per missing point.`, socialRisk)
+          : say('socialNormal', `Standard Job: Social mistake threshold is ${socialRisk.threshold}. Low Social (below ${socialRisk.threshold}) risks awkward friction and workplace incidents (${socialRisk.rate}/pt).`, socialRisk)
       },
       job.isExecutive && {
         icon: '💼',
-        title: 'Executive Experience Buffer',
-        desc: `Executive oversight requires a buffer of +${executive.margin} Experience above the job requirement (${job.requiredExperience} Exp). Each point below this buffer adds ${percent(executive.rate)} base blunder risk.`
+        title: say('executiveTitle', 'Executive Experience Buffer'),
+        desc: say('executiveText', `Executive oversight requires a buffer of +${executive.margin} Experience above the job requirement (${job.requiredExperience} Exp). Each point below this buffer adds ${percent(executive.rate)} base blunder risk.`, {
+          margin: executive.margin, required: job.requiredExperience, rate: percent(executive.rate)
+        })
       }
     ]),
     outputs: [
       {
         icon: '🃏',
-        title: 'Dynamic Initiative Cards (Choose 1)',
-        desc: 'Draws 2 cards (Tier 1 & 2 jobs) or 3 cards (Executive Manager jobs). Archetypes include: Leadership (👔), Technical / DIY (🔧), Role Mastery / Exp (📈), Cash Bounties (💵, near merit cap), Ethics & Integrity (🧠, +Mental recovery), and high-stakes Strategic Crunch (⚠️).'
+        title: say('cardsTitle', 'Dynamic Initiative Cards (Choose 1)'),
+        desc: say('cardsText', 'Draws 2 cards (Tier 1 & 2 jobs) or 3 cards (Executive Manager jobs). Archetypes include: Leadership (👔), Technical / DIY (🔧), Role Mastery / Exp (📈), Cash Bounties (💵, near merit cap), Ethics & Integrity (🧠, +Mental recovery), and high-stakes Strategic Crunch (⚠️).')
       },
       {
         icon: '🌟',
-        title: job.isExecutive ? 'Workplace Standing (+2 Merits, +10% Employability)' : 'Workplace Standing (+1 Merit, +5% Employability)',
-        desc: 'Builds Workplace Merits at this employer: adds +5% employability per merit on all jobs here, discounts adjacent job requirements by -2 Dep & -2 Exp per merit, and expands firing buffer.'
+        title: job.isExecutive
+          ? say('standingExecutiveTitle', 'Workplace Standing (+2 Merits, +10% Employability)')
+          : say('standingTitle', 'Workplace Standing (+1 Merit, +5% Employability)'),
+        desc: say('standingText', 'Builds Workplace Merits at this employer: adds +5% employability per merit on all jobs here, discounts adjacent job requirements by -2 Dep & -2 Exp per merit, and expands firing buffer.')
       },
-      describeInitiativeDependability(job),
+      describeInitiativeDependability(job, context.t),
       {
         icon: '💵',
-        title: 'Base Pay (40% Wages)',
-        desc: `Earns 40% of standard hourly wage ($${Math.floor(job.wage * 0.4)}/hr) in addition to any card cash rewards. You are investing time into solving problems rather than routine queue work.`
+        title: say('payTitle', 'Base Pay (40% Wages)'),
+        desc: say('payText', `Earns 40% of standard hourly wage ($${basePay}/hr) in addition to any card cash rewards. You are investing time into solving problems rather than routine queue work.`, { wage: basePay })
       }
     ],
     tips: [
-      'Use Show Initiative to erase damaging mistake incidents before your employer disciplines or fires you.',
-      'Low on Mental condition? Look for Ethics & Aesthetics cards (🧘) to restore Mental condition (+Mental).',
-      'Executive positions draw 3 cards with high stakes: Strategic Crunch cards offer massive payouts but cost Mental/Social/Cash and expose you to burnout mistakes.',
-      'Workplaces with technical jobs offer Technical cards (🔧), letting you build tech skills even in non-technical roles.'
+      say('tipIncidents', 'Use Show Initiative to erase damaging mistake incidents before your employer disciplines or fires you.'),
+      say('tipMental', 'Low on Mental condition? Look for Ethics & Aesthetics cards (🧘) to restore Mental condition (+Mental).'),
+      say('tipExecutive', 'Executive positions draw 3 cards with high stakes: Strategic Crunch cards offer massive payouts but cost Mental/Social/Cash and expose you to burnout mistakes.'),
+      say('tipTechnical', 'Workplaces with technical jobs offer Technical cards (🔧), letting you build tech skills even in non-technical roles.')
     ]
   };
 }
 
-function describeInitiativeDependability(job: { isExecutive: boolean; isMiddleManagement: boolean }): GuideEntry {
-  const [gain, means] = job.isExecutive
-    ? ['2.0', 'executive ownership and problem solving']
-    : job.isMiddleManagement
-      ? ['1.5', 'demonstrated leadership']
-      : ['1.0', 'demonstrated reliability'];
+function describeInitiativeDependability(job: { isExecutive: boolean; isMiddleManagement: boolean }, t: TFunction): GuideEntry {
+  const say = scopedTranslate(t, 'workGuide.initiative');
+  const gain = job.isExecutive ? '2.0' : job.isMiddleManagement ? '1.5' : '1.0';
   return {
     icon: '🤝',
-    title: `Dependability (+${gain})`,
-    desc: `Steadily builds +${gain} Dependability through ${means}.`
+    title: say('dependabilityTitle', `Dependability (+${gain})`, { gain }),
+    desc: job.isExecutive
+      ? say('dependabilityExecutive', `Steadily builds +${gain} Dependability through executive ownership and problem solving.`, { gain })
+      : job.isMiddleManagement
+        ? say('dependabilityMiddle', `Steadily builds +${gain} Dependability through demonstrated leadership.`, { gain })
+        : say('dependabilityNormal', `Steadily builds +${gain} Dependability through demonstrated reliability.`, { gain })
   };
 }

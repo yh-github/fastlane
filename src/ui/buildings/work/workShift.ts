@@ -13,6 +13,8 @@ import {
 import { resolveWornClothes } from '../../../engine/clothes';
 import { processRentDebt } from '../../../engine/economyEngine';
 import { hasJobTag } from '../../../engine/jobTags';
+import { translateEngineText } from '../../../locales/engineText';
+import { scopedTranslate } from '../../scopedTranslate';
 
 const DEFAULT_SHIFT_HOURS = 6;
 
@@ -133,6 +135,12 @@ export function calcTakeHomePay(player: PlayerState, wage: number): number {
   return takeHomePay;
 }
 
+/** "$12/hr", with the length of the shift when `hours` is given. */
+export function formatWage(wage: number, hours: string | undefined, t: TFunction): string {
+  const text = t('shiftView.wage', { wage, defaultValue: `$${wage}/hr` });
+  return hours === undefined ? text : `${text} ${t('shiftView.shiftLength', { hours, defaultValue: `(⏳${hours}h)` })}`;
+}
+
 export interface LockedReason { title: string; reason: string }
 
 export function explainLockedMode(mode: WorkShiftOption, job: JobDef, player: PlayerState, t: TFunction): LockedReason {
@@ -163,24 +171,33 @@ export function describeFatigueCost(mode: WorkShiftOption): string {
 }
 
 /** The causes of a possible mistake, or the total when none stands out. */
-export function describeMistakeCauses(mode: WorkShiftOption, totalPercent: string): string {
+export function describeMistakeCauses(mode: WorkShiftOption, totalPercent: string, t: TFunction): string {
+  const say = scopedTranslate(t, 'shiftView');
   const causes = (mode.modifierBreakdown?.mistakeBreakdown ?? [])
     .filter(cause => cause.isTriggered)
-    .map(cause => `${cause.label}: ${(cause.chance * 100).toFixed(1)}%`);
-  return causes.join(' | ') || `Mistake Risk: ${totalPercent}%`;
+    .map(cause => `${translateEngineText(t, cause.label)}: ${(cause.chance * 100).toFixed(1)}%`);
+  return causes.join(' | ') || say('mistakeRisk', `Mistake Risk: ${totalPercent}%`, { percent: totalPercent });
+}
+
+/** Badges are mostly signs and numbers, so only their few words are translated, one by one. */
+export function translateBadge(label: string, t: TFunction): string {
+  const text = label.replace(/[A-Za-z]+/g, word => t(`shiftBadgeWord.${word.toLowerCase()}`, { defaultValue: word }));
+  return t('shiftView.badge', { text, defaultValue: text });
 }
 
 // ── Dress code ──────────────────────────────────────────────────────────────
 
 const DRESS_RANK: Record<string, number> = { casual: 1, dress: 2, business: 3 };
-const DRESS_NAMES: Record<string, string> = { dress: 'Dress', business: 'Business' };
 
 export interface DressCode { isMet: boolean; label: string }
 
-export function describeDressCode(player: PlayerState, job: JobDef): DressCode {
+export function describeDressCode(player: PlayerState, job: JobDef, t: TFunction): DressCode {
+  const say = scopedTranslate(t, 'shiftView');
   const required = job.requirements?.uniform || 'casual';
   const worn = resolveWornClothes(player.inventory) ?? 'none';
   const isMet = (DRESS_RANK[worn] ?? 0) >= (DRESS_RANK[required] ?? 0);
-  const name = DRESS_NAMES[required] ?? 'Casual';
-  return { isMet, label: isMet ? `👔 ${name}` : `⚠️ Attire (${name})` };
+  const style = required === 'business' ? say('dressBusiness', 'Business')
+    : required === 'dress' ? say('dressDress', 'Dress')
+      : say('dressCasual', 'Casual');
+  return { isMet, label: isMet ? `👔 ${style}` : say('wrongAttire', `⚠️ Attire (${style})`, { style }) };
 }

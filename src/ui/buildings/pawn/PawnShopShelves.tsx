@@ -10,7 +10,7 @@ import { formatItemName, getHomeSpace, getShelfItemName, getShelfItemSpace, getS
 export function WeeklyStock({ items, isTight, ...shop }: PawnSectionProps & { items: ItemDef[]; isTight: boolean }) {
   const { t } = useTranslation();
   const { player, onAction, rules, priceContext, compact } = shop;
-  const homeSpace = getHomeSpace(shop);
+  const homeSpace = getHomeSpace(shop, t);
   const purchasedItemKeys = player.turnFlags?.purchasedPawnStockKeys || [];
 
   return (
@@ -57,7 +57,7 @@ export function WeeklyStock({ items, isTight, ...shop }: PawnSectionProps & { it
 export function ForfeitedStock({ items, ...shop }: PawnSectionProps & { items: PawnedItem[] }) {
   const { t } = useTranslation();
   const { player, onAction, campaign, rules, priceContext, compact } = shop;
-  const homeSpace = getHomeSpace(shop);
+  const homeSpace = getHomeSpace(shop, t);
 
   return (
     <div style={{ marginTop: compact ? '10px' : '16px' }}>

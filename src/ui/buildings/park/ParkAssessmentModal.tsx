@@ -15,6 +15,8 @@ import {
 } from '../../../engine/actions/parkActions';
 import { formatHours } from '../../../engine/math/formatters';
 import { roundToResolution } from '../../../engine/statMath';
+import { translateEngineText } from '../../../locales/engineText';
+import { scopedTranslate } from '../../scopedTranslate';
 import { StatModifierPills } from '../../StatModifierPills';
 
 export interface ParkAssessmentModalProps {
@@ -124,6 +126,19 @@ export const ParkAssessmentModal: React.FC<ParkAssessmentModalProps> = ({
   const maxMentalRange = calcRange('maxMentalAmount');
   const socialRange = calcRange('socialAmount');
   const cashRange = calcRange('cashAmount');
+
+  const say = scopedTranslate(t, 'parkGuide');
+  const formatSigned = (value: number) => (value > 0 ? `+${value}` : `${value}`);
+  const sharePercent = Math.round(ratio * 100);
+  const goodPercent = Math.round(parkOdds.goodChance * 100);
+  const badPercent = Math.round(parkOdds.totalBadChance * 100);
+  const hazardPercent = Math.round(parkOdds.hazardChance * 100);
+  const muggingPercent = Math.round(parkOdds.outfitMuggingChance * 100);
+  const totalMuggingPercent = (parkOdds.totalMuggingChance * 100).toFixed(1);
+  const outfit = parkOdds.outfitTier === 'business'
+    ? say('businessSuit', 'Business Suit')
+    : say('dressClothes', 'Dress Clothes');
+  const { maxPhysGain, physCost, mentalDelta } = workoutBaseline;
 
   const modalTitle = mode === 'relax'
     ? t('park.helpRelaxTitle', { defaultValue: '🌳 Park Relax — Encounter & Outcome Assessment' })
@@ -288,10 +303,10 @@ export const ParkAssessmentModal: React.FC<ParkAssessmentModalProps> = ({
                     return (
                       <>
                         <span style={{ fontSize: '13px', color: displayedGain > 0 ? '#4ade80' : '#94a3b8', fontWeight: 'bold' }}>
-                          +{displayedGain} 💪 Physical
+                          {say('physicalChange', `+${displayedGain} 💪 Physical`, { change: `+${displayedGain}` })}
                         </span>
                         <span style={{ fontSize: '13px', color: displayedGain > 0 ? '#a855f7' : '#94a3b8', fontWeight: 'bold' }}>
-                          +{displayedGain} 🧠 Mental
+                          {say('mentalChange', `+${displayedGain} 🧠 Mental`, { change: `+${displayedGain}` })}
                         </span>
                         {relaxesThisTurn === 0 ? (
                           <span style={{ fontSize: '11px', color: '#4ade80' }}>
@@ -306,16 +321,16 @@ export const ParkAssessmentModal: React.FC<ParkAssessmentModalProps> = ({
                     );
                   })() : (
                     <>
-                      {workoutBaseline.maxPhysGain > 0 && (
+                      {maxPhysGain > 0 && (
                         <span style={{ fontSize: '13px', color: '#fdba74', fontWeight: 'bold' }}>
-                          +{workoutBaseline.maxPhysGain} Max 💪
+                          {say('maxPhysicalGain', `+${maxPhysGain} Max 💪`, { amount: maxPhysGain })}
                         </span>
                       )}
                       <span style={{ fontSize: '13px', color: '#f87171', fontWeight: 'bold' }}>
-                        -{workoutBaseline.physCost} 💪 Physical
+                        {say('physicalChange', `-${physCost} 💪 Physical`, { change: `-${physCost}` })}
                       </span>
-                      <span style={{ fontSize: '13px', color: workoutBaseline.mentalDelta >= 0 ? '#a855f7' : '#ef4444', fontWeight: 'bold' }}>
-                        {workoutBaseline.mentalDelta >= 0 ? `+${workoutBaseline.mentalDelta}` : workoutBaseline.mentalDelta} 🧠 Mental
+                      <span style={{ fontSize: '13px', color: mentalDelta >= 0 ? '#a855f7' : '#ef4444', fontWeight: 'bold' }}>
+                        {say('mentalChange', `${mentalDelta >= 0 ? '+' : ''}${mentalDelta} 🧠 Mental`, { change: `${mentalDelta >= 0 ? '+' : ''}${mentalDelta}` })}
                       </span>
                       {workoutsThisTurn === 0 ? (
                         <span style={{ fontSize: '11px', color: '#4ade80' }}>
@@ -342,21 +357,32 @@ export const ParkAssessmentModal: React.FC<ParkAssessmentModalProps> = ({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: '13px', color: '#94a3b8' }}>{t('park.timeCostLabel', { defaultValue: 'Activity Time Required:' })}</span>
-                  <span style={{ fontWeight: 'bold', color: '#facc15' }}>⏳ {formatHours(actualHours)}h / {costHours}h</span>
+                  <span style={{ fontWeight: 'bold', color: '#facc15' }}>{say('hours', `⏳ ${formatHours(actualHours)}h / ${costHours}h`, { actual: formatHours(actualHours), full: costHours })}</span>
                 </div>
                 {isPartial && (
                   <div style={{ marginTop: '8px', fontSize: '12px', color: '#38bdf8', background: 'rgba(56, 189, 248, 0.1)', padding: '6px 10px', borderRadius: '4px' }}>
-                    ℹ️ <strong>Proportional Divisible Scaling:</strong> Because only {formatHours(actualHours)}h are remaining, all card outcomes are scaled to {Math.round(ratio * 100)}% of full strength!
+                    ℹ️ <strong>{say('scalingTitle', 'Proportional Divisible Scaling:')}</strong>{' '}
+                    {say('scaling', `Because only ${formatHours(actualHours)}h are remaining, all card outcomes are scaled to ${sharePercent}% of full strength!`, {
+                      hours: formatHours(actualHours), percent: sharePercent
+                    })}
                   </div>
                 )}
                 {isOvertraining && (
                   <div style={{ marginTop: '8px', fontSize: '12px', color: '#fca5a5', background: 'rgba(239, 68, 68, 0.15)', padding: '6px 10px', borderRadius: '4px' }}>
-                    ⚠️ <strong>Overtraining Notice:</strong> Repeat workouts this turn increase Physical and Mental costs by +1 per session (currently -{workoutBaseline.physCost} 💪, {workoutBaseline.mentalDelta} 🧠; resets next turn), though you{workoutBaseline.maxPhysGain > 0 ? ` still gain +${workoutBaseline.maxPhysGain} Max 💪 baseline and` : ''} still draw an Event Card ({Math.round(parkOdds.goodChance * 100)}% Workout Focus / {Math.round(parkOdds.totalBadChance * 100)}% Risk).
+                    ⚠️ <strong>{say('overtrainingTitle', 'Overtraining Notice:')}</strong>{' '}
+                    {maxPhysGain > 0
+                      ? say('overtrainingWithGain', `Repeat workouts this turn increase Physical and Mental costs by +1 per session (currently -${physCost} 💪, ${mentalDelta} 🧠; resets next turn), though you still gain +${maxPhysGain} Max 💪 baseline and still draw an Event Card (${goodPercent}% Workout Focus / ${badPercent}% Risk).`, {
+                        physical: physCost, mental: mentalDelta, gain: maxPhysGain, good: goodPercent, bad: badPercent
+                      })
+                      : say('overtraining', `Repeat workouts this turn increase Physical and Mental costs by +1 per session (currently -${physCost} 💪, ${mentalDelta} 🧠; resets next turn), though you still draw an Event Card (${goodPercent}% Workout Focus / ${badPercent}% Risk).`, {
+                        physical: physCost, mental: mentalDelta, good: goodPercent, bad: badPercent
+                      })}
                   </div>
                 )}
                 {mode === 'workout' && phys < 15 && (
                   <div style={{ marginTop: '8px', fontSize: '12px', color: '#fca5a5', background: 'rgba(239, 68, 68, 0.15)', padding: '6px 10px', borderRadius: '4px' }}>
-                    🚫 <strong>Too Exhausted:</strong> Physical Condition must be at least 15 💪 to start a workout.
+                    🚫 <strong>{say('exhaustedTitle', 'Too Exhausted:')}</strong>{' '}
+                    {say('exhausted', 'Physical Condition must be at least 15 💪 to start a workout.')}
                   </div>
                 )}
               </div>
@@ -364,19 +390,19 @@ export const ParkAssessmentModal: React.FC<ParkAssessmentModalProps> = ({
               {/* Odds Grid */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
                 <div style={{ background: 'rgba(34, 197, 94, 0.1)', border: '1px solid rgba(34, 197, 94, 0.3)', borderRadius: '8px', padding: '10px', textAlign: 'center' }}>
-                  <div style={{ fontSize: '11px', color: '#86efac', textTransform: 'uppercase' }}>🌟 Encounter Odds</div>
+                  <div style={{ fontSize: '11px', color: '#86efac', textTransform: 'uppercase' }}>{say('encounterOdds', '🌟 Encounter Odds')}</div>
                   <div style={{ fontSize: '22px', fontWeight: 'bold', color: '#4ade80' }}>
                     {Math.round(parkOdds.goodChance * 100)}%
                   </div>
-                  <div style={{ fontSize: '11px', color: '#cbd5e1' }}>1 Card (Pick 1 of 3)</div>
+                  <div style={{ fontSize: '11px', color: '#cbd5e1' }}>{say('encounterNote', '1 Card (Pick 1 of 3)')}</div>
                 </div>
 
                 <div style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '8px', padding: '10px', textAlign: 'center' }}>
-                  <div style={{ fontSize: '11px', color: '#fca5a5', textTransform: 'uppercase' }}>⚠️ Hazard Risk</div>
+                  <div style={{ fontSize: '11px', color: '#fca5a5', textTransform: 'uppercase' }}>{say('hazardRisk', '⚠️ Hazard Risk')}</div>
                   <div style={{ fontSize: '22px', fontWeight: 'bold', color: '#f87171' }}>
                     {Math.round(parkOdds.hazardChance * 100)}%
                   </div>
-                  <div style={{ fontSize: '11px', color: '#cbd5e1' }}>1 Mishap Card</div>
+                  <div style={{ fontSize: '11px', color: '#cbd5e1' }}>{say('hazardNote', '1 Mishap Card')}</div>
                 </div>
 
                 {parkOdds.outfitMuggingChance > 0 && (
@@ -384,24 +410,24 @@ export const ParkAssessmentModal: React.FC<ParkAssessmentModalProps> = ({
                     data-testid="park-outfit-mugging-odds"
                     style={{ background: 'rgba(220, 38, 38, 0.15)', border: '1px solid rgba(248, 113, 113, 0.5)', borderRadius: '8px', padding: '10px', textAlign: 'center' }}
                   >
-                    <div style={{ fontSize: '11px', color: '#fca5a5', textTransform: 'uppercase' }}>🦹 Outfit Mugging Risk</div>
+                    <div style={{ fontSize: '11px', color: '#fca5a5', textTransform: 'uppercase' }}>{say('muggingTitle', '🦹 Outfit Mugging Risk')}</div>
                     <div style={{ fontSize: '22px', fontWeight: 'bold', color: '#f87171' }}>
                       +{Math.round(parkOdds.outfitMuggingChance * 100)}%
                     </div>
                     <div style={{ fontSize: '11px', color: '#cbd5e1' }}>
-                      {parkOdds.outfitTier === 'business' ? 'Business Suit' : 'Dress Clothes'} (~{(parkOdds.totalMuggingChance * 100).toFixed(1)}% total incl. pickpocket)
+                      {say('muggingNote', `${outfit} (~${totalMuggingPercent}% total incl. pickpocket)`, { outfit, percent: totalMuggingPercent })}
                     </div>
                   </div>
                 )}
 
                 {mode === 'workout' && (
                   <div style={{ background: mistakeChance > 0 ? 'rgba(245, 158, 11, 0.15)' : 'rgba(255, 255, 255, 0.05)', border: mistakeChance > 0 ? '1px solid #f59e0b' : '1px solid rgba(255, 255, 255, 0.1)', borderRadius: '8px', padding: '10px', textAlign: 'center' }}>
-                    <div style={{ fontSize: '11px', color: mistakeChance > 0 ? '#fde047' : '#94a3b8', textTransform: 'uppercase' }}>🩹 Strain Risk</div>
+                    <div style={{ fontSize: '11px', color: mistakeChance > 0 ? '#fde047' : '#94a3b8', textTransform: 'uppercase' }}>{say('strainRisk', '🩹 Strain Risk')}</div>
                     <div style={{ fontSize: '22px', fontWeight: 'bold', color: mistakeChance > 0 ? '#f59e0b' : '#38bdf8' }}>
                       {Math.round(mistakeChance * 100)}%
                     </div>
                     <div style={{ fontSize: '11px', color: '#cbd5e1' }}>
-                      {mistakeChance > 0 ? 'Low condition risk' : 'Condition nominal'}
+                      {mistakeChance > 0 ? say('strainLow', 'Low condition risk') : say('strainNone', 'Condition nominal')}
                     </div>
                   </div>
                 )}
@@ -415,32 +441,36 @@ export const ParkAssessmentModal: React.FC<ParkAssessmentModalProps> = ({
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                   {maxPhysRange.max > 0 && (
                     <span style={{ fontSize: '12px', background: 'rgba(249, 115, 22, 0.15)', border: '1px solid #f97316', padding: '4px 8px', borderRadius: '4px', color: '#fdba74' }}>
-                      💪 Max Physical: +{maxPhysRange.min} to +{maxPhysRange.max}
+                      {say('maxPhysicalRange', `💪 Max Physical: +${maxPhysRange.min} to +${maxPhysRange.max}`, { min: maxPhysRange.min, max: maxPhysRange.max })}
                     </span>
                   )}
                   {maxMentalRange.max > 0 && (
                     <span style={{ fontSize: '12px', background: 'rgba(168, 85, 247, 0.15)', border: '1px solid #a855f7', padding: '4px 8px', borderRadius: '4px', color: '#d8b4fe' }}>
-                      🧠 Max Mental: +{maxMentalRange.min} to +{maxMentalRange.max}
+                      {say('maxMentalRange', `🧠 Max Mental: +${maxMentalRange.min} to +${maxMentalRange.max}`, { min: maxMentalRange.min, max: maxMentalRange.max })}
                     </span>
                   )}
                   {physRange.max !== 0 || physRange.min !== 0 ? (
                     <span style={{ fontSize: '12px', background: 'rgba(56, 189, 248, 0.15)', border: '1px solid #38bdf8', padding: '4px 8px', borderRadius: '4px', color: '#7dd3fc' }}>
-                      💪 Physical: {physRange.min > 0 ? `+${physRange.min}` : physRange.min} to {physRange.max > 0 ? `+${physRange.max}` : physRange.max}
+                      {say('physicalRange', `💪 Physical: ${formatSigned(physRange.min)} to ${formatSigned(physRange.max)}`, {
+                        min: formatSigned(physRange.min), max: formatSigned(physRange.max)
+                      })}
                     </span>
                   ) : null}
                   {mentalRange.max !== 0 || mentalRange.min !== 0 ? (
                     <span style={{ fontSize: '12px', background: 'rgba(168, 85, 247, 0.15)', border: '1px solid #a855f7', padding: '4px 8px', borderRadius: '4px', color: '#d8b4fe' }}>
-                      🧠 Mental: {mentalRange.min > 0 ? `+${mentalRange.min}` : mentalRange.min} to +{mentalRange.max}
+                      {say('mentalRange', `🧠 Mental: ${formatSigned(mentalRange.min)} to +${mentalRange.max}`, {
+                        min: formatSigned(mentalRange.min), max: mentalRange.max
+                      })}
                     </span>
                   ) : null}
                   {socialRange.max > 0 && (
                     <span style={{ fontSize: '12px', background: 'rgba(99, 102, 241, 0.15)', border: '1px solid #6366f1', padding: '4px 8px', borderRadius: '4px', color: '#a5b4fc' }}>
-                      👥 Social: +{socialRange.min} to +{socialRange.max}
+                      {say('socialRange', `👥 Social: +${socialRange.min} to +${socialRange.max}`, { min: socialRange.min, max: socialRange.max })}
                     </span>
                   )}
                   {cashRange.max > 0 && (
                     <span style={{ fontSize: '12px', background: 'rgba(34, 197, 94, 0.15)', border: '1px solid #22c55e', padding: '4px 8px', borderRadius: '4px', color: '#86efac' }}>
-                      💵 Loose Cash: $0 to +${cashRange.max}
+                      {say('cashRange', `💵 Loose Cash: $0 to +$${cashRange.max}`, { max: cashRange.max })}
                     </span>
                   )}
                 </div>
@@ -451,7 +481,9 @@ export const ParkAssessmentModal: React.FC<ParkAssessmentModalProps> = ({
           {activeTab === 'cards' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <span style={{ fontSize: '12px', color: '#94a3b8' }}>
-                {isPartial ? `All card effects dynamically scaled to ${Math.round(ratio * 100)}%:` : 'Standard full session card pool:'}
+                {isPartial
+                  ? say('scaledPool', `All card effects dynamically scaled to ${sharePercent}%:`, { percent: sharePercent })
+                  : say('fullPool', 'Standard full session card pool:')}
               </span>
               {computedCards.map((c, idx) => (
                 <div
@@ -469,16 +501,16 @@ export const ParkAssessmentModal: React.FC<ParkAssessmentModalProps> = ({
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span style={{ fontSize: '18px' }}>{c.icon || '🎴'}</span>
-                      <strong style={{ fontSize: '14px', color: '#f8fafc' }}>{c.title}</strong>
+                      <strong style={{ fontSize: '14px', color: '#f8fafc' }}>{translateEngineText(t, c.title)}</strong>
                       {c.badge && (
                         <span style={{ fontSize: '10px', background: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8', padding: '2px 6px', borderRadius: '4px' }}>
-                          {c.badge}
+                          {translateEngineText(t, c.badge)}
                         </span>
                       )}
                     </div>
                     <StatModifierPills modifications={cardToMods(c)} />
                   </div>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#94a3b8' }}>{c.description}</p>
+                  <p style={{ margin: 0, fontSize: '12px', color: '#94a3b8' }}>{translateEngineText(t, c.description)}</p>
                 </div>
               ))}
             </div>
@@ -500,20 +532,20 @@ export const ParkAssessmentModal: React.FC<ParkAssessmentModalProps> = ({
                   }}
                 >
                   <div style={{ fontSize: '11px', color: '#fca5a5', fontWeight: 'bold', textTransform: 'uppercase' }}>
-                    🦹 +{Math.round(parkOdds.outfitMuggingChance * 100)}% Outfit Mugging Risk ({parkOdds.outfitTier === 'business' ? 'Business Suit' : 'Dress Clothes'})
+                    {say('muggingPreview', `🦹 +${muggingPercent}% Outfit Mugging Risk (${outfit})`, { percent: muggingPercent, outfit })}
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span style={{ fontSize: '18px' }}>{activeOutfitMuggingCard.icon || '🦹'}</span>
-                      <strong style={{ fontSize: '14px', color: '#fecaca' }}>{activeOutfitMuggingCard.title}</strong>
+                      <strong style={{ fontSize: '14px', color: '#fecaca' }}>{translateEngineText(t, activeOutfitMuggingCard.title)}</strong>
                     </div>
                     <StatModifierPills modifications={cardToMods(activeOutfitMuggingCard)} />
                   </div>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#e2e8f0' }}>{activeOutfitMuggingCard.description}</p>
+                  <p style={{ margin: 0, fontSize: '12px', color: '#e2e8f0' }}>{translateEngineText(t, activeOutfitMuggingCard.description)}</p>
                 </div>
               )}
               <span style={{ fontSize: '12px', color: '#f87171' }}>
-                ⚠️ {Math.round(parkOdds.hazardChance * 100)}% chance to encounter 1 random hazard from this pool:
+                {say('hazardPool', `⚠️ ${hazardPercent}% chance to encounter 1 random hazard from this pool:`, { percent: hazardPercent })}
               </span>
               {computedHazards.map((h, idx) => (
                 <div
@@ -531,11 +563,11 @@ export const ParkAssessmentModal: React.FC<ParkAssessmentModalProps> = ({
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span style={{ fontSize: '18px' }}>{h.icon || '⚠️'}</span>
-                      <strong style={{ fontSize: '14px', color: '#fca5a5' }}>{h.title}</strong>
+                      <strong style={{ fontSize: '14px', color: '#fca5a5' }}>{translateEngineText(t, h.title)}</strong>
                     </div>
                     <StatModifierPills modifications={cardToMods(h)} />
                   </div>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#cbd5e1' }}>{h.description}</p>
+                  <p style={{ margin: 0, fontSize: '12px', color: '#cbd5e1' }}>{translateEngineText(t, h.description)}</p>
                 </div>
               ))}
             </div>

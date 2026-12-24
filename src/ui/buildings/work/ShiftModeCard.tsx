@@ -3,7 +3,7 @@ import type { WorkShiftOption, WorkShiftSummary } from '../../../engine/jobEngin
 import { formatHours } from '../../../engine/statMath';
 import {
   calcTakeHomePay, canWorkMode, describeFatigueCost, describeMistakeCauses, getModeBadges, getWorkModeMeta,
-  type WorkViewProps
+  translateBadge, type WorkViewProps
 } from './workShift';
 
 interface ShiftModeCardProps {
@@ -77,7 +77,7 @@ export function ShiftModeCard({ view, mode, summary, isInWing, onHelp, onLocked 
               color: '#cbd5e1'
             }}
           >
-            ⏳ {formatHours(summary.hoursToWork)} hrs
+            {t('shiftView.hours', { hours: formatHours(summary.hoursToWork), defaultValue: `⏳ ${formatHours(summary.hoursToWork)} hrs` })}
           </span>
           <button
             type="button"
@@ -119,12 +119,12 @@ export function ShiftModeCard({ view, mode, summary, isInWing, onHelp, onLocked 
 
       {/* Fatigue cost and mistake risk */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.66rem', flexShrink: 0 }}>
-        <span style={{ color: tierLook.color, fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '2px' }}>
+        <span dir="ltr" style={{ color: tierLook.color, fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '2px' }}>
           {tierLook.icon}{describeFatigueCost(mode)}
         </span>
         {mistakeChance > 0 && (
           <span
-            title={describeMistakeCauses(mode, mistakePercent)}
+            title={describeMistakeCauses(mode, mistakePercent, t)}
             style={{
               color: '#f87171',
               fontWeight: 'bold',
@@ -158,7 +158,7 @@ export function ShiftModeCard({ view, mode, summary, isInWing, onHelp, onLocked 
               lineHeight: '1.2'
             }}
           >
-            {badge.label}
+            {translateBadge(badge.label, t)}
           </span>
         ))}
       </div>

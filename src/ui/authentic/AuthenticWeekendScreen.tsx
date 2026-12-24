@@ -3,6 +3,7 @@ import type { PlayerState, GameRules, StatModification } from '../../engine/game
 import { useTranslation } from 'react-i18next';
 import { StatModifierPills } from '../StatModifierPills';
 import { WeekendBreakdownModal } from '../WeekendBreakdownModal';
+import { translateWeekendText } from '../weekendText';
 import { AuthenticButton } from './AuthenticWindow';
 import { SIERRA_TEXT } from './sierraStyle';
 
@@ -176,7 +177,7 @@ export function AuthenticWeekendScreen({
                     {t(card.titleKey, { defaultValue: card.titleKey })}
                   </span>
                   <span style={{ fontSize: '6px', color: '#555', marginBottom: '4px', lineHeight: '8px' }}>
-                    {card.fluff}
+                    {translateWeekendText(t, card)}
                   </span>
                   <span style={{ fontSize: '6.5px', fontWeight: 'bold', color: card.costMin > 0 ? '#8b0000' : '#006400' }}>
                     {card.costMin > 0 ? `$${card.costMin}-${card.costMax}` : 'Free'}
@@ -216,7 +217,7 @@ export function AuthenticWeekendScreen({
   // ───────────────────────────────────────────────────────────────────────────
   const eventFluff = player.weekendResult
     ? (player.weekendResult.chosenCard
-        ? player.weekendResult.chosenCard.fluff
+        ? translateWeekendText(t, player.weekendResult.chosenCard)
         : (t(player.weekendResult.event.key, player.weekendResult.event.params as any) as string))
     : (t('weekendScreen.nothingSpecial', { defaultValue: 'You stayed home and did absolutely nothing this weekend.' }) as string);
 

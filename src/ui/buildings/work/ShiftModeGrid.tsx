@@ -1,9 +1,10 @@
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatHours } from '../../../engine/statMath';
+import { scopedTranslate } from '../../scopedTranslate';
 import { ShiftModeCard } from './ShiftModeCard';
 import { useWorkDialogs } from './useWorkDialogs';
-import { describeWorkplace, summarizeShift, type WorkViewProps } from './workShift';
+import { describeWorkplace, formatWage, summarizeShift, type WorkViewProps } from './workShift';
 
 const recordStyle: CSSProperties = { fontSize: '0.74rem', fontWeight: 'bold', padding: '1px 6px', borderRadius: '4px' };
 const chipStyle: CSSProperties = { padding: '1px 5px', borderRadius: '4px' };
@@ -11,6 +12,7 @@ const chipStyle: CSSProperties = { padding: '1px 5px', borderRadius: '4px' };
 /** The work modes as a row of cards inside the building window. */
 export function ShiftModeGrid(props: WorkViewProps) {
   const { t } = useTranslation();
+  const say = scopedTranslate(t, 'shiftView');
   const { player, job, onClose } = props;
   const { isHelpful } = describeWorkplace(props);
   const summary = summarizeShift(props);
@@ -31,16 +33,20 @@ export function ShiftModeGrid(props: WorkViewProps) {
             </h3>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '2px' }}>
               <span style={{ fontSize: '0.85rem', color: '#00e5ff', fontWeight: 'bold' }}>
-                ${player.currentWage || job.baseWage}/hr{isHelpful ? ` (⏳${formatHours(summary.hoursToWork)}h)` : ''} {summary.tierLabel}
+                {formatWage(player.currentWage || job.baseWage, isHelpful ? formatHours(summary.hoursToWork) : undefined, t)}
+                {summary.tier === 'grind' && ` ${say('grindNote', '[Grind]')}`}
+                {summary.tier === 'overtime' && ` ${say('overtimeNote', '[Overtime]')}`}
               </span>
               {locationInitiatives > 0 && (
                 <span style={{ ...recordStyle, color: '#f59e0b', background: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
-                  🌟 {locationInitiatives} Initiatives (+{locationInitiatives * 3}% standing)
+                  {say('initiatives', `🌟 ${locationInitiatives} Initiatives (+${locationInitiatives * 3}% standing)`, {
+                    amount: locationInitiatives, percent: locationInitiatives * 3
+                  })}
                 </span>
               )}
               {locationMistakes > 0 && (
                 <span style={{ ...recordStyle, color: '#f87171', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
-                  ⚠️ {locationMistakes} Incidents
+                  {say('incidents', `⚠️ ${locationMistakes} Incidents`, { amount: locationMistakes })}
                 </span>
               )}
             </div>
@@ -68,17 +74,17 @@ export function ShiftModeGrid(props: WorkViewProps) {
           <div style={{ display: 'flex', gap: '6px', fontSize: '0.70rem' }}>
             {innovationsCount > 0 && (
               <span style={{ ...chipStyle, background: 'rgba(0, 229, 255, 0.15)', color: '#00e5ff', border: '1px solid #00e5ff', fontWeight: 'bold' }}>
-                💡 {innovationsCount} Innovations
+                {say('innovations', `💡 ${innovationsCount} Innovations`, { amount: innovationsCount })}
               </span>
             )}
             {turnMistakes > 0 && (
               <span style={{ ...chipStyle, background: 'rgba(255, 77, 77, 0.18)', color: '#ff6b6b', border: '1px solid #ff4d4d', fontWeight: 'bold' }}>
-                ⚠️ {turnMistakes} Turn Mistakes
+                {say('turnMistakes', `⚠️ ${turnMistakes} Turn Mistakes`, { amount: turnMistakes })}
               </span>
             )}
             {locationMistakes > 0 && (
               <span style={{ ...chipStyle, background: 'rgba(255, 179, 0, 0.18)', color: '#ffb300', border: '1px solid #ffb300' }}>
-                ⚠️ {locationMistakes} Here
+                {say('mistakesHere', `⚠️ ${locationMistakes} Here`, { amount: locationMistakes })}
               </span>
             )}
           </div>

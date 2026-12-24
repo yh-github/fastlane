@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import type { AppraisalDilemmaState, PlayerState } from '../../../engine/gameState';
 import type { CampaignBundle } from '../../../engine/dataLoader';
 import { calcUsedSpace, calcHousingSpaceCap } from '../../../engine/statMath';
+import { translateEngineText } from '../../../locales/engineText';
 import { CardView } from '../../CardView';
+import { scopedTranslate } from '../../scopedTranslate';
 import { CarouselConfirmBar, CarouselTabs } from './DilemmaCarousel';
 import { describeOption } from './dilemmaOption';
 
@@ -24,18 +26,18 @@ const FULL_LAYOUT_MIN_HEIGHT = 680;
 const PHONE_WIDTH = 540;
 
 /** The texts of each kind of dilemma; an appraisal is the default. */
-const DILEMMA_KINDS: Record<string, { id: string; icons: string; title: string; subtitle: string; outcomeLabel: string }> = {
+const DILEMMA_KINDS: Record<string, { id: string; icons: string; title: string; subtitle: string }> = {
   work_initiative: {
     id: 'initiative', icons: '🌟 👔 👌', title: 'Workplace Initiative',
-    subtitle: 'Select an opportunity to advance your career:', outcomeLabel: 'Modifiers'
+    subtitle: 'Select an opportunity to advance your career:'
   },
   park_encounter: {
     id: 'park', icons: '🌳 🍃 ☀️', title: 'Park Encounter',
-    subtitle: 'Choose how to spend your time in the park:', outcomeLabel: 'Effects'
+    subtitle: 'Choose how to spend your time in the park:'
   },
   arcade_encounter: {
     id: 'arcade', icons: '🕹️ 👾 ⚡', title: 'Pirate Arcade Corner',
-    subtitle: 'Pick a cabinet to finish your session:', outcomeLabel: 'Effects'
+    subtitle: 'Pick a cabinet to finish your session:'
   },
 };
 
@@ -86,15 +88,16 @@ export function AppraisalDilemmaModal({
 
   const hasSpace = !player || !campaign
     || calcUsedSpace(player, campaign, true) + ITEM_SPACE <= calcHousingSpaceCap(player, campaign);
-  const details = options.map(option => describeOption(option, hasSpace));
+  const details = options.map(option => describeOption(option, hasSpace, t));
 
   const kind = DILEMMA_KINDS[dilemma.gameType ?? ''];
   const isInitiative = kind?.id === 'initiative';
   const isPenalty = count === 1 && [options[0].cashAmount, options[0].mentalAmount, options[0].physicalAmount].some(amount => (amount ?? 0) < 0);
-  const title = dilemma.title || (kind
+  const title = (dilemma.title && translateEngineText(t, dilemma.title)) || (kind
     ? t(`appraisalDilemma.${kind.id}Title`, { defaultValue: kind.title })
     : t('appraisalDilemma.title', { defaultValue: 'Appraisal Dilemma' }));
-  const singleCardLabel = isPenalty ? 'Acknowledge' : 'Continue';
+  const say = scopedTranslate(t, 'appraisalDilemma');
+  const singleCardLabel = isPenalty ? say('acknowledge', 'Acknowledge') : say('continue', 'Continue');
 
   /** Until the dialog is armed it ignores the player. */
   const whenArmed = <Args extends unknown[]>(action: (...args: Args) => void) => (...args: Args) => {
@@ -179,7 +182,7 @@ export function AppraisalDilemmaModal({
         <DilemmaHeader
           title={title}
           icons={kind?.id === 'arcade' && isPenalty ? '👾 💥 ⚠️' : kind?.icons ?? '🔍 ⚖️ 🏷️'}
-          subtitle={<DilemmaSubtitle dilemma={dilemma} isCompact={isCompact} />}
+          subtitle={<DilemmaSubtitle dilemma={dilemma} jobId={player?.currentJobId} isCompact={isCompact} />}
           isCompact={isCompact}
         />
 
@@ -214,16 +217,16 @@ export function AppraisalDilemmaModal({
               onConfirm={() => choose(index)}
               borderColor={details[index].borderColor}
               icon={details[index].icon}
-              title={option.title || t(`appraisalDilemma.option_${option.type}.title`, { defaultValue: option.title })}
-              description={option.description || t(`appraisalDilemma.option_${option.type}.desc`, { defaultValue: option.description })}
+              title={translateEngineText(t, option.title || '') || t(`appraisalDilemma.option_${option.type}.title`, { defaultValue: option.title })}
+              description={translateEngineText(t, option.description || '') || t(`appraisalDilemma.option_${option.type}.desc`, { defaultValue: option.description })}
               warning={details[index].warning}
               outcome={details[index].outcome || details[index].rewardText}
-              outcomeLabel={kind?.outcomeLabel ?? 'Reward'}
+              outcomeLabel={!kind ? say('reward', 'Reward') : isInitiative ? say('modifiers', 'Modifiers') : say('effects', 'Effects')}
               helpText={details[index].helpText}
               helpBtnTestId={`card-help-btn-${index}`}
               helpPanelTestId={`card-help-panel-${index}`}
-              selectLabel={count === 1 ? singleCardLabel : 'Select'}
-              confirmLabel={count === 1 ? singleCardLabel : '✓ Accept'}
+              selectLabel={count === 1 ? singleCardLabel : undefined}
+              confirmLabel={count === 1 ? singleCardLabel : undefined}
             />
           ))}
         </div>
@@ -234,7 +237,7 @@ export function AppraisalDilemmaModal({
 
         {isCarousel && (
           <CarouselConfirmBar
-            title={(options[selected] ?? options[0]).title}
+            title={translateEngineText(t, (options[selected] ?? options[0]).title)}
             details={details[selected] ?? details[0]}
             isArmed={isArmed}
             onConfirm={() => choose(selected)}
@@ -246,15 +249,20 @@ export function AppraisalDilemmaModal({
   );
 }
 
-function DilemmaSubtitle({ dilemma, isCompact }: { dilemma: AppraisalDilemmaState; isCompact: boolean }) {
+function DilemmaSubtitle({ dilemma, jobId, isCompact }: { dilemma: AppraisalDilemmaState; jobId?: string | null; isCompact: boolean }) {
   const { t } = useTranslation();
   const kind = DILEMMA_KINDS[dilemma.gameType ?? ''];
-  if (kind) return <>{dilemma.subtitle || t(`appraisalDilemma.${kind.id}Subtitle`, { defaultValue: kind.subtitle })}</>;
-  if (dilemma.subtitle && !dilemma.itemTitle) return <>{dilemma.subtitle}</>;
+  const [jobTitle, tierNote] = dilemma.subtitle?.split(' — ') ?? [];
+  if (tierNote) {
+    const job = jobId ? t(`job.${jobId}`, { defaultValue: jobTitle }) : jobTitle;
+    return <>{job} — {translateEngineText(t, tierNote)}</>;
+  }
+  if (kind && !dilemma.subtitle) return <>{t(`appraisalDilemma.${kind.id}Subtitle`, { defaultValue: kind.subtitle })}</>;
+  if (dilemma.subtitle && (kind || !dilemma.itemTitle)) return <>{translateEngineText(t, dilemma.subtitle)}</>;
   return (
     <>
       {t('appraisalDilemma.subtitle', { defaultValue: 'A customer brought in:' })}{' '}
-      <strong style={{ color: isCompact ? '#fef08a' : '#e2e8f0' }}>{dilemma.itemTitle}</strong>
+      <strong style={{ color: isCompact ? '#fef08a' : '#e2e8f0' }}>{translateEngineText(t, dilemma.itemTitle ?? '')}</strong>
     </>
   );
 }
